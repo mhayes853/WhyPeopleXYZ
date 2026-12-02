@@ -1,23 +1,43 @@
 <!--
   @component
-  The crystal logo (linking home) and the row of navigation links shown at the
-  top of every page except the home page.
+  The top bar shown on every page: the crystal logo and name (linking home) on
+  the left, and the page's navigation links on the right.
 -->
 <script lang="ts">
+  import { page } from "$app/state";
   import CrystalLogo from "./CrystalLogo.svelte";
   import type { NavLink } from "./nav";
 
   let { links }: { links: NavLink[] } = $props();
+
+  // The logo already links home, so a separate "Home" link is redundant.
+  const visibleLinks = $derived(links.filter((link) => link.href !== "/"));
 </script>
 
-<a class="flex max-w-full justify-center" href="/" aria-label="Home">
-  <CrystalLogo class="drop-shadow-[0_0_2.5rem_rgba(214,65,75,0.8)]" />
-</a>
-<nav class="mt-3 mb-6 flex items-center justify-center gap-5">
-  {#each links as link (link.href)}
-    <a
-      class="font-semibold text-ink underline decoration-2 underline-offset-4 hover:text-link-hover"
-      href={link.href}>{link.label}</a
+<header class="flex items-center justify-between gap-6 py-7 max-[720px]:py-5">
+  <a
+    class="group flex items-center gap-3 font-semibold text-ink-strong hover:text-ink-strong"
+    href="/"
+    aria-label="Matthew Hayes, home"
+  >
+    <CrystalLogo
+      class="h-9 w-auto drop-shadow-[0_0_0.85rem_rgba(255,47,79,0.55)] transition-[filter] duration-300 group-hover:drop-shadow-[0_0_1.25rem_rgba(255,47,79,0.85)]"
+    />
+    <span class="text-[0.95rem] tracking-[-0.01em] max-[380px]:hidden"
+      >Matthew Hayes</span
     >
-  {/each}
-</nav>
+  </a>
+  <nav class="flex items-center gap-6 text-[0.95rem] max-[420px]:gap-4">
+    {#each visibleLinks as link (link.href)}
+      {@const current = page.url.pathname === link.href}
+      <a
+        class={[
+          "font-medium transition-colors",
+          current ? "text-ink-strong" : "text-ink-muted hover:text-ink-strong",
+        ]}
+        aria-current={current ? "page" : undefined}
+        href={link.href}>{link.label}</a
+      >
+    {/each}
+  </nav>
+</header>
