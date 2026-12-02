@@ -8,7 +8,7 @@
   export const metadata: PageMetadata = {
     title: "Non-Sendable Core, Sendable Shell",
     description: "How to push Swift Concurrency to the edge, and make the rest of your code simpler.",
-    nav: ["home", "about", "now"],
+    nav: ["home", "about", "globalNotes"],
   };
 </script>
 

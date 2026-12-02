@@ -5,7 +5,7 @@
   export const metadata: PageMetadata = {
     title: "Personal Laws of Design",
     description: "Laws I adhere to when designing technological systems.",
-    nav: ["home", "about", "now"],
+    nav: ["home", "about", "globalNotes"],
   };
 </script>
 
