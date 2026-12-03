@@ -23,7 +23,7 @@
   aria-hidden="true"
 >
   <div
-    class="h-full w-full origin-left bg-[linear-gradient(90deg,var(--color-violet),var(--color-ember),var(--color-accent),#fff1c9)] shadow-[0_0_14px_rgb(255_170_60/0.8)] transition-transform duration-[120ms] ease-linear"
+    class="h-full w-full origin-left bg-[linear-gradient(90deg,var(--color-cyan),var(--color-violet),var(--color-accent),#fff4d6)] shadow-[0_0_14px_rgb(140_130_255/0.8)] transition-transform duration-[120ms] ease-linear"
     style:transform="scaleX({progress})"
   ></div>
 </div>

@@ -31,13 +31,22 @@
   class="relative z-10 mt-14 mb-36 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-20 text-left max-[860px]:mt-14 max-[860px]:mb-24 max-[860px]:grid-cols-1 max-[860px]:gap-y-20"
 >
   <div class="max-w-[34rem] max-[860px]:order-2">
+    <p
+      class="mt-0 mb-5 flex animate-rise items-center gap-3 font-label text-[0.72em] tracking-[0.22em] text-cyan uppercase"
+    >
+      <span
+        class="h-px w-8 bg-[linear-gradient(90deg,transparent,var(--color-cyan))]"
+        aria-hidden="true"
+      ></span>
+      Unverified human
+    </p>
     <h1
-      class="hero-name mt-0 mb-6 text-[clamp(3rem,1.9rem+4.4vw,5.25rem)] leading-[0.98]"
+      class="hero-name mt-0 mb-6 text-[clamp(3rem,1.9rem+4.4vw,5.4rem)] leading-[0.95]"
     >
       Matthew Hayes
     </h1>
     <p
-      class="mt-0 mb-6 animate-rise font-display text-[1.3em] leading-snug text-ink-strong italic [animation-delay:120ms]"
+      class="mt-0 mb-6 animate-rise font-display text-[1.3em] leading-snug font-normal text-ink-strong [animation-delay:120ms]"
     >
       Writings about software, systems, and mediums.
     </p>
@@ -80,10 +89,10 @@
     />
     {#if data.recentGlobalNotes.length > 0}
       <div
-        class="mt-3 flex flex-col gap-1 rounded-2xl border border-line bg-surface/70 px-5 py-4 shadow-[inset_0_1px_0_rgb(255_220_160/0.06)]"
+        class="mt-3 flex flex-col gap-1 rounded-2xl border border-line bg-surface/60 px-5 py-4 shadow-[inset_0_1px_0_rgb(200_210_255/0.06)] backdrop-blur-md"
       >
         <p
-          class="mt-0 mb-1 font-mono text-[0.68em] font-medium tracking-[0.16em] text-ink-faint uppercase"
+          class="mt-0 mb-1 font-label text-[0.68em] tracking-[0.18em] text-ink-faint uppercase"
         >
           Recent Global Notes
         </p>
@@ -97,7 +106,7 @@
               >{note.title}</span
             >
             <span
-              class="shrink-0 font-mono text-[0.72em] whitespace-nowrap text-ink-faint"
+              class="shrink-0 font-label text-[0.7em] whitespace-nowrap text-ink-faint"
               >{note.date}</span
             >
           </a>
@@ -131,11 +140,8 @@
 
 <style>
   .hero-name {
-    font-weight: 650;
-    font-variation-settings:
-      "SOFT" 100,
-      "opsz" 144;
-    letter-spacing: -0.035em;
+    font-weight: 700;
+    letter-spacing: -0.045em;
     color: transparent;
     background-image:
       linear-gradient(
@@ -145,11 +151,11 @@
         transparent 60%
       ),
       linear-gradient(
-        180deg,
-        #fffaf0 8%,
-        #ffe0a0 45%,
-        #ffb24f 75%,
-        #ff7a2f 100%
+        100deg,
+        #ffffff 20%,
+        #dfe4ff 50%,
+        #c9b8ff 72%,
+        #ffd89a 100%
       );
     background-size:
       250% 100%,
@@ -157,7 +163,7 @@
     background-repeat: no-repeat;
     background-clip: text;
     -webkit-background-clip: text;
-    filter: drop-shadow(0 0 28px rgb(255 160 60 / 0.35));
+    filter: drop-shadow(0 0 30px rgb(140 130 255 / 0.35));
     animation:
       name-in 1s cubic-bezier(0.2, 0.7, 0.1, 1) both,
       shimmer 7s ease-in-out 1.2s infinite;
@@ -167,12 +173,12 @@
     from {
       opacity: 0;
       transform: translateY(16px);
-      filter: blur(10px) drop-shadow(0 0 28px rgb(255 160 60 / 0));
+      filter: blur(10px) drop-shadow(0 0 30px rgb(140 130 255 / 0));
     }
     to {
       opacity: 1;
       transform: none;
-      filter: drop-shadow(0 0 28px rgb(255 160 60 / 0.35));
+      filter: drop-shadow(0 0 30px rgb(140 130 255 / 0.35));
     }
   }
 

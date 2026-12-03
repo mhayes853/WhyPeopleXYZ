@@ -54,7 +54,7 @@
       href="/global-notes/{slug}">{title}</a
     >
     <span
-      class="ml-auto font-mono font-normal whitespace-nowrap text-ink-faint transition-colors duration-[220ms] group-data-[expanded=true]/note:text-accent text-[0.62em] max-[720px]:text-[0.6em]"
+      class="ml-auto font-label font-normal whitespace-nowrap text-ink-faint transition-colors duration-[220ms] group-data-[expanded=true]/note:text-accent text-[0.62em] max-[720px]:text-[0.6em]"
       >{date}</span
     >
   </h2>
