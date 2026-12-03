@@ -29,7 +29,7 @@
 >
   <h2
     id={anchor}
-    class="m-0 flex items-center gap-3 text-[1.12em] leading-snug max-[720px]:text-[1.02em]"
+    class="m-0 flex items-center gap-3 text-[1.25em] leading-snug max-[720px]:text-[1.1em]"
   >
     <button
       type="button"
@@ -54,7 +54,7 @@
       href="/global-notes/{slug}">{title}</a
     >
     <span
-      class="ml-auto text-[0.85em] font-medium whitespace-nowrap text-ink-faint tabular-nums transition-colors duration-[220ms] group-data-[expanded=true]/note:text-accent max-[720px]:text-[0.75em]"
+      class="ml-auto font-mono font-normal whitespace-nowrap text-ink-faint transition-colors duration-[220ms] group-data-[expanded=true]/note:text-accent text-[0.62em] max-[720px]:text-[0.6em]"
       >{date}</span
     >
   </h2>

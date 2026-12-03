@@ -23,7 +23,8 @@
     <CrystalLogo
       class="h-9 w-auto drop-shadow-[0_0_0.85rem_rgba(255,47,79,0.55)] transition-[filter] duration-300 group-hover:drop-shadow-[0_0_1.25rem_rgba(255,47,79,0.85)]"
     />
-    <span class="text-[0.95rem] tracking-[-0.01em] max-[380px]:hidden"
+    <span
+      class="font-display text-[1.15rem] font-semibold tracking-[-0.01em] max-[380px]:hidden"
       >Matthew Hayes</span
     >
   </a>
@@ -32,8 +33,10 @@
       {@const current = page.url.pathname === link.href}
       <a
         class={[
-          "font-medium transition-colors",
-          current ? "text-ink-strong" : "text-ink-muted hover:text-ink-strong",
+          "relative font-semibold transition-colors after:absolute after:inset-x-0 after:-bottom-1.5 after:h-px after:bg-[linear-gradient(90deg,transparent,var(--color-accent),transparent)] after:transition-opacity",
+          current
+            ? "text-ink-strong after:opacity-100"
+            : "text-ink-muted after:opacity-0 hover:text-ink-strong hover:after:opacity-100",
         ]}
         aria-current={current ? "page" : undefined}
         href={link.href}>{link.label}</a
