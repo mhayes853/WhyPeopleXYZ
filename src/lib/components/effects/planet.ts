@@ -98,19 +98,37 @@ vec4 over(vec4 top, vec4 bottom) {
   return top + bottom * (1.0 - top.a);
 }
 
+// How far (squared, in oval radii) a point is from a storm's center.
+float storm(float lon, float lat, float lon0, float lat0, float width, float height) {
+  float dlon = mod(lon - lon0 + 3.14159265, 6.2831853) - 3.14159265;
+  vec2 q = vec2(dlon * cos(lat0) / width, (lat - lat0) / height);
+  return dot(q, q);
+}
+
+// Paints a storm: a tinted oval with a darker rim.
+vec3 paintStorm(vec3 albedo, float d2, vec3 tint, float strength) {
+  float core = exp(-d2 * 1.4);
+  float rim = exp(-(d2 - 1.0) * (d2 - 1.0) * 5.0);
+  albedo = mix(albedo, tint, core * strength);
+  return albedo * (1.0 - rim * 0.16 * strength);
+}
+
 vec3 planetColor(vec3 n) {
   // Latitude and longitude come from the planet's own frame, whose axis is
-  // the belt's normal; bands near the equator turn a little faster.
+  // the belt's normal. It turns once every four minutes or so, with bands at
+  // some latitudes running slightly ahead of others.
   vec3 b = vec3(dot(uBelt[0], n), dot(uBelt[1], n), dot(uBelt[2], n));
   float lat = b.y;
-  float spin = uTime * 0.004 * (1.0 + 0.25 * sin(lat * 9.0));
+  float spin = uTime * 0.025 * (1.0 + 0.06 * sin(lat * 9.0));
   float cs = cos(spin);
   float sn = sin(spin);
   vec3 s = vec3(b.x * cs - b.z * sn, b.y, b.x * sn + b.z * cs);
 
   float warp = fbm(s * vec3(2.0, 4.5, 2.0) + 3.1) - 0.5;
-  float streak = fbm(s * vec3(3.5, 26.0, 3.5) + vec3(warp * 2.5)) - 0.5;
-  float y = lat + warp * 0.06 + streak * 0.025;
+  float streak = fbm(s * vec3(5.0, 24.0, 5.0) + vec3(warp * 2.5)) - 0.5;
+  // Eddies rolling along the band edges, so the turning is easy to see.
+  float eddy = fbm(s * 7.0 + vec3(warp * 3.0, 0.0, streak * 2.0)) - 0.5;
+  float y = lat + warp * 0.06 + streak * 0.022 + eddy * 0.03;
 
   // Muted creams and khakis with a few darker belts.
   vec3 cream = vec3(0.9, 0.85, 0.74);
@@ -120,7 +138,15 @@ vec3 planetColor(vec3 n) {
   vec3 albedo = mix(cream, khaki, smoothstep(-0.4, 0.7, sin(y * 13.0 + 0.6)) * 0.85);
   albedo = mix(albedo, umber, smoothstep(0.6, 0.98, sin(y * 31.0 + 2.1)) * 0.4);
   albedo = mix(albedo, pale, smoothstep(0.45, 1.0, sin(y * 5.5 - 0.4)) * 0.3);
-  albedo *= 0.9 + 0.3 * streak;
+  albedo *= 0.9 + 0.3 * streak + 0.18 * eddy;
+
+  // A few long-lived storms, carried across the face as the planet turns.
+  float lon = atan(s.z, s.x);
+  float latAngle = asin(clamp(lat, -1.0, 1.0));
+  albedo = paintStorm(albedo, storm(lon, latAngle, 0.9, 0.5, 0.2, 0.085), vec3(0.84, 0.67, 0.5), 0.72);
+  albedo = paintStorm(albedo, storm(lon, latAngle, 3.4, 0.2, 0.1, 0.05), vec3(0.97, 0.95, 0.9), 0.75);
+  albedo = paintStorm(albedo, storm(lon, latAngle, -1.6, 0.68, 0.08, 0.04), vec3(0.96, 0.94, 0.88), 0.7);
+  albedo = paintStorm(albedo, storm(lon, latAngle, -1.15, 0.68, 0.06, 0.032), vec3(0.96, 0.94, 0.88), 0.6);
   // Hazy, greyer poles.
   albedo = mix(albedo, vec3(0.6, 0.6, 0.62), smoothstep(0.72, 0.97, abs(lat)) * 0.6);
   return albedo * albedo;

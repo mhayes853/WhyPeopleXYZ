@@ -1,12 +1,15 @@
 <!--
   @component
-  The scene behind the top of the home page: a banded gas giant rising behind
-  the portrait, circled by a belt of dust and slowly orbiting rocks that
-  stretches back across the page.
+  The scene behind the home page: a slowly turning gas giant rising behind
+  the portrait, circled by a belt of dust and orbiting rocks that stretches
+  back across the page.
 
-  The planet is placed relative to the element marked `data-burst-origin`
-  (the portrait), measured on mount and whenever the layout changes. It is
-  drawn with WebGL; without it, only the site's nebula and stars show.
+  The planet stays fixed in the viewport while the page, the nebula and the
+  stars scroll past it, dimming a little once content scrolls over it so the
+  text stays readable. It is placed where the element marked
+  `data-burst-origin` (the portrait) sits when the page is scrolled to the
+  top, measured on mount and whenever the layout changes. It is drawn with
+  WebGL; without it, only the site's nebula and stars show.
 -->
 <script lang="ts">
   import { onMount } from "svelte";
@@ -16,12 +19,16 @@
     type PlanetGeometry,
   } from "#lib/components/effects/planet.ts";
 
-  const PLANET_INTERVAL = 1000 / 15;
+  const PLANET_INTERVAL = 1000 / 24;
   const ROCK_INTERVAL = 1000 / 30;
-  // A fixed starting point, so the belt starts in the same place each visit.
-  const START = 600;
+  // A fixed starting point, so each visit opens the same way: the belt in
+  // place and the planet's largest storm turning into view.
+  const START = 250;
+  // How far the planet darkens once the page has scrolled most of a screen.
+  const SCROLLED_BRIGHTNESS = 0.42;
 
   let backdrop: HTMLDivElement;
+  let scene: HTMLDivElement;
   let planetCanvas: HTMLCanvasElement;
   let rockCanvas: HTMLCanvasElement;
   let ready = $state(false);
@@ -50,7 +57,6 @@
     let frame = 0;
     let lastPlanet = 0;
     let lastRocks = 0;
-    let onScreen = true;
 
     const seconds = () =>
       START + (reducedMotion ? 0 : performance.now() / 1000 - epoch);
@@ -64,9 +70,10 @@
     const measure = () => {
       const outer = backdrop.getBoundingClientRect();
       const portrait = target.getBoundingClientRect();
-      const top = portrait.top - outer.top;
-      const bottom = portrait.bottom - outer.top;
-      const right = portrait.right - outer.left;
+      // Where the portrait sits in the viewport with the page at the top.
+      const top = portrait.top + window.scrollY;
+      const bottom = portrait.bottom + window.scrollY;
+      const right = portrait.right;
 
       if (outer.width > 860) {
         // A giant beside the text column, rising behind the portrait.
@@ -79,8 +86,8 @@
         fadeEnd = `${bottom + portrait.height * 0.35}px`;
         // The belt recedes behind the text, so it stays easy to read.
         const limb = geometry.x - geometry.radius;
-        sideStart = `${limb - 240}px`;
-        sideEnd = `${limb}px`;
+        sideStart = `${limb - 200}px`;
+        sideEnd = `${limb + 70}px`;
       } else {
         // Stacked: the planet frames the portrait from behind, its top just
         // clearing the header.
@@ -124,7 +131,7 @@
     };
 
     const start = () => {
-      if (reducedMotion || frame || document.hidden || !onScreen) return;
+      if (reducedMotion || frame || document.hidden) return;
       frame = requestAnimationFrame(tick);
     };
 
@@ -133,28 +140,30 @@
       frame = 0;
     };
 
+    // Darken the planet as the content below the hero scrolls over it. It
+    // stays opaque, so stars don't show through it.
+    const onScroll = () => {
+      const progress = Math.min(1, window.scrollY / (window.innerHeight * 0.7));
+      const brightness = 1 - (1 - SCROLLED_BRIGHTNESS) * progress;
+      scene.style.filter = brightness < 1 ? `brightness(${brightness})` : "";
+    };
+
     measure();
+    onScroll();
     start();
 
     const resizeObserver = new ResizeObserver(measure);
     resizeObserver.observe(backdrop);
     resizeObserver.observe(target);
-
-    // Rest while the hero is scrolled out of view or the tab is hidden.
-    const intersectionObserver = new IntersectionObserver(([entry]) => {
-      onScreen = entry.isIntersecting;
-      if (onScreen) start();
-      else stop();
-    });
-    intersectionObserver.observe(backdrop);
     const onVisibility = () => (document.hidden ? stop() : start());
     document.addEventListener("visibilitychange", onVisibility);
+    window.addEventListener("scroll", onScroll, { passive: true });
 
     return () => {
       stop();
       resizeObserver.disconnect();
-      intersectionObserver.disconnect();
       document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("scroll", onScroll);
       planet.dispose();
     };
   });
@@ -162,7 +171,7 @@
 
 <div
   bind:this={backdrop}
-  class="backdrop pointer-events-none absolute top-0 left-1/2 z-0 h-[60rem] w-screen -translate-x-1/2 overflow-hidden transition-opacity duration-1000 max-[860px]:h-[72rem]"
+  class="backdrop pointer-events-none fixed inset-0 z-0 overflow-hidden transition-opacity duration-1000"
   class:opacity-0={!ready}
   style:--fade-start={fadeStart}
   style:--fade-end={fadeEnd}
@@ -170,13 +179,15 @@
   style:--side-end={sideEnd}
   aria-hidden="true"
 >
-  <canvas bind:this={planetCanvas} class="absolute inset-0 size-full"></canvas>
-  <canvas bind:this={rockCanvas} class="absolute inset-0 size-full"></canvas>
+  <div bind:this={scene} class="absolute inset-0">
+    <canvas bind:this={planetCanvas} class="absolute inset-0 size-full"></canvas>
+    <canvas bind:this={rockCanvas} class="absolute inset-0 size-full"></canvas>
+  </div>
 </div>
 
 <style>
   .backdrop {
-    /* Fade the scene out before the content below the hero. */
+    /* Fade the scene out below the portrait, and behind the text column. */
     mask-image:
       linear-gradient(180deg, #000 var(--fade-start), transparent var(--fade-end)),
       linear-gradient(
