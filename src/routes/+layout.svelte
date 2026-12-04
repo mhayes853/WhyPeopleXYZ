@@ -1,14 +1,17 @@
 <script lang="ts">
   import "../app.css";
   import { page } from "$app/state";
+  import Nebula from "#lib/components/effects/Nebula.svelte";
   import Starfield from "#lib/components/effects/Starfield.svelte";
   import type { LayoutProps } from "./$types";
 
   let { children }: LayoutProps = $props();
 </script>
 
-<!-- Space behind every page; the home page gets more stars and drifting motes of light. -->
+<!-- Space behind every page; the home page gets a brighter sky, more stars
+     and drifting motes of light. -->
 {#key page.url.pathname === "/"}
+  <Nebula intensity={page.url.pathname === "/" ? 1 : 0.6} />
   <Starfield
     density={page.url.pathname === "/" ? 1 : 0.7}
     motes={page.url.pathname === "/" ? 18 : 0}

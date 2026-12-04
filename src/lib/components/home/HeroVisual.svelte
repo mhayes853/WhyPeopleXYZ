@@ -1,7 +1,7 @@
 <!--
   @component
-  The portrait at the top of the home page, rim-lit by the starlight flare
-  behind it, with the crystal logo resting on its corner.
+  The portrait at the top of the home page, warmly rim-lit from the upper
+  right like the planet behind it, with the crystal logo resting on its corner.
 -->
 <script lang="ts">
   // Resized from a 1500x2000 photo for 2x and 3x screens; it's displayed in
