@@ -44,8 +44,10 @@ void main() {
   );
   float f = fbm(vec3(uv * 1.7 + 2.4 * r, t * 0.5));
 
-  float clouds = smoothstep(0.32, 0.92, f);
-  float cores = pow(smoothstep(0.5, 1.0, f), 2.0);
+  // Clouds gather in a few broad patches, leaving open dark sky between.
+  float patches = smoothstep(0.26, 0.56, fbm(vec3(uv * 0.55 + vec2(3.1, 7.4), t * 0.3)));
+  float clouds = smoothstep(0.4, 0.95, f) * patches;
+  float cores = pow(smoothstep(0.58, 1.0, f), 2.0) * patches;
   float dust = smoothstep(0.42, 0.78, fbm(vec3(uv * 4.2 + r * 1.6, t * 0.4)));
 
   vec3 indigo = vec3(0.105, 0.07, 0.25);
@@ -53,11 +55,11 @@ void main() {
   vec3 violet = vec3(0.28, 0.14, 0.42);
   vec3 tint = mix(indigo, blue, smoothstep(0.3, 0.75, q.x));
 
-  vec3 sky = tint * clouds * 1.35 + violet * cores * 0.55;
-  // Dark lanes of dust across the brighter clouds.
-  sky *= 1.0 - dust * 0.55 * clouds;
+  vec3 sky = tint * clouds * 1.0 + violet * cores * 0.35;
+  // Faint lanes of dust across the brighter clouds.
+  sky *= 1.0 - dust * 0.35 * clouds;
   // A faint glow so the darkest voids aren't flat.
-  sky += vec3(0.012, 0.012, 0.03) * (0.6 + q.y);
+  sky += vec3(0.006, 0.006, 0.016) * (0.6 + q.y);
 
   vec3 base = vec3(0.016, 0.02, 0.043);
   gl_FragColor = vec4(base + sky * uIntensity, 1.0);
