@@ -6,7 +6,7 @@
   export const metadata: PageMetadata = {
     title: "The Root",
     description: "What are package traits, and how I used this lesser known SPM feature in swift-uuidv7.",
-    nav: ["home", "about", "now"],
+    nav: ["home", "about", "globalNotes"],
   };
 </script>
 

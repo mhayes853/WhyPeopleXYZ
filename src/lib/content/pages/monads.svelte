@@ -6,7 +6,7 @@
   export const metadata: PageMetadata = {
     title: "How to Teach Monads in Programming",
     description: "You don't learn monads by learning monads.",
-    nav: ["home", "about", "now"],
+    nav: ["home", "about", "globalNotes"],
   };
 </script>
 

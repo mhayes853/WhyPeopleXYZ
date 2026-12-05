@@ -6,7 +6,7 @@
   export const metadata: PageMetadata = {
     title: "Swift Stream Parsing, an Incremental Byte-by-Byte Parsing Library",
     description: "Incremental parsing written in pure Swift because I needed this for LLMs.",
-    nav: ["home", "about", "now"],
+    nav: ["home", "about", "globalNotes"],
   };
 </script>
 

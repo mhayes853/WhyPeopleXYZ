@@ -6,7 +6,7 @@
   export const metadata: PageMetadata = {
     title: "Command Handlers Don't Scale",
     description: "Technology, organizations, and societies need to be collaborative, and not enable their own destruction by refusing to question their own requirements.",
-    nav: ["home", "about", "now"],
+    nav: ["home", "about", "globalNotes"],
   };
 </script>
 

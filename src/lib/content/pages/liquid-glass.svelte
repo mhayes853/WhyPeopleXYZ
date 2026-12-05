@@ -5,7 +5,7 @@
   export const metadata: PageMetadata = {
     title: "Thoughts on Liquid Glass",
     description: "What I think of Apple's new aesthetic in the grand scheme of things.",
-    nav: ["home", "about", "now"],
+    nav: ["home", "about", "globalNotes"],
   };
 </script>
 

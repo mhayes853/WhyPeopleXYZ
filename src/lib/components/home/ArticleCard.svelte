@@ -13,16 +13,21 @@
 </script>
 
 <a
-  class="flex w-full flex-col gap-[0.2em] bg-transparent px-[0.6em] py-[0.4em] text-ink transition-[color,background-color,box-shadow] duration-200 hover:rounded-[10px] hover:bg-black/5 hover:text-black hover:shadow-[0_4px_12px_rgba(0,0,0,0.06)]"
+  class="group relative -mx-4 flex flex-col gap-1 rounded-xl px-4 py-3.5 text-ink transition-[background-color,box-shadow] duration-300 hover:bg-[linear-gradient(100deg,rgb(140_160_255/0.1),rgb(157_125_255/0.05)_60%,transparent)] hover:text-ink hover:shadow-[inset_0_0_0_1px_rgb(170_190_255/0.18),0_10px_40px_-16px_rgb(120_100_255/0.45)]"
   {href}
 >
-  <div class="flex w-full items-baseline gap-[1em]">
-    <h3 class="m-0 text-black underline decoration-2 underline-offset-4">
+  <div class="flex w-full items-baseline gap-4">
+    <h3
+      class="m-0 font-display text-[1.15em] leading-snug font-semibold tracking-[-0.02em] text-ink-strong transition-colors duration-200 group-hover:text-link-hover"
+    >
       {title}
     </h3>
     {#if date}
-      <span class="ml-auto whitespace-nowrap opacity-60">{date}</span>
+      <span
+        class="ml-auto shrink-0 font-label text-[0.7em] whitespace-nowrap text-ink-faint transition-colors group-hover:text-cyan"
+        >{date}</span
+      >
     {/if}
   </div>
-  <p class="m-0 text-[0.9em] text-ink">{subtitle}</p>
+  <p class="m-0 text-[0.93em] leading-relaxed text-ink-muted">{subtitle}</p>
 </a>
