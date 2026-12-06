@@ -15,6 +15,10 @@
 @import "./lib/styles/katex.css" layer(base);
 
 @theme {
+  /* Prose is set in Literata, a serif made for long-form reading on
+     screens. Titles use Space Grotesk, and navigation and other interface
+     text use Manrope. */
+  --font-serif: "Literata", Georgia, "Times New Roman", serif;
   --font-sans:
     "Manrope", system-ui, -apple-system, "Segoe UI", Helvetica, Arial,
     sans-serif;
@@ -58,7 +62,8 @@
 
 @layer base {
   :root {
-    font-family: var(--font-sans);
+    font-family: var(--font-serif);
+    font-optical-sizing: auto;
     font-weight: 400;
     color-scheme: dark;
     color: var(--color-ink);
@@ -214,7 +219,7 @@
     padding: 0.6em 1.2em;
     font-size: 1em;
     font-weight: 500;
-    font-family: inherit;
+    font-family: var(--font-sans);
     color: var(--color-ink);
     background-color: var(--color-surface-raised);
     cursor: pointer;

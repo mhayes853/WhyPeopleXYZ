@@ -30,5 +30,5 @@
     role="img"
     aria-label={alt}
   ></span>
-  <span class="font-medium">{label}</span>
+  <span class="font-sans font-medium">{label}</span>
 </a>

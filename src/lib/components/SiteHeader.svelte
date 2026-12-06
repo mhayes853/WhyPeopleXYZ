@@ -28,7 +28,7 @@
       >Matthew Hayes</span
     >
   </a>
-  <nav class="flex items-center gap-6 text-[0.95rem] max-[420px]:gap-4">
+  <nav class="flex items-center gap-6 font-sans text-[0.95rem] max-[420px]:gap-4">
     {#each visibleLinks as link (link.href)}
       {@const current = page.url.pathname === link.href}
       <a

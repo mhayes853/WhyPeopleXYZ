@@ -43,7 +43,7 @@
           href="/global-notes/{link.note.slug}"
         >
           <span
-            class="text-[0.75em] font-semibold tracking-[0.12em] text-ink-faint uppercase"
+            class="font-sans text-[0.75em] font-semibold tracking-[0.12em] text-ink-faint uppercase"
             >{link.label}</span
           >
           <span
