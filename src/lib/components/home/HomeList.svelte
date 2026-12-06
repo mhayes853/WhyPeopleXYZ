@@ -17,7 +17,7 @@
   class="relative grid w-full grid-cols-[14rem_minmax(0,1fr)] gap-x-12 gap-y-4 pt-10 text-left max-[860px]:grid-cols-1"
 >
   <div
-    class="absolute inset-x-0 top-0 h-px bg-[linear-gradient(90deg,rgb(124_216_255/0.5),rgb(157_125_255/0.35)_40%,rgb(170_185_255/0.08)_75%,transparent)]"
+    class="absolute inset-x-0 top-0 h-px bg-[linear-gradient(90deg,rgb(255_74_99/0.55),rgb(255_74_99/0.12)_70%,transparent)]"
     aria-hidden="true"
   ></div>
   <div>
