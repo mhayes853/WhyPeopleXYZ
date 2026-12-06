@@ -33,7 +33,7 @@
       {@const current = page.url.pathname === link.href}
       <a
         class={[
-          "relative font-semibold transition-colors after:absolute after:inset-x-0 after:-bottom-1.5 after:h-px after:bg-[linear-gradient(90deg,transparent,var(--color-cyan),transparent)] after:transition-opacity",
+          "relative font-semibold transition-colors after:absolute after:inset-x-0 after:-bottom-1.5 after:h-px after:bg-[linear-gradient(90deg,transparent,var(--color-accent),transparent)] after:transition-opacity",
           current
             ? "text-ink-strong after:opacity-100"
             : "text-ink-muted after:opacity-0 hover:text-ink-strong hover:after:opacity-100",

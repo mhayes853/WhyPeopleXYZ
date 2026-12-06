@@ -32,10 +32,10 @@
 >
   <div class="max-w-[34rem] max-[860px]:order-2">
     <p
-      class="mt-0 mb-5 flex animate-rise items-center gap-3 font-label text-[0.72em] tracking-[0.22em] text-cyan uppercase"
+      class="mt-0 mb-5 flex animate-rise items-center gap-3 font-label text-[0.72em] tracking-[0.22em] text-accent-soft uppercase"
     >
       <span
-        class="h-px w-8 bg-[linear-gradient(90deg,transparent,var(--color-cyan))]"
+        class="h-px w-8 bg-[linear-gradient(90deg,transparent,var(--color-accent))]"
         aria-hidden="true"
       ></span>
       Unverified human
@@ -158,8 +158,8 @@
         100deg,
         #ffffff 20%,
         #dfe4ff 50%,
-        #c9b8ff 72%,
-        #ffd89a 100%
+        #e0c8ff 68%,
+        #ff8c9c 100%
       );
     background-size:
       250% 100%,

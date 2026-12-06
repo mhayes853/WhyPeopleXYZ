@@ -22,11 +22,11 @@
   ></div>
   <div>
     <h2
-      class="m-0 flex items-center gap-2.5 font-label text-[0.7em] font-normal tracking-[0.2em] text-cyan uppercase"
+      class="m-0 flex items-center gap-2.5 font-label text-[0.7em] font-normal tracking-[0.2em] text-accent-soft uppercase"
     >
       <!-- A small four-pointed star. -->
       <svg
-        class="size-3.5 shrink-0 text-accent drop-shadow-[0_0_6px_rgb(255_210_122/0.9)]"
+        class="size-3.5 shrink-0 text-accent drop-shadow-[0_0_6px_rgb(255_47_79/0.9)]"
         viewBox="0 0 16 16"
         aria-hidden="true"
       >
