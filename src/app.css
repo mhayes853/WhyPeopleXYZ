@@ -258,6 +258,8 @@
     width: 100%;
     max-width: 42rem;
     margin-inline: auto;
+    /* Long words and bare links break rather than widen the page. */
+    overflow-wrap: break-word;
   }
 
   article p {
@@ -316,6 +318,18 @@
     max-width: 100%;
     height: auto;
     display: block;
+  }
+
+  /* Embeds come with a fixed width; let them shrink to the column. */
+  article iframe {
+    display: block;
+    max-width: 100%;
+    border: 0;
+  }
+
+  article iframe[src*="youtube.com/embed"] {
+    height: auto;
+    aspect-ratio: 16 / 9;
   }
 
   @media (max-width: 720px) {
