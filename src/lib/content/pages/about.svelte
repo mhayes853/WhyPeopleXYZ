@@ -15,28 +15,27 @@
 
   <ReadingTime />
 
+  <p>Some info I suppose?</p>
+
   <h2 id="promotional-bio">Promotional Bio</h2>
   <p>
-    I’ve worked in startups and on open source projects, and do so to this day.
-    My open source work has been adopted by many individuals as well as both
-    small and large companies (Apple, Amazon). I’m currently focused on AI
-    inference, performance sensitive code, and user interfaces based around
-    those paradigmns.
+    Matthew works in startups alongside open source projects as both provide
+    high agency. His work from both channels has been adopted and used by many
+    individuals as well as both small and large companies (Apple, Amazon, and
+    others). He’s currently focused on AI inference, performance sensitive
+    code, shared memory, and user interfaces based around those paradigmns.
   </p>
   <p>
-    At present, I work fulltime at
-    <a href="https://circleback.ai/">Circleback (YC W24)</a> shipping for
-    enterprises and other notable companies.
-  </p>
-  <p>
-    I also hold a Bachelors in Computer Science and Engineering from UCSC
-    (2023).
+    He currently works as a Software Engineer at
+    <a href="https://circleback.ai/">Circleback (YC W24)</a> (Started November
+    2026), and holds a Bachelors in Computer Science and Engineering from UCSC
+    (Graduated December 2023).
   </p>
 
   <h2 id="real-bio">Real Bio</h2>
   <p>
-    I aim to create a dynamic medium for enlightened thought that creates
-    systems literacy in the masses.
+    I aim to create a dynamic medium for enlightenment that instills systems
+    literacy in the masses.
   </p>
   <p>Some ideas, and the people inspiring them:</p>
   <ul>
@@ -61,5 +60,62 @@
       Human Behavior as a Predictable Flakey System (Robert Sapolsky)
     </li>
     <li>The Art of Discovery and Systems Design (Richard Hamming)</li>
+  </ul>
+
+  <h2 id="random-facts">Random Facts</h2>
+  <p>I’m going to put these in 3rd person for absolutely no reason.</p>
+  <ul>
+    <li>
+      Drinks a Celsius everyday at 3 PM as a dedicated ritual.
+      <ul>
+        <li>
+          Has stated that he will schedule a public execution for anyone who
+          interrupts this ritual or otherwise steals his supply of Celsius.
+        </li>
+        <li>
+          He will die at 4 PM the same day if the ritual is not performed by
+          then.
+        </li>
+      </ul>
+    </li>
+    <li>
+      Lost 40 lbs over 3 months in early-mid 2025 after weighing 205 lbs, and
+      has kept it off since.
+      <ul>
+        <li>
+          He’s pretty particular about maintaining a lean physique in modern
+          times.
+        </li>
+      </ul>
+    </li>
+    <li>
+      Wrestled in High School, and was coached by one of the world’s best
+      wrestlers his senior year (Casey Strand).
+      <ul>
+        <li>
+          He also got a concussion in his first ever match during his freshman
+          year.
+        </li>
+      </ul>
+    </li>
+    <li>
+      He wants to climb Mt. Shasta with his friends in the future, but they
+      keep making excuses.
+      <ul>
+        <li>It’s only like 14,000 ft. Like how hard can it be?</li>
+      </ul>
+    </li>
+    <li>He may or may not be related to a past US president.</li>
+    <li>
+      He plays on a slow-pitch softball team on Thursdays from March to early
+      November each year.
+      <ul>
+        <li>
+          The team has sucked this past year, but has done better in previous
+          years, and not because of him.
+        </li>
+      </ul>
+    </li>
+    <li>5’ 10”, 165 lbs, 🍰 12/14/2001</li>
   </ul>
 </article>
