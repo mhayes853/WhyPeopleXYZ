@@ -2,6 +2,8 @@
   @component
   The portrait at the top of the home page, warmly rim-lit from the upper
   right like the planet behind it, with the crystal logo resting on its corner.
+  Clicking it opens a dialog about where it was taken, with the view from
+  there.
 -->
 <script lang="ts">
   // Resized from a 1500x2000 photo for 2x and 3x screens; it's displayed in
@@ -9,15 +11,25 @@
   import portrait680Avif from "../../assets/portrait-680.avif";
   import portrait1020Avif from "../../assets/portrait-1020.avif";
   import portrait1020Jpg from "../../assets/portrait-1020.jpg";
+  import missionPeak680Avif from "../../assets/mission-peak-680.avif";
+  import missionPeak1024Avif from "../../assets/mission-peak-1024.avif";
+  import missionPeak1024Jpg from "../../assets/mission-peak-1024.jpg";
   import CrystalLogo from "../CrystalLogo.svelte";
+  import Modal from "../Modal.svelte";
+
+  let showDetails = $state(false);
 </script>
 
 <div
   class="relative mx-auto w-[min(100%,21.25rem)] max-[720px]:w-[min(78%,18rem)]"
   data-burst-origin
 >
-  <div
-    class="portrait relative z-2 rotate-2 overflow-hidden rounded-[1.75rem] bg-surface"
+  <button
+    type="button"
+    class="portrait group relative z-2 block w-full rotate-2 cursor-zoom-in overflow-hidden rounded-[1.75rem] border-0 bg-surface p-0"
+    aria-haspopup="dialog"
+    aria-label="About this photo"
+    onclick={() => (showDetails = true)}
   >
     <picture class="block aspect-[3/4] w-full">
       <source
@@ -38,7 +50,28 @@
     <div
       class="pointer-events-none absolute inset-0 rounded-[inherit] bg-[radial-gradient(circle_at_100%_0%,rgb(255_236_200/0.32),transparent_45%),linear-gradient(180deg,transparent_60%,rgb(40_30_120/0.35))] mix-blend-screen"
     ></div>
-  </div>
+    <!-- A hint that the photo opens; it spells itself out on hover. -->
+    <span
+      class="absolute right-3.5 bottom-3.5 flex h-8 items-center gap-2 rounded-full border border-white/20 bg-black/45 px-2.5 font-sans text-[0.8rem] font-semibold text-white backdrop-blur-md transition-colors group-hover:border-white/35 group-hover:bg-black/60"
+      aria-hidden="true"
+    >
+      <svg
+        class="size-3.5"
+        viewBox="0 0 16 16"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.6"
+        stroke-linecap="round"
+      >
+        <circle cx="8" cy="8" r="6.5" />
+        <path d="M8 7.25v4M8 4.75v.01" />
+      </svg>
+      <span
+        class="hidden pr-0.5 group-hover:inline group-focus-visible:inline"
+        >About this photo</span
+      >
+    </span>
+  </button>
 
   <div
     class="absolute -bottom-6 -left-7 z-3 -rotate-8 max-[720px]:-bottom-5 max-[720px]:-left-5"
@@ -50,12 +83,69 @@
   </div>
 </div>
 
+<Modal bind:open={showDetails} label="About this photo">
+  <figure class="m-0">
+    <picture class="block aspect-[4/3] w-full bg-surface-raised">
+      <source
+        type="image/avif"
+        srcset="{missionPeak680Avif} 680w, {missionPeak1024Avif} 1024w"
+        sizes="(max-width: 720px) 100vw, 44rem"
+      />
+      <img
+        class="block size-full object-cover"
+        src={missionPeak1024Jpg}
+        width="1024"
+        height="768"
+        alt="Looking down from Mission Peak: green hills fall away to the sprawl of Fremont, with the salt ponds of the bay and distant hills beyond under thin, streaky clouds"
+        loading="lazy"
+      />
+    </picture>
+    <figcaption class="px-7 pt-6 pb-8 max-[720px]:px-5 max-[720px]:pt-5">
+      <p
+        class="mt-0 mb-2 font-label text-[0.68rem] tracking-[0.2em] text-accent-soft uppercase"
+      >
+        Mission Peak · Fremont, California
+      </p>
+      <h2 class="mt-0 mb-3 text-[1.6rem] leading-tight">
+        The view from the top
+      </h2>
+      <p class="m-0 text-ink-muted">
+        Taken in March 2026 at the top of Mission Peak in Fremont, about
+        2,800&nbsp;ft above sea level. Above is the view from the summit.
+      </p>
+    </figcaption>
+  </figure>
+</Modal>
+
 <style>
   .portrait {
+    transition:
+      rotate 400ms cubic-bezier(0.2, 0.7, 0.1, 1),
+      translate 400ms cubic-bezier(0.2, 0.7, 0.1, 1),
+      box-shadow 400ms ease;
     box-shadow:
       0 0 0 1px rgb(200 210 255 / 0.28),
       14px -14px 50px -10px rgb(255 220 160 / 0.3),
       -10px 20px 70px -10px rgb(110 90 255 / 0.35),
       0 40px 90px -30px rgb(0 0 0 / 0.95);
+  }
+
+  .portrait:hover,
+  .portrait:focus-visible {
+    rotate: 1deg;
+    translate: 0 -4px;
+    box-shadow:
+      0 0 0 1px rgb(220 228 255 / 0.4),
+      14px -14px 56px -8px rgb(255 220 160 / 0.38),
+      -10px 20px 76px -8px rgb(110 90 255 / 0.42),
+      0 46px 96px -30px rgb(0 0 0 / 0.95);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .portrait:hover,
+    .portrait:focus-visible {
+      rotate: 2deg;
+      translate: none;
+    }
   }
 </style>
