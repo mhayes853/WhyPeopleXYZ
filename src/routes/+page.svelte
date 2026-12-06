@@ -41,7 +41,7 @@
       Unverified human
     </p>
     <h1
-      class="hero-name mt-0 mb-6 text-[clamp(3rem,1.9rem+4.4vw,5.4rem)] leading-[0.95]"
+      class="hero-name mt-0 text-[clamp(3rem,1.9rem+4.4vw,5.4rem)] leading-[0.95]"
     >
       Matthew Hayes
     </h1>
@@ -140,6 +140,10 @@
 
 <style>
   .hero-name {
+    /* The gradient fill only covers the element's box, and the tight leading
+       would clip the tail of the "y", so pad the bottom to make room. */
+    padding-bottom: 0.14em;
+    margin-bottom: calc(1.5rem - 0.14em);
     font-weight: 700;
     letter-spacing: -0.045em;
     color: transparent;

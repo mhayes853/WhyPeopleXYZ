@@ -32,9 +32,11 @@
   let planetCanvas: HTMLCanvasElement;
   let rockCanvas: HTMLCanvasElement;
   let ready = $state(false);
-  // Where the scene fades out, above the content below the hero.
+  // A long, gentle falloff toward the bottom of the screen, so the content
+  // below the hero reads clearly without the planet looking cut off.
   let fadeStart = $state("50%");
   let fadeEnd = $state("100%");
+  let fadeFloor = $state(1);
   // Where the scene dims behind the text column, on wide screens.
   let sideStart = $state("0px");
   let sideEnd = $state("0px");
@@ -82,8 +84,9 @@
           y: top + portrait.height * 0.82,
           radius: portrait.height * 1.02,
         };
-        fadeStart = `${bottom}px`;
-        fadeEnd = `${bottom + portrait.height * 0.35}px`;
+        fadeStart = `${bottom - portrait.height * 0.1}px`;
+        fadeEnd = `${Math.max(bottom + portrait.height * 0.6, outer.height)}px`;
+        fadeFloor = 0.5;
         // The belt recedes behind the text, so it stays easy to read.
         const limb = geometry.x - geometry.radius;
         sideStart = `${limb - 200}px`;
@@ -96,8 +99,9 @@
           y: top + portrait.height * 0.72,
           radius: portrait.height * 0.88,
         };
-        fadeStart = `${bottom - portrait.height * 0.05}px`;
-        fadeEnd = `${bottom + 70}px`;
+        fadeStart = `${bottom - portrait.height * 0.15}px`;
+        fadeEnd = `${bottom + portrait.height * 0.6}px`;
+        fadeFloor = 0.3;
         sideStart = sideEnd = "0px";
       }
 
@@ -175,6 +179,7 @@
   class:opacity-0={!ready}
   style:--fade-start={fadeStart}
   style:--fade-end={fadeEnd}
+  style:--fade-floor={fadeFloor}
   style:--side-start={sideStart}
   style:--side-end={sideEnd}
   aria-hidden="true"
@@ -187,9 +192,13 @@
 
 <style>
   .backdrop {
-    /* Fade the scene out below the portrait, and behind the text column. */
+    /* Dim the scene gently below the portrait, and behind the text column. */
     mask-image:
-      linear-gradient(180deg, #000 var(--fade-start), transparent var(--fade-end)),
+      linear-gradient(
+        180deg,
+        #000 var(--fade-start),
+        rgb(0 0 0 / var(--fade-floor)) var(--fade-end)
+      ),
       linear-gradient(
         90deg,
         rgb(0 0 0 / 0.28) var(--side-start),
