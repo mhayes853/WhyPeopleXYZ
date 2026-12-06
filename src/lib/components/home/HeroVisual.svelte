@@ -83,41 +83,93 @@
   </div>
 </div>
 
-<Modal bind:open={showDetails} label="About this photo">
+<Modal
+  bind:open={showDetails}
+  label="About this photo"
+  maxWidth="52rem"
+>
   <figure class="m-0">
-    <picture class="block aspect-[4/3] w-full bg-surface-raised">
-      <source
-        type="image/avif"
-        srcset="{missionPeak680Avif} 680w, {missionPeak1024Avif} 1024w"
-        sizes="(max-width: 720px) 100vw, 44rem"
-      />
-      <img
-        class="block size-full object-cover"
-        src={missionPeak1024Jpg}
-        width="1024"
-        height="768"
-        alt="Looking down from Mission Peak: green hills fall away to the sprawl of Fremont, with the salt ponds of the bay and distant hills beyond under thin, streaky clouds"
-        loading="lazy"
-      />
-    </picture>
+    <!-- The portrait and the view, side by side at the same height. -->
+    <div class="flex gap-1.5 bg-black">
+      <div class="photo relative aspect-[3/4] grow-[3]">
+        <picture class="block size-full">
+          <source
+            type="image/avif"
+            srcset="{portrait680Avif} 680w, {portrait1020Avif} 1020w"
+            sizes="(max-width: 720px) 36vw, 19rem"
+          />
+          <img
+            class="block size-full object-cover"
+            src={portrait1020Jpg}
+            width="1020"
+            height="1360"
+            alt="Matthew Hayes in a black cloak beside the summit marker on Mission Peak"
+            loading="lazy"
+          />
+        </picture>
+        <span class="photo-label">The summit</span>
+      </div>
+      <div class="photo relative aspect-[4/3] grow-[5.333]">
+        <picture class="block size-full">
+          <source
+            type="image/avif"
+            srcset="{missionPeak680Avif} 680w, {missionPeak1024Avif} 1024w"
+            sizes="(max-width: 720px) 64vw, 33rem"
+          />
+          <img
+            class="block size-full object-cover"
+            src={missionPeak1024Jpg}
+            width="1024"
+            height="768"
+            alt="Looking down from Mission Peak: green hills fall away to the sprawl of Fremont, with the salt ponds of the bay and distant hills beyond under thin, streaky clouds"
+            loading="lazy"
+          />
+        </picture>
+        <span class="photo-label">The view</span>
+      </div>
+    </div>
     <figcaption class="px-7 pt-6 pb-8 max-[720px]:px-5 max-[720px]:pt-5">
       <p
         class="mt-0 mb-2 font-label text-[0.68rem] tracking-[0.2em] text-accent-soft uppercase"
       >
         Mission Peak · Fremont, California
       </p>
-      <h2 class="mt-0 mb-3 text-[1.6rem] leading-tight">
-        The view from the top
-      </h2>
-      <p class="m-0 text-ink-muted">
+      <h2 class="mt-0 mb-3 text-[1.6rem] leading-tight">About this photo</h2>
+      <p class="mt-0 mb-4 text-ink-muted">
         Taken in March 2026 at the top of Mission Peak in Fremont, about
-        2,800&nbsp;ft above sea level. Above is the view from the summit.
+        2,800&nbsp;ft above sea level. Beside it is the view from the summit.
+      </p>
+      <p class="m-0 text-ink-muted">
+        Ali, the founder of <a href="https://circleback.ai/">Circleback</a>,
+        called it “sick”.
       </p>
     </figcaption>
   </figure>
 </Modal>
 
 <style>
+  .photo {
+    /* Each photo grows in proportion to its aspect ratio, so both end up
+       the same height. */
+    flex-basis: 0;
+    min-width: 0;
+  }
+
+  .photo-label {
+    position: absolute;
+    left: 0.75rem;
+    bottom: 0.75rem;
+    padding: 0.2rem 0.6rem;
+    border-radius: 999px;
+    background: rgb(0 0 0 / 0.5);
+    backdrop-filter: blur(8px);
+    font-family: var(--font-label);
+    font-size: 0.62rem;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: #fff;
+  }
+
   .portrait {
     transition:
       rotate 400ms cubic-bezier(0.2, 0.7, 0.1, 1),

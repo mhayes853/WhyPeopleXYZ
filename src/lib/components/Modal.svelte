@@ -4,7 +4,7 @@
   it. It is built on the native `<dialog>` element, so focus moves into it
   and stays there while it's open, Escape closes it, and the page behind it
   can't be clicked. Clicking outside the panel or the close button also
-  closes it.
+  closes it. It fades in when it opens and fades out before it closes.
 
   Bind `open` to show and hide it, and give it a `label` naming what it
   shows for screen readers.
@@ -15,23 +15,67 @@
   let {
     open = $bindable(false),
     label,
-    class: className = "",
+    maxWidth = "44rem",
     children,
   }: {
     open?: boolean;
     /** What the dialog shows, read out by screen readers. */
     label: string;
-    /** Classes for the panel, such as its width. */
-    class?: string;
+    /** How wide the dialog can grow on large screens. */
+    maxWidth?: string;
     children: Snippet;
   } = $props();
 
+  // Matches the length of the closing animation below.
+  const CLOSE_DURATION = 200;
+
   let dialog: HTMLDialogElement;
+  let closing = $state(false);
+  let closeTimer: ReturnType<typeof setTimeout> | undefined;
+  // Whatever had focus before the dialog opened, to hand focus back to.
+  let opener: HTMLElement | null = null;
 
   $effect(() => {
-    if (open && !dialog.open) dialog.showModal();
-    else if (!open && dialog.open) dialog.close();
+    if (open) {
+      clearTimeout(closeTimer);
+      closing = false;
+      if (!dialog.open) {
+        opener =
+          document.activeElement instanceof HTMLElement
+            ? document.activeElement
+            : null;
+        dialog.showModal();
+      }
+    } else if (dialog.open) {
+      // Play the closing animation, then close for real.
+      if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        dialog.close();
+        return;
+      }
+      closing = true;
+      closeTimer = setTimeout(() => dialog.close(), CLOSE_DURATION);
+    }
   });
+
+  // Escape would close the dialog at once; animate it out instead.
+  const onCancel = (event: Event) => {
+    event.preventDefault();
+    open = false;
+  };
+
+  // The browser can still close it directly (a second Escape, for example).
+  const onClose = () => {
+    clearTimeout(closeTimer);
+    closing = false;
+    open = false;
+    // The browser only restores focus if it was still inside the dialog,
+    // and pressing on the backdrop while it fades out moves it away.
+    const focused = document.activeElement;
+    if (opener?.isConnected && (!focused || focused === document.body)) {
+      opener.focus();
+    }
+    opener = null;
+  };
 
   // Clicks on the dimmed area outside the panel land on the dialog itself.
   const closeFromBackdrop = (event: MouseEvent) => {
@@ -39,25 +83,26 @@
   };
 </script>
 
-<!-- Escape closes the dialog natively; this only adds clicking outside. -->
+<!-- Escape and the close button are handled above; this adds clicking
+     outside the panel. -->
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
 <dialog
   bind:this={dialog}
-  class="modal m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-[44rem] overflow-visible border-0 bg-transparent p-0 text-ink"
+  class="modal m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] overflow-visible border-0 bg-transparent p-0 text-ink"
+  class:closing
+  style:max-width={maxWidth}
   aria-label={label}
-  onclose={() => (open = false)}
+  oncancel={onCancel}
+  onclose={onClose}
   onclick={closeFromBackdrop}
 >
   <div
-    class={[
-      "panel relative max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain rounded-[1.5rem] border border-line bg-surface",
-      className,
-    ]}
+    class="panel relative max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain rounded-[1.5rem] border border-line bg-surface"
   >
-    {@render children()}
+    <!-- First, so it takes focus when the dialog opens. -->
     <button
       type="button"
-      class="absolute top-3 right-3 inline-flex size-10 items-center justify-center rounded-full border border-white/15 bg-black/45 p-0 text-ink-strong backdrop-blur-md transition-colors hover:border-white/30 hover:bg-black/65"
+      class="absolute top-3 right-3 z-10 inline-flex size-10 items-center justify-center rounded-full border border-white/15 bg-black/45 p-0 text-ink-strong backdrop-blur-md transition-colors hover:border-white/30 hover:bg-black/65"
       aria-label="Close"
       onclick={() => (open = false)}
     >
@@ -73,6 +118,7 @@
         <path d="M3.5 3.5l9 9M12.5 3.5l-9 9" />
       </svg>
     </button>
+    {@render children()}
   </div>
 </dialog>
 
@@ -88,6 +134,14 @@
 
   .modal[open]::backdrop {
     animation: backdrop-in 320ms ease-out;
+  }
+
+  .modal.closing {
+    animation: modal-out 200ms cubic-bezier(0.4, 0, 1, 1) forwards;
+  }
+
+  .modal.closing::backdrop {
+    animation: backdrop-out 200ms ease-in forwards;
   }
 
   .panel {
@@ -115,9 +169,24 @@
     }
   }
 
+  @keyframes modal-out {
+    to {
+      opacity: 0;
+      transform: translateY(8px) scale(0.98);
+    }
+  }
+
+  @keyframes backdrop-out {
+    to {
+      opacity: 0;
+    }
+  }
+
   @media (prefers-reduced-motion: reduce) {
     .modal[open],
-    .modal[open]::backdrop {
+    .modal[open]::backdrop,
+    .modal.closing,
+    .modal.closing::backdrop {
       animation: none;
     }
   }
