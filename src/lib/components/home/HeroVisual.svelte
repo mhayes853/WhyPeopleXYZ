@@ -46,9 +46,14 @@
         fetchpriority="high"
       />
     </picture>
-    <!-- Starlight spilling over the top-right corner, cooling toward the bottom. -->
+    <!-- Starlight catching the top-right corner. Soft light warms the
+         highlights there without lifting the darks the way screen would. -->
     <div
-      class="pointer-events-none absolute inset-0 rounded-[inherit] bg-[radial-gradient(circle_at_100%_0%,rgb(255_236_200/0.32),transparent_45%),linear-gradient(180deg,transparent_60%,rgb(40_30_120/0.35))] mix-blend-screen"
+      class="pointer-events-none absolute inset-0 rounded-[inherit] bg-[radial-gradient(circle_at_100%_0%,rgb(255_226_180/0.55),transparent_50%)] mix-blend-soft-light"
+    ></div>
+    <!-- Shade gathering toward the bottom, with a cool cast from the void. -->
+    <div
+      class="pointer-events-none absolute inset-0 rounded-[inherit] bg-[linear-gradient(180deg,transparent_62%,rgb(14_10_44/0.42))]"
     ></div>
     <!-- A hint that the photo opens; it spells itself out on hover. -->
     <span
