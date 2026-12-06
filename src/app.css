@@ -39,6 +39,7 @@
   --color-ink-faint: #7a83a3;
   /* The logo's red (#ff2f4f), lifted a touch so links read well on the dark
      background, with a softer tint for small labels. */
+  --color-crystal: #ff2f4f;
   --color-accent: #ff4a63;
   --color-accent-soft: #ff8c9c;
   --color-violet: #9d7dff;
