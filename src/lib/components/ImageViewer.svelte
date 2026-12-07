@@ -21,7 +21,11 @@
 <script lang="ts">
   import { afterNavigate } from "$app/navigation";
   import { tick } from "svelte";
+  import { on } from "svelte/events";
 
+  type Point = { x: number; y: number };
+
+  const CENTER: Point = { x: 0, y: 0 };
   // Matches the length of the closing animation below.
   const CLOSE_DURATION = 200;
   // How soon a second tap counts as a double-tap, and how far apart.
@@ -36,16 +40,11 @@
   let dialog: HTMLDialogElement;
   let stage: HTMLDivElement;
   let picture: HTMLImageElement;
-  let closeButton: HTMLButtonElement;
-
-  let open = $state(false);
-  let closing = $state(false);
-  let closeTimer: ReturnType<typeof setTimeout> | undefined;
-  // The image that opened the viewer, to hand focus back to.
-  let opener: HTMLElement | null = null;
 
   let src = $state("");
   let alt = $state("");
+  let closing = $state(false);
+  let closeTimer: ReturnType<typeof setTimeout> | undefined;
   // Whether the toolbar and description are showing.
   let chrome = $state(true);
 
@@ -72,12 +71,12 @@
   const viewable = (target: EventTarget | null) =>
     target instanceof HTMLImageElement &&
     target.closest("article") &&
-    !target.closest("a, button") &&
-    !target.closest("dialog")
+    !target.closest("a, button, dialog")
       ? target
       : null;
 
-  const enhance = () => {
+  // Also runs once the first page has loaded.
+  afterNavigate(() => {
     for (const candidate of document.querySelectorAll("article img")) {
       const image = viewable(candidate);
       if (!image || image.hasAttribute("role")) continue;
@@ -89,63 +88,40 @@
         image.alt ? `View larger: ${image.alt}` : "View larger",
       );
     }
-  };
+  });
 
-  // Also runs once the first page has loaded.
-  afterNavigate(enhance);
-
-  /**
-   * Opens the viewer on `image`. `fromKeyboard` shows the focus ring on the
-   * close button, as it would be after tabbing to it.
-   */
-  const show = async (image: HTMLImageElement, fromKeyboard: boolean) => {
-    clearTimeout(closeTimer);
-    closing = false;
-    opener = image;
+  // The dialog focuses the close button as it opens, and hands focus back
+  // to the image when it closes.
+  const show = async (image: HTMLImageElement) => {
     src = image.currentSrc || image.src;
     alt = image.alt;
     chrome = true;
-    reset(false);
-    open = true;
+    zoomAt(1, CENTER, false);
     await tick();
-    if (!dialog.open) dialog.showModal();
-    // `focusVisible` isn't in TypeScript's DOM types yet.
-    closeButton.focus({ focusVisible: fromKeyboard } as FocusOptions);
+    dialog.showModal();
     // A cached image may not fire `load` again.
     if (picture.complete) measure();
   };
 
+  // Fade out first, then close for real.
   const close = () => {
     if (!dialog.open || closing) return;
-    clearTimeout(tapTimer);
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      dialog.close();
-      return;
-    }
     closing = true;
-    closeTimer = setTimeout(() => dialog.close(), CLOSE_DURATION);
-  };
-
-  // Escape would close the dialog at once; animate it out instead.
-  const onCancel = (event: Event) => {
-    event.preventDefault();
-    close();
+    const instant = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    closeTimer = setTimeout(() => dialog.close(), instant ? 0 : CLOSE_DURATION);
   };
 
   const onClose = () => {
     clearTimeout(closeTimer);
     closing = false;
-    open = false;
     pointers.clear();
     gesture = null;
-    if (opener?.isConnected) opener.focus();
-    opener = null;
+    clearTimeout(tapTimer);
   };
 
   const onDocumentClick = (event: MouseEvent) => {
     const image = viewable(event.target);
-    // A click from Enter or Space on the image has no pointer position.
-    if (image) show(image, event.detail === 0);
+    if (image) show(image);
   };
 
   const onDocumentKeydown = (event: KeyboardEvent) => {
@@ -154,7 +130,7 @@
     if (!image) return;
     // Space would otherwise scroll the page.
     event.preventDefault();
-    show(image, true);
+    show(image);
   };
 
   // ---- The view ----
@@ -168,68 +144,37 @@
     y: Math.max(0, (picture.offsetHeight * s - stage.clientHeight) / 2),
   });
 
-  /** Shows the image at `s`, moved by `nx`, `ny`, kept within bounds. */
-  const view = (s: number, nx: number, ny: number, glide: boolean) => {
-    s = clamp(s, 1, maxScale);
-    const limit = bounds(s);
-    scale = s;
-    x = clamp(nx, -limit.x, limit.x);
-    y = clamp(ny, -limit.y, limit.y);
-    settling = glide;
-  };
-
-  const reset = (glide: boolean) => {
-    scale = 1;
-    x = 0;
-    y = 0;
-    settling = glide;
-  };
-
   /** A point on screen, measured from the middle of the stage. */
-  const fromCenter = (clientX: number, clientY: number) => {
+  const fromCenter = (point: Point): Point => {
     const rect = stage.getBoundingClientRect();
     return {
-      x: clientX - (rect.left + rect.width / 2),
-      y: clientY - (rect.top + rect.height / 2),
+      x: point.x - (rect.left + rect.width / 2),
+      y: point.y - (rect.top + rect.height / 2),
     };
   };
 
-  /** Zooms to `s`, keeping the spot under a point on screen in place. */
-  const zoomAt = (s: number, clientX: number, clientY: number, glide: boolean) => {
-    const point = fromCenter(clientX, clientY);
+  /**
+   * Zooms to `s`, keeping the spot at `point` (measured from the middle of
+   * the stage) in place, and keeps the image within its limits. Zooming to
+   * the current scale just pulls the image back within them.
+   */
+  const zoomAt = (s: number, point = CENTER, glide = true) => {
     const next = clamp(s, 1, maxScale);
-    view(
-      next,
-      point.x - ((point.x - x) * next) / scale,
-      point.y - ((point.y - y) * next) / scale,
-      glide,
-    );
-  };
-
-  const zoomByStep = (factor: number) => {
-    const rect = stage.getBoundingClientRect();
-    zoomAt(
-      scale * factor,
-      rect.left + rect.width / 2,
-      rect.top + rect.height / 2,
-      true,
-    );
-  };
-
-  const toggleZoom = (clientX: number, clientY: number) => {
-    if (zoomed) reset(true);
-    else zoomAt(TAP_ZOOM, clientX, clientY, true);
+    const limit = bounds(next);
+    x = clamp(point.x - ((point.x - x) * next) / scale, -limit.x, limit.x);
+    y = clamp(point.y - ((point.y - y) * next) / scale, -limit.y, limit.y);
+    scale = next;
+    settling = glide;
   };
 
   const measure = () => {
     if (!picture.offsetWidth) return;
     density = Math.max(1, picture.naturalWidth / picture.offsetWidth);
-    view(scale, x, y, false);
+    zoomAt(scale, CENTER, false);
   };
 
   // ---- Touch, pen and mouse ----
 
-  type Point = { x: number; y: number };
   const pointers = new Map<number, Point>();
   let gesture:
     | { kind: "pan"; start: Point; from: Point }
@@ -240,40 +185,35 @@
   let lastTap = { time: 0, x: 0, y: 0 };
   let tapTimer: ReturnType<typeof setTimeout> | undefined;
 
+  const middleOf = (a: Point, b: Point) =>
+    fromCenter({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
+
+  /** Starts panning or pinching from wherever the fingers are now. */
+  const begin = () => {
+    const [a, b] = pointers.values();
+    gesture = b
+      ? {
+          kind: "pinch",
+          scale,
+          from: { x, y },
+          middle: middleOf(a, b),
+          distance: Math.hypot(a.x - b.x, a.y - b.y) || 1,
+        }
+      : { kind: "pan", start: a, from: { x, y } };
+  };
+
   /** Lets a drag go past the edge, but with growing resistance. */
-  const resist = (value: number, limit: number) => {
-    if (value > limit) return limit + (value - limit) * 0.3;
-    if (value < -limit) return -limit + (value + limit) * 0.3;
-    return value;
-  };
-
-  const startPan = (point: Point) => {
-    gesture = { kind: "pan", start: point, from: { x, y } };
-  };
-
-  const startPinch = () => {
-    const [a, b] = [...pointers.values()];
-    gesture = {
-      kind: "pinch",
-      scale,
-      from: { x, y },
-      middle: fromCenter((a.x + b.x) / 2, (a.y + b.y) / 2),
-      distance: Math.hypot(a.x - b.x, a.y - b.y) || 1,
-    };
-  };
+  const resist = (value: number, limit: number) =>
+    clamp(value, -limit, limit) + (value - clamp(value, -limit, limit)) * 0.3;
 
   const onPointerDown = (event: PointerEvent) => {
     if (event.pointerType === "mouse" && event.button !== 0) return;
     stage.setPointerCapture(event.pointerId);
-    pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    const point = { x: event.clientX, y: event.clientY };
+    pointers.set(event.pointerId, point);
+    press = pointers.size === 1 ? point : null;
     settling = false;
-    if (pointers.size === 1) {
-      press = { x: event.clientX, y: event.clientY };
-      startPan(press);
-    } else {
-      press = null;
-      if (pointers.size === 2) startPinch();
-    }
+    begin();
   };
 
   const onPointerMove = (event: PointerEvent) => {
@@ -289,116 +229,122 @@
       x = resist(gesture.from.x + dx, limit.x);
       y = resist(gesture.from.y + dy, limit.y);
     } else if (gesture?.kind === "pinch") {
-      const [a, b] = [...pointers.values()];
-      const middle = fromCenter((a.x + b.x) / 2, (a.y + b.y) / 2);
-      const distance = Math.hypot(a.x - b.x, a.y - b.y);
+      const [a, b] = pointers.values();
+      const middle = middleOf(a, b);
       // Past the limits, the image gives a little and springs back.
       const s = clamp(
-        (gesture.scale * distance) / gesture.distance,
+        (gesture.scale * Math.hypot(a.x - b.x, a.y - b.y)) / gesture.distance,
         0.6,
         maxScale * 1.4,
       );
       // Keep the spot first pinched under the fingers as they move.
-      scale = s;
       x = middle.x - ((gesture.middle.x - gesture.from.x) * s) / gesture.scale;
       y = middle.y - ((gesture.middle.y - gesture.from.y) * s) / gesture.scale;
+      scale = s;
     }
   };
 
   const onPointerUp = (event: PointerEvent) => {
     if (!pointers.delete(event.pointerId)) return;
-    if (pointers.size === 1) {
-      // One finger lifted from a pinch; carry on panning with the other.
-      startPan([...pointers.values()][0]);
-      return;
-    }
-    if (pointers.size > 0) {
-      if (pointers.size === 2) startPinch();
-      return;
-    }
+    // With fingers still down, carry on with what they're doing.
+    if (pointers.size > 0) return begin();
     gesture = null;
     panning = false;
-    // Spring back within the limits.
-    const s = clamp(scale, 1, maxScale);
-    view(s, (x * s) / scale, (y * s) / scale, true);
+    zoomAt(scale);
     if (press && event.type === "pointerup") onTap(event);
     press = null;
   };
 
   const onTap = (event: PointerEvent) => {
+    const point = { x: event.clientX, y: event.clientY };
     const rect = picture.getBoundingClientRect();
     const onImage =
-      event.clientX >= rect.left &&
-      event.clientX <= rect.right &&
-      event.clientY >= rect.top &&
-      event.clientY <= rect.bottom;
+      point.x >= rect.left &&
+      point.x <= rect.right &&
+      point.y >= rect.top &&
+      point.y <= rect.bottom;
+    const toggleZoom = () =>
+      zoomed ? zoomAt(1) : zoomAt(TAP_ZOOM, fromCenter(point));
 
     // A mouse click acts at once; there's no double-tap to wait for.
     if (event.pointerType === "mouse") {
-      if (onImage) toggleZoom(event.clientX, event.clientY);
+      if (onImage) toggleZoom();
       else close();
       return;
     }
 
+    clearTimeout(tapTimer);
     const now = performance.now();
     if (
       now - lastTap.time < DOUBLE_TAP_TIME &&
-      Math.hypot(event.clientX - lastTap.x, event.clientY - lastTap.y) <
-        DOUBLE_TAP_DISTANCE
+      Math.hypot(point.x - lastTap.x, point.y - lastTap.y) < DOUBLE_TAP_DISTANCE
     ) {
-      clearTimeout(tapTimer);
       lastTap.time = 0;
-      toggleZoom(event.clientX, event.clientY);
+      toggleZoom();
       return;
     }
-    lastTap = { time: now, x: event.clientX, y: event.clientY };
-    clearTimeout(tapTimer);
+    lastTap = { time: now, ...point };
     tapTimer = setTimeout(() => {
       if (onImage) chrome = !chrome;
       else close();
     }, DOUBLE_TAP_TIME);
   };
 
-  // The wheel, and a pinch on a trackpad, which arrives as the wheel with
-  // Ctrl held.
-  const onWheel = (event: WheelEvent) => {
-    event.preventDefault();
-    const lines = event.deltaMode === WheelEvent.DOM_DELTA_LINE ? 16 : 1;
-    const rate = event.ctrlKey ? 0.01 : 0.0015;
-    zoomAt(
-      scale * Math.exp(-event.deltaY * lines * rate),
-      event.clientX,
-      event.clientY,
-      false,
-    );
-  };
-
-  // Safari's own pinch events. On a Mac trackpad they're the only sign of
-  // a pinch; on iPhone the pointers above handle it, and these are only
-  // stopped so the page itself doesn't zoom.
-  type GestureEvent = UIEvent & { scale: number; clientX: number; clientY: number };
-  let gestureScale = 1;
-  const onGestureStart = (event: Event) => {
-    event.preventDefault();
-    gestureScale = scale;
-  };
-  const onGestureChange = (event: Event) => {
-    event.preventDefault();
-    if (pointers.size > 0) return;
-    const { scale: pinch, clientX, clientY } = event as GestureEvent;
-    zoomAt(gestureScale * pinch, clientX, clientY, false);
-  };
-
+  // Listeners that cancel the browser's own zoom can't be passive, which
+  // Svelte's `onwheel` is.
   $effect(() => {
-    // Listeners that can cancel the browser's own zoom can't be passive.
-    const options = { passive: false };
-    stage.addEventListener("wheel", onWheel, options);
-    dialog.addEventListener("gesturestart", onGestureStart, options);
-    dialog.addEventListener("gesturechange", onGestureChange, options);
+    // The wheel, and a pinch on a trackpad, which arrives as the wheel
+    // with Ctrl held.
+    const offWheel = on(
+      stage,
+      "wheel",
+      (event) => {
+        event.preventDefault();
+        const lines = event.deltaMode === WheelEvent.DOM_DELTA_LINE ? 16 : 1;
+        const rate = event.ctrlKey ? 0.01 : 0.0015;
+        zoomAt(
+          scale * Math.exp(-event.deltaY * lines * rate),
+          fromCenter({ x: event.clientX, y: event.clientY }),
+          false,
+        );
+      },
+      { passive: false },
+    );
+
+    // Safari's own pinch events. On a Mac trackpad they're the only sign
+    // of a pinch; on iPhone the pointers handle it, and these are only
+    // stopped so the page itself doesn't zoom.
+    type GestureEvent = UIEvent & { scale: number; clientX: number; clientY: number };
+    let startScale = 1;
+    const offGestureStart = on(
+      dialog,
+      "gesturestart",
+      (event) => {
+        event.preventDefault();
+        startScale = scale;
+      },
+      { passive: false },
+    );
+    const offGestureChange = on(
+      dialog,
+      "gesturechange",
+      (event) => {
+        event.preventDefault();
+        if (pointers.size > 0) return;
+        const pinch = event as GestureEvent;
+        zoomAt(
+          startScale * pinch.scale,
+          fromCenter({ x: pinch.clientX, y: pinch.clientY }),
+          false,
+        );
+      },
+      { passive: false },
+    );
+
     return () => {
-      stage.removeEventListener("wheel", onWheel);
-      dialog.removeEventListener("gesturestart", onGestureStart);
-      dialog.removeEventListener("gesturechange", onGestureChange);
+      offWheel();
+      offGestureStart();
+      offGestureChange();
     };
   });
 
@@ -410,24 +356,31 @@
       ArrowUp: [0, KEY_PAN],
       ArrowDown: [0, -KEY_PAN],
     }[event.key];
-    if (event.key === "+" || event.key === "=") zoomByStep(STEP_ZOOM);
-    else if (event.key === "-" || event.key === "_") zoomByStep(1 / STEP_ZOOM);
-    else if (event.key === "0") reset(true);
-    else if (pan && zoomed) view(scale, x + pan[0], y + pan[1], true);
-    else return;
+    if (event.key === "+" || event.key === "=") zoomAt(scale * STEP_ZOOM);
+    else if (event.key === "-" || event.key === "_") zoomAt(scale / STEP_ZOOM);
+    else if (event.key === "0") zoomAt(1);
+    else if (pan) {
+      x += pan[0];
+      y += pan[1];
+      zoomAt(scale);
+    } else return;
     event.preventDefault();
   };
 </script>
 
 <svelte:document onclick={onDocumentClick} onkeydown={onDocumentKeydown} />
-<svelte:window onresize={() => open && measure()} />
+<svelte:window onresize={measure} />
 
 <dialog
   bind:this={dialog}
   class="lightbox fixed inset-0 m-0 h-dvh max-h-none w-dvw max-w-none flex-col overflow-hidden border-0 bg-transparent p-0 text-ink open:flex"
   class:closing
   aria-label={alt ? `Image: ${alt}` : "Image"}
-  oncancel={onCancel}
+  oncancel={(event) => {
+    // Escape would close it at once; fade it out instead.
+    event.preventDefault();
+    close();
+  }}
   onclose={onClose}
   onkeydown={onKeydown}
 >
@@ -454,7 +407,7 @@
       aria-label="Zoom out"
       title="Zoom out (−)"
       disabled={!zoomed}
-      onclick={() => zoomByStep(1 / STEP_ZOOM)}
+      onclick={() => zoomAt(scale / STEP_ZOOM)}
     >
       <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8h9" /></svg>
     </button>
@@ -463,7 +416,7 @@
       class="tool wide font-label text-[0.72rem] tracking-[0.08em]"
       aria-label="Fit to screen, now at {percent}%"
       title="Fit to screen (0)"
-      onclick={() => reset(true)}
+      onclick={() => zoomAt(1)}
     >
       {percent}%
     </button>
@@ -473,16 +426,19 @@
       aria-label="Zoom in"
       title="Zoom in (+)"
       disabled={scale >= maxScale - 0.01}
-      onclick={() => zoomByStep(STEP_ZOOM)}
+      onclick={() => zoomAt(scale * STEP_ZOOM)}
     >
       <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8h9M8 3.5v9" /></svg>
     </button>
+    <!-- The dialog focuses this as it opens. Svelte only allows autofocus
+         directly inside a dialog. -->
+    <!-- svelte-ignore a11y_autofocus -->
     <button
-      bind:this={closeButton}
       type="button"
       class="tool ml-2"
       aria-label="Close"
       title="Close (Esc)"
+      autofocus
       onclick={close}
     >
       <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9" /></svg>
@@ -500,7 +456,7 @@
   >
     <img
       bind:this={picture}
-      class="absolute inset-0 m-auto block max-h-full max-w-full rounded-none"
+      class="absolute inset-0 m-auto max-h-full max-w-full"
       class:settling
       style:transform="translate3d({x}px, {y}px, 0) scale({scale})"
       style:cursor={panning ? "grabbing" : zoomed ? "grab" : "zoom-in"}
@@ -633,14 +589,6 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .lightbox[open],
-    .lightbox[open]::backdrop,
-    .lightbox[open] .stage,
-    .lightbox.closing,
-    .lightbox.closing::backdrop {
-      animation: none;
-    }
-
     img.settling {
       transition: none;
     }
