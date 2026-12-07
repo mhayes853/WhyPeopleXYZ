@@ -16,7 +16,7 @@
 </script>
 
 <PageHead
-  title="Matthew Hayes, unverified human"
+  title="Matthew Hayes, circling"
   description="By trade, I build apps and developer tools for iOS and Android, but my true motives lie further. Wouldn't it be fun for you to deduce those yourself?"
   path="/"
 />
@@ -31,15 +31,6 @@
   class="relative z-10 mt-14 mb-36 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-20 text-left max-[860px]:mt-14 max-[860px]:mb-24 max-[860px]:grid-cols-1 max-[860px]:gap-y-20"
 >
   <div class="max-w-[34rem] max-[860px]:order-2">
-    <p
-      class="mt-0 mb-5 flex animate-rise items-center gap-3 font-label text-[0.72em] tracking-[0.22em] text-accent-soft uppercase"
-    >
-      <span
-        class="h-px w-8 bg-[linear-gradient(90deg,transparent,var(--color-accent))]"
-        aria-hidden="true"
-      ></span>
-      Unverified human
-    </p>
     <h1
       class="hero-name mt-0 text-[clamp(3rem,1.9rem+4.4vw,5.4rem)] leading-[0.95]"
     >
