@@ -145,7 +145,7 @@
         2,800&nbsp;ft above sea level. Beside it is the view from the summit.
       </p>
       <p class="m-0 text-ink-muted">
-        Ali, the founder of <a href="https://circleback.ai/">Circleback</a>,
+        Ali, Founder and CEO of <a href="https://circleback.ai/">Circleback</a>,
         called it “sick”.
       </p>
     </figcaption>
