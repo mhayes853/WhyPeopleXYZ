@@ -7,11 +7,14 @@
   spikes, and the occasional shooting star crosses the sky. With `motes`,
   soft points of light also float through the view, like drifting memories.
 
-  The animation pauses while the tab is hidden, and a single still frame is
-  drawn for people who prefer reduced motion.
+  The stars drift only a few pixels a second, so the sky redraws 20 times a
+  second, and on every frame while a shooting star is crossing or the page
+  is scrolling. The animation pauses while the tab is hidden, and a single
+  still frame is drawn for people who prefer reduced motion.
 -->
 <script lang="ts">
   import { onMount } from "svelte";
+  import { onFrame } from "./frame-clock.ts";
 
   let {
     density = 1,
@@ -66,6 +69,7 @@
     "255,200,160",
     "160,190,255",
   ];
+  const STAR_FILLS = STAR_COLORS.map((rgb) => `rgb(${rgb})`);
   const STAR_WEIGHTS = [0.34, 0.36, 0.16, 0.05, 0.09];
   // Starlight gold, memory cyan and nebula violet.
   const MOTE_COLORS = ["255,214,140", "140,220,255", "180,150,255"];
@@ -76,8 +80,6 @@
     { share: 0.32, scale: 0.85, drift: 2.6, parallax: 0.09 },
     { share: 0.13, scale: 1.25, drift: 5, parallax: 0.16 },
   ];
-
-  const FRAME_INTERVAL = 1000 / 40;
 
   let canvas: HTMLCanvasElement;
 
@@ -121,9 +123,8 @@
     let meteors: Meteor[] = [];
     let starSprites: HTMLCanvasElement[] = [];
     let moteSprites: HTMLCanvasElement[] = [];
-    let frame = 0;
-    let lastDraw = 0;
     let lastTick = 0;
+    let drawnScroll = 0;
     let nextMeteor = 4 + Math.random() * 6;
     let elapsed = 0;
 
@@ -197,6 +198,12 @@
           });
         }
       });
+      // Stars add their light together, so the order they're drawn in
+      // doesn't matter. Grouping them by how they're drawn and their color
+      // means the fill color changes only a few times a frame.
+      const kind = (star: Star) =>
+        star.bright ? 2 : star.radius > 0.7 ? 1 : 0;
+      stars.sort((a, b) => kind(a) - kind(b) || a.color - b.color);
       moteList = Array.from({ length: motes }, () => spawnMote(true));
     };
 
@@ -208,6 +215,8 @@
       ctx.clearRect(0, 0, width, height);
       ctx.globalCompositeOperation = "lighter";
       const scroll = window.scrollY;
+      drawnScroll = scroll;
+      let fill = -1;
 
       for (const star of stars) {
         const layer = LAYERS[star.layer];
@@ -223,7 +232,10 @@
           ctx.drawImage(starSprites[star.color], x - s / 2, y - s / 2, s, s);
           // Faint diffraction spikes.
           ctx.globalAlpha = alpha * 0.45;
-          ctx.fillStyle = `rgb(${STAR_COLORS[star.color]})`;
+          if (fill !== star.color) {
+            fill = star.color;
+            ctx.fillStyle = STAR_FILLS[fill];
+          }
           const spike = star.radius * 9;
           ctx.fillRect(x - spike, y - 0.3, spike * 2, 0.6);
           ctx.fillRect(x - 0.3, y - spike, 0.6, spike * 2);
@@ -231,7 +243,10 @@
           const s = star.radius * 7;
           ctx.drawImage(starSprites[star.color], x - s / 2, y - s / 2, s, s);
         } else {
-          ctx.fillStyle = `rgb(${STAR_COLORS[star.color]})`;
+          if (fill !== star.color) {
+            fill = star.color;
+            ctx.fillStyle = STAR_FILLS[fill];
+          }
           const d = star.radius * 2;
           ctx.fillRect(x - star.radius, y - star.radius, d, d);
         }
@@ -302,29 +317,20 @@
     };
 
     const tick = (time: number) => {
-      frame = requestAnimationFrame(tick);
-      if (time - lastDraw < FRAME_INTERVAL) return;
+      // Don't jump ahead after the tab has been hidden.
       const dt = Math.min(0.1, lastTick ? (time - lastTick) / 1000 : 0);
       lastTick = time;
-      lastDraw = time;
       update(dt);
       draw(elapsed);
     };
 
-    const start = () => {
-      if (reducedMotion || frame || document.hidden) return;
-      lastTick = 0;
-      frame = requestAnimationFrame(tick);
-    };
-
-    const stop = () => {
-      cancelAnimationFrame(frame);
-      frame = 0;
-    };
-
     resize();
     draw(0);
-    start();
+    const stop = reducedMotion
+      ? undefined
+      : onFrame(tick, () =>
+          meteors.length > 0 || window.scrollY !== drawnScroll ? 0 : 1,
+        );
 
     const onResize = () => {
       // Mobile browsers resize the viewport as their toolbars show and hide;
@@ -338,17 +344,13 @@
     const onScroll = () => {
       if (reducedMotion) draw(elapsed);
     };
-    const onVisibility = () => (document.hidden ? stop() : start());
-
     window.addEventListener("resize", onResize);
     window.addEventListener("scroll", onScroll, { passive: true });
-    document.addEventListener("visibilitychange", onVisibility);
 
     return () => {
-      stop();
+      stop?.();
       window.removeEventListener("resize", onResize);
       window.removeEventListener("scroll", onScroll);
-      document.removeEventListener("visibilitychange", onVisibility);
     };
   });
 </script>

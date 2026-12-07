@@ -60,14 +60,8 @@ const beltRotation = () => {
 
 const BELT = beltRotation();
 
-const toView = ([x, y, z]: Vec3): Vec3 => [
-  BELT[0][0] * x + BELT[1][0] * y + BELT[2][0] * z,
-  BELT[0][1] * x + BELT[1][1] * y + BELT[2][1] * z,
-  BELT[0][2] * x + BELT[1][2] * y + BELT[2][2] * z,
-];
-
 /** Whether a point (in planet radii) lies in the planet's shadow. */
-const inPlanetShadow = ([x, y, z]: Vec3) => {
+const inPlanetShadow = (x: number, y: number, z: number) => {
   const b = x * LIGHT[0] + y * LIGHT[1] + z * LIGHT[2];
   const c = x * x + y * y + z * z - 1;
   return b < 0 && b * b > c;
@@ -256,10 +250,39 @@ type Rock = {
   /** Radius in CSS pixels, before perspective. */
   size: number;
   sprite: number;
+  // Where it was last drawn, updated in place each frame.
+  x: number;
+  y: number;
+  /** Depth, toward the viewer, in planet radii. */
+  z: number;
+  /** Drawn width in CSS pixels. */
+  width: number;
+  shadow: boolean;
 };
 
 const SPRITE_COUNT = 28;
 const SPRITE_SIZE = 96;
+const SMALLEST_SPRITE = 12;
+
+/**
+ * Halves a sprite down to `SMALLEST_SPRITE`, smallest first, so rocks drawn
+ * a few pixels wide come from a copy near their size. Shrinking the full
+ * sprite that far skips most of its pixels and makes small rocks sparkle as
+ * they move.
+ */
+const spriteSizes = (sprite: HTMLCanvasElement) => {
+  const sizes = [sprite];
+  while (sizes[0].width > SMALLEST_SPRITE) {
+    const larger = sizes[0];
+    const smaller = document.createElement("canvas");
+    smaller.width = smaller.height = larger.width / 2;
+    const ctx = smaller.getContext("2d")!;
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(larger, 0, 0, smaller.width, smaller.height);
+    sizes.unshift(smaller);
+  }
+  return sizes;
+};
 
 /** Lays out the belt's rocks and draws them as they orbit. */
 export const createAsteroidBelt = (canvas: HTMLCanvasElement) => {
@@ -267,9 +290,11 @@ export const createAsteroidBelt = (canvas: HTMLCanvasElement) => {
   if (!ctx) return null;
 
   const sprites = Array.from({ length: SPRITE_COUNT }, (_, i) =>
-    paintRock(SPRITE_SIZE, 1000 + i * 7919),
+    spriteSizes(paintRock(SPRITE_SIZE, 1000 + i * 7919)),
   );
 
+  // Kept sorted far to near. The rocks move so little between frames that
+  // re-sorting the nearly sorted list is quick.
   let rocks: Rock[] = [];
 
   const layout = (width: number) => {
@@ -294,9 +319,17 @@ export const createAsteroidBelt = (canvas: HTMLCanvasElement) => {
         speed: 0.0055 * Math.pow(BELT_INNER / orbit, 1.5),
         size,
         sprite: Math.floor(rand() * SPRITE_COUNT),
+        x: 0,
+        y: 0,
+        z: 0,
+        width: 0,
+        shadow: false,
       };
     });
   };
+
+  const [[ax, ay, az], [bx, by, bz], [cx, cy, cz]] = BELT;
+  const focal = 5;
 
   const draw = (
     planet: PlanetGeometry,
@@ -308,28 +341,35 @@ export const createAsteroidBelt = (canvas: HTMLCanvasElement) => {
     ctx.setTransform(scale, 0, 0, scale, 0, 0);
     ctx.clearRect(0, 0, width, height);
 
-    const focal = 5;
-    const placed = rocks.map((rock) => {
+    for (const rock of rocks) {
       const angle = rock.angle + rock.speed * seconds;
-      const view = toView([
-        Math.cos(angle) * rock.orbit,
-        rock.lift,
-        Math.sin(angle) * rock.orbit,
-      ]);
-      const perspective = focal / (focal - view[2]);
-      return {
-        x: planet.x + view[0] * planet.radius,
-        y: planet.y - view[1] * planet.radius,
-        z: view[2],
-        size: rock.size * perspective * (planet.radius / 480),
-        shadow: inPlanetShadow(view),
-        sprite: rock.sprite,
-      };
-    });
-    placed.sort((a, b) => a.z - b.z);
+      // From the belt's frame to view space.
+      const inPlaneX = Math.cos(angle) * rock.orbit;
+      const inPlaneZ = Math.sin(angle) * rock.orbit;
+      const vx = ax * inPlaneX + bx * rock.lift + cx * inPlaneZ;
+      const vy = ay * inPlaneX + by * rock.lift + cy * inPlaneZ;
+      const vz = az * inPlaneX + bz * rock.lift + cz * inPlaneZ;
+      const perspective = focal / (focal - vz);
+      rock.x = planet.x + vx * planet.radius;
+      rock.y = planet.y - vy * planet.radius;
+      rock.z = vz;
+      rock.width = rock.size * perspective * (planet.radius / 480) * 2;
+      rock.shadow = inPlanetShadow(vx, vy, vz);
+    }
 
-    const drawRock = (rock: (typeof placed)[number]) => {
-      const s = rock.size * 2;
+    // Insertion sort, far to near.
+    for (let i = 1; i < rocks.length; i++) {
+      const rock = rocks[i];
+      let j = i - 1;
+      while (j >= 0 && rocks[j].z > rock.z) {
+        rocks[j + 1] = rocks[j];
+        j--;
+      }
+      rocks[j + 1] = rock;
+    }
+
+    const drawRock = (rock: Rock) => {
+      const s = rock.width;
       if (
         rock.x + s < 0 ||
         rock.x - s > width ||
@@ -338,22 +378,29 @@ export const createAsteroidBelt = (canvas: HTMLCanvasElement) => {
       ) {
         return;
       }
+      // The smallest copy of the sprite at least as wide as the rock.
+      const sizes = sprites[rock.sprite];
+      let level = 0;
+      while (level < sizes.length - 1 && sizes[level].width < s * scale) {
+        level++;
+      }
       // Far rocks are fainter; rocks in the planet's shadow nearly vanish.
       ctx.globalAlpha =
         (0.55 + 0.45 * Math.min(1, (rock.z + 2.75) / 4.5)) *
         (rock.shadow ? 0.12 : 1);
-      ctx.drawImage(sprites[rock.sprite], rock.x - s / 2, rock.y - s / 2, s, s);
+      ctx.drawImage(sizes[level], rock.x - s / 2, rock.y - s / 2, s, s);
     };
 
     // Rocks behind the planet are hidden where it covers them.
+    let i = 0;
     ctx.save();
     ctx.beginPath();
     ctx.rect(0, 0, width, height);
     ctx.arc(planet.x, planet.y, planet.radius, 0, Math.PI * 2);
     ctx.clip("evenodd");
-    for (const rock of placed) if (rock.z < 0) drawRock(rock);
+    for (; i < rocks.length && rocks[i].z < 0; i++) drawRock(rocks[i]);
     ctx.restore();
-    for (const rock of placed) if (rock.z >= 0) drawRock(rock);
+    for (; i < rocks.length; i++) drawRock(rocks[i]);
     ctx.globalAlpha = 1;
   };
 

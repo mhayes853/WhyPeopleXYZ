@@ -4,13 +4,15 @@
 uniform vec2 uResolution;
 uniform float uScale;
 uniform float uTime;
-uniform float uScroll;
+// How far down the sky the canvas's top edge is, in CSS pixels. It moves
+// with scrolling, slowly, for a sense of depth.
+uniform float uOffset;
 uniform float uIntensity;
 
 void main() {
-  // CSS pixels, y down, scrolling slowly with the page for a sense of depth.
+  // CSS pixels from the canvas's top-left, y down.
   vec2 css = vec2(gl_FragCoord.x, uResolution.y - gl_FragCoord.y) / uScale;
-  vec2 uv = (css + vec2(uTime * 1.5, uScroll * 0.06)) / 760.0;
+  vec2 uv = (css + vec2(uTime * 1.5, uOffset)) / 760.0;
   float t = uTime * 0.012;
 
   // Domain-warped noise gives the billowing, filamentary shapes.

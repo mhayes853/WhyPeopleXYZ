@@ -9,18 +9,18 @@
   text stays readable. It is placed where the element marked
   `data-burst-origin` (the portrait) sits when the page is scrolled to the
   top, measured on mount and whenever the layout changes. It is drawn with
-  WebGL; without it, only the site's nebula and stars show.
+  WebGL; without it, only the site's nebula and stars show. Both turn slowly
+  enough that they redraw 20 times a second.
 -->
 <script lang="ts">
   import { onMount } from "svelte";
+  import { onFrame } from "#lib/components/effects/frame-clock.ts";
   import {
     createAsteroidBelt,
     createPlanetRenderer,
     type PlanetGeometry,
   } from "#lib/components/effects/planet.ts";
 
-  const PLANET_INTERVAL = 1000 / 24;
-  const ROCK_INTERVAL = 1000 / 30;
   // A fixed starting point, so each visit opens the same way: the belt in
   // place and the planet's largest storm turning into view.
   const START = 250;
@@ -56,9 +56,6 @@
     let height = 0;
     let planetScale = 1;
     let rockScale = 1;
-    let frame = 0;
-    let lastPlanet = 0;
-    let lastRocks = 0;
 
     const seconds = () =>
       START + (reducedMotion ? 0 : performance.now() / 1000 - epoch);
@@ -121,29 +118,6 @@
       ready = true;
     };
 
-    const tick = (time: number) => {
-      frame = requestAnimationFrame(tick);
-      const t = seconds();
-      if (time - lastRocks >= ROCK_INTERVAL) {
-        lastRocks = time;
-        belt.draw(geometry, width, height, rockScale, t);
-      }
-      if (time - lastPlanet >= PLANET_INTERVAL) {
-        lastPlanet = time;
-        planet.render(geometry, planetScale, t);
-      }
-    };
-
-    const start = () => {
-      if (reducedMotion || frame || document.hidden) return;
-      frame = requestAnimationFrame(tick);
-    };
-
-    const stop = () => {
-      cancelAnimationFrame(frame);
-      frame = 0;
-    };
-
     // Darken the planet as the content below the hero scrolls over it. It
     // stays opaque, so stars don't show through it.
     const onScroll = () => {
@@ -154,19 +128,16 @@
 
     measure();
     onScroll();
-    start();
+    const stop = reducedMotion ? undefined : onFrame(renderAll, 1);
 
     const resizeObserver = new ResizeObserver(measure);
     resizeObserver.observe(backdrop);
     resizeObserver.observe(target);
-    const onVisibility = () => (document.hidden ? stop() : start());
-    document.addEventListener("visibilitychange", onVisibility);
     window.addEventListener("scroll", onScroll, { passive: true });
 
     return () => {
-      stop();
+      stop?.();
       resizeObserver.disconnect();
-      document.removeEventListener("visibilitychange", onVisibility);
       window.removeEventListener("scroll", onScroll);
       planet.dispose();
     };
