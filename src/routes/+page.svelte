@@ -1,7 +1,9 @@
 <script lang="ts">
   import emailIcon from "#lib/assets/email-icon.svg";
   import githubMark from "#lib/assets/github-mark.svg";
+  import linkedinLogo from "#lib/assets/linkedin-logo.svg";
   import rssIcon from "#lib/assets/rss-icon.svg";
+  import xLogo from "#lib/assets/x-logo.svg";
   import PageHead from "#lib/components/PageHead.svelte";
   import SiteHeader from "#lib/components/SiteHeader.svelte";
   import ArticleCard from "#lib/components/home/ArticleCard.svelte";
@@ -13,6 +15,35 @@
   import type { PageProps } from "./$types";
 
   let { data }: PageProps = $props();
+
+  // In order of preference.
+  const contacts = [
+    {
+      label: "Email",
+      title: "matthewha853@gmail.com",
+      href: "mailto:matthewha853@gmail.com",
+      icon: emailIcon,
+    },
+    {
+      label: "X",
+      title: "@whypeopledev on X (Twitter)",
+      href: "https://x.com/whypeopledev",
+      icon: xLogo,
+    },
+    {
+      label: "GitHub",
+      title: "mhayes853 on GitHub",
+      href: "https://github.com/mhayes853",
+      icon: githubMark,
+    },
+    {
+      label: "LinkedIn",
+      title: "Matthew Hayes on LinkedIn",
+      href: "https://www.linkedin.com/in/matthew-hayes-785572229/",
+      icon: linkedinLogo,
+    },
+  ];
+  const mask = (icon: string) => `url("${icon}") center / contain no-repeat`;
 </script>
 
 <PageHead
@@ -49,6 +80,39 @@
       frequent and borderline insane stuff, see
       <a href="/global-notes">global notes</a>.
     </p>
+    <section
+      class="mt-10 animate-rise [animation-delay:440ms]"
+      aria-labelledby="contact"
+    >
+      <h2
+        id="contact"
+        class="m-0 font-label text-[0.68em] font-normal tracking-[0.2em] text-accent-soft uppercase"
+      >
+        Contact
+      </h2>
+      <p class="mt-1.5 mb-3.5 text-[0.85em] text-ink-faint">
+        Email and Twitter preferred, LinkedIn only if you really insist.
+      </p>
+      <ul class="m-0 flex list-none flex-wrap gap-2 p-0">
+        {#each contacts as contact (contact.label)}
+          <li>
+            <a
+              class="flex items-center gap-2 rounded-full border border-line bg-surface/50 py-1.5 pr-3.5 pl-3 text-[0.85em] font-medium text-ink backdrop-blur-md transition-colors hover:border-accent/50 hover:text-link-hover"
+              href={contact.href}
+              title={contact.title}
+            >
+              <span
+                class="size-3.5 shrink-0 bg-current"
+                style:mask={mask(contact.icon)}
+                style:-webkit-mask={mask(contact.icon)}
+                aria-hidden="true"
+              ></span>
+              {contact.label}
+            </a>
+          </li>
+        {/each}
+      </ul>
+    </section>
   </div>
   <div class="w-[21.25rem] max-[860px]:order-1 max-[860px]:w-full">
     <HeroVisual />
@@ -104,24 +168,6 @@
         {/each}
       </div>
     {/if}
-  </HomeList>
-
-  <HomeList
-    title="Contact Info"
-    description="Important links if you want to contact me."
-  >
-    <ContactLink
-      href="https://github.com/mhayes853"
-      label="mhayes853"
-      alt="GitHub"
-      icon={githubMark}
-    />
-    <ContactLink
-      href="mailto:matthewha853@gmail.com"
-      label="matthewha853@gmail.com"
-      alt="Email"
-      icon={emailIcon}
-    />
   </HomeList>
 
   <HomeList title="Subscribe">
@@ -189,6 +235,16 @@
       background-position:
         -60% 0,
         0 0;
+    }
+  }
+
+  /* Stacked under the photo, the name sits on one line, where the gradient
+     reads as uneven. It's plain white there, without the sweep of light. */
+  @media (max-width: 860px) {
+    .hero-name {
+      color: var(--color-ink-strong);
+      background: none;
+      animation: name-in 1s cubic-bezier(0.2, 0.7, 0.1, 1) both;
     }
   }
 
