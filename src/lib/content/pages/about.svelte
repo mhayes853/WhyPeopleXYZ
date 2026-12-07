@@ -27,9 +27,8 @@
   </p>
   <p>
     He currently works as a Software Engineer at
-    <a href="https://circleback.ai/">Circleback (YC W24)</a> (Started November
-    2026), and holds a Bachelors in Computer Science and Engineering from UCSC
-    (Graduated December 2023).
+    <a href="https://circleback.ai/">Circleback (YC W24)</a>, and holds a
+    Bachelors in Computer Science and Engineering from UCSC.
   </p>
 
   <h2 id="real-bio">Real Bio</h2>
