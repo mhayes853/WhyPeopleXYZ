@@ -68,7 +68,9 @@
 <svelte:document onclick={onClick} onkeydown={onKeydown} />
 
 <Modal bind:open label="Enlarged image" fit>
-  <figure class="m-0 flex min-w-[min(20rem,calc(100vw-2rem))] flex-col">
+  <!-- At least wide enough to read the description beside a small image,
+       but never wider than the panel inside its 1px border. -->
+  <figure class="m-0 flex min-w-[min(20rem,calc(100vw-2rem-2px))] flex-col">
     <img
       class={[
         "mx-auto block max-w-full object-contain",
@@ -79,9 +81,10 @@
       {alt}
     />
     {#if alt}
-      <!-- As wide as the image, rather than widening the dialog. -->
+      <!-- As wide as the image, rather than widening the dialog. Its padding
+           counts toward that width, or it would overflow the panel. -->
       <figcaption
-        class="w-0 min-w-full px-5 py-4 text-[0.9em] leading-relaxed text-ink-muted"
+        class="box-border w-0 min-w-full px-5 py-4 text-[0.9em] leading-relaxed text-ink-muted"
       >
         {alt}
       </figcaption>
