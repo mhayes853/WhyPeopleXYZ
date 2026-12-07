@@ -9,6 +9,8 @@ uniform float uTime;
 uniform vec3 uLight;
 uniform mat3 uBelt;
 uniform vec2 uBeltRadii;
+// The cloud noise, baked into a map of the surface by planet-surface.frag.glsl.
+uniform sampler2D uSurface;
 
 // How much dust the belt holds at a distance from the planet's center.
 float beltDensity(float r) {
@@ -58,10 +60,11 @@ vec3 planetColor(vec3 n) {
   float sn = sin(spin);
   vec3 s = vec3(b.x * cs - b.z * sn, b.y, b.x * sn + b.z * cs);
 
-  float warp = fbm(s * vec3(2.0, 4.5, 2.0) + 3.1) - 0.5;
-  float streak = fbm(s * vec3(5.0, 24.0, 5.0) + vec3(warp * 2.5)) - 0.5;
-  // Eddies rolling along the band edges, so the turning is easy to see.
-  float eddy = fbm(s * 7.0 + vec3(warp * 3.0, 0.0, streak * 2.0)) - 0.5;
+  float lon = atan(s.z, s.x);
+  vec3 clouds = texture2D(uSurface, vec2(lon / 6.2831853 + 0.5, lat * 0.5 + 0.5)).rgb - 0.5;
+  float warp = clouds.r;
+  float streak = clouds.g;
+  float eddy = clouds.b;
   float y = lat + warp * 0.06 + streak * 0.022 + eddy * 0.03;
 
   // Muted creams and khakis with a few darker belts.
@@ -75,7 +78,6 @@ vec3 planetColor(vec3 n) {
   albedo *= 0.9 + 0.3 * streak + 0.18 * eddy;
 
   // A few long-lived storms, carried across the face as the planet turns.
-  float lon = atan(s.z, s.x);
   float latAngle = asin(clamp(lat, -1.0, 1.0));
   albedo = paintStorm(albedo, storm(lon, latAngle, 0.9, 0.5, 0.2, 0.085), vec3(0.84, 0.67, 0.5), 0.72);
   albedo = paintStorm(albedo, storm(lon, latAngle, 3.4, 0.2, 0.1, 0.05), vec3(0.97, 0.95, 0.9), 0.75);

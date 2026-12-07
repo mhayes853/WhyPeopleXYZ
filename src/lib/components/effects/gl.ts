@@ -1,6 +1,7 @@
 /**
  * Small helpers shared by the WebGL backgrounds: compiling a full-screen
- * fragment shader. The shaders themselves live in `./shaders`.
+ * fragment shader, and baking patterns that never change into textures.
+ * The shaders themselves live in `./shaders`.
  */
 
 import NOISE from "./shaders/noise.glsl?raw";
@@ -10,6 +11,18 @@ export type FullscreenShader = {
   gl: WebGLRenderingContext;
   uniform: (name: string) => WebGLUniformLocation | null;
   draw: () => void;
+  /**
+   * Runs another fragment shader once over a `width` x `height` texture and
+   * returns the texture, so a pattern that never changes can be looked up
+   * each frame instead of worked out again. The shader gets the texture's
+   * size as `uniform vec2 uSize`. The texture repeats horizontally and is
+   * smoothly filtered. Returns `null` if it can't be made.
+   */
+  bake: (
+    fragmentSource: string,
+    width: number,
+    height: number,
+  ) => WebGLTexture | null;
   dispose: () => void;
 };
 
@@ -50,20 +63,29 @@ export const createFullscreenShader = (
     (gl.getShaderPrecisionFormat(gl.FRAGMENT_SHADER, gl.HIGH_FLOAT)
       ?.precision ?? 0) > 0;
   const vertex = compile(gl, gl.VERTEX_SHADER, VERTEX_SHADER);
-  const fragment = compile(
-    gl,
-    gl.FRAGMENT_SHADER,
-    `precision ${highp ? "highp" : "mediump"} float;\n${NOISE}\n${fragmentSource}`,
-  );
-  const program = gl.createProgram();
-  if (!vertex || !fragment || !program) return null;
-  gl.attachShader(program, vertex);
-  gl.attachShader(program, fragment);
-  gl.linkProgram(program);
-  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
-    console.warn(gl.getProgramInfoLog(program));
-    return null;
-  }
+  if (!vertex) return null;
+
+  const link = (source: string) => {
+    const fragment = compile(
+      gl,
+      gl.FRAGMENT_SHADER,
+      `precision ${highp ? "highp" : "mediump"} float;\n${NOISE}\n${source}`,
+    );
+    const program = gl.createProgram();
+    if (!fragment || !program) return null;
+    gl.attachShader(program, vertex);
+    gl.attachShader(program, fragment);
+    gl.linkProgram(program);
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+      console.warn(gl.getProgramInfoLog(program));
+      return null;
+    }
+    return { program, fragment };
+  };
+
+  const main = link(fragmentSource);
+  if (!main) return null;
+  const { program, fragment } = main;
   gl.useProgram(program);
 
   // One triangle that covers the whole viewport.
@@ -74,11 +96,80 @@ export const createFullscreenShader = (
     new Float32Array([-1, -1, 3, -1, -1, 3]),
     gl.STATIC_DRAW,
   );
-  const position = gl.getAttribLocation(program, "aPosition");
-  gl.enableVertexAttribArray(position);
-  gl.vertexAttribPointer(position, 2, gl.FLOAT, false, 0, 0);
+  const usePosition = (target: WebGLProgram) => {
+    const position = gl.getAttribLocation(target, "aPosition");
+    gl.enableVertexAttribArray(position);
+    gl.vertexAttribPointer(position, 2, gl.FLOAT, false, 0, 0);
+  };
+  usePosition(program);
 
   const locations = new Map<string, WebGLUniformLocation | null>();
+  const textures: WebGLTexture[] = [];
+
+  const bake = (source: string, width: number, height: number) => {
+    if (gl.getParameter(gl.MAX_TEXTURE_SIZE) < Math.max(width, height)) {
+      return null;
+    }
+    const baker = link(source);
+    const texture = gl.createTexture();
+    const framebuffer = gl.createFramebuffer();
+    if (!baker || !texture || !framebuffer) {
+      if (baker) gl.deleteProgram(baker.program);
+      gl.deleteTexture(texture);
+      gl.deleteFramebuffer(framebuffer);
+      return null;
+    }
+
+    gl.bindTexture(gl.TEXTURE_2D, texture);
+    gl.texImage2D(
+      gl.TEXTURE_2D,
+      0,
+      gl.RGBA,
+      width,
+      height,
+      0,
+      gl.RGBA,
+      gl.UNSIGNED_BYTE,
+      null,
+    );
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    // Repeating needs a power-of-two width in WebGL 1.
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+
+    gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
+    gl.framebufferTexture2D(
+      gl.FRAMEBUFFER,
+      gl.COLOR_ATTACHMENT0,
+      gl.TEXTURE_2D,
+      texture,
+      0,
+    );
+    const complete =
+      gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
+    if (complete) {
+      gl.useProgram(baker.program);
+      usePosition(baker.program);
+      gl.uniform2f(gl.getUniformLocation(baker.program, "uSize"), width, height);
+      gl.viewport(0, 0, width, height);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    }
+
+    // Back to drawing the main shader to the canvas.
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.deleteFramebuffer(framebuffer);
+    gl.useProgram(program);
+    usePosition(program);
+    gl.deleteProgram(baker.program);
+    gl.deleteShader(baker.fragment);
+    if (!complete) {
+      gl.deleteTexture(texture);
+      return null;
+    }
+    textures.push(texture);
+    return texture;
+  };
 
   return {
     gl,
@@ -92,7 +183,9 @@ export const createFullscreenShader = (
       gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     },
+    bake,
     dispose: () => {
+      for (const texture of textures) gl.deleteTexture(texture);
       gl.deleteBuffer(buffer);
       gl.deleteProgram(program);
       gl.deleteShader(vertex);

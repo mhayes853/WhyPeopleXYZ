@@ -7,6 +7,7 @@
  */
 import { createFullscreenShader } from "./gl.ts";
 import PLANET_FRAGMENT from "./shaders/planet.frag.glsl?raw";
+import SURFACE_FRAGMENT from "./shaders/planet-surface.frag.glsl?raw";
 
 type Vec3 = [number, number, number];
 
@@ -22,6 +23,13 @@ const LIGHT: Vec3 = normalize([0.55, 0.42, 0.72]);
 /** How far the belt is tipped toward us, and rolled in the picture plane. */
 const BELT_ELEVATION = (13 * Math.PI) / 180;
 const BELT_ROLL = (-16 * Math.PI) / 180;
+/**
+ * The size of the baked map of the planet's cloud noise. Rows are spaced
+ * evenly down the planet's face, so 1024 of them give about one per pixel
+ * across a planet 1000 pixels tall.
+ */
+const SURFACE_WIDTH = 2048;
+const SURFACE_HEIGHT = 1024;
 /** The belt's inner and outer edges, in planet radii. */
 const BELT_INNER = 1.35;
 const BELT_OUTER = 2.75;
@@ -73,6 +81,16 @@ export const createPlanetRenderer = (canvas: HTMLCanvasElement) => {
   });
   if (!shader) return null;
   const { gl, uniform, draw } = shader;
+  // The cloud noise turns with the planet but never changes, so it's
+  // worked out once here rather than for every pixel of every frame.
+  const surface = shader.bake(SURFACE_FRAGMENT, SURFACE_WIDTH, SURFACE_HEIGHT);
+  if (!surface) {
+    shader.dispose();
+    return null;
+  }
+  gl.activeTexture(gl.TEXTURE0);
+  gl.bindTexture(gl.TEXTURE_2D, surface);
+  gl.uniform1i(uniform("uSurface"), 0);
   gl.uniform3f(uniform("uLight"), ...LIGHT);
   gl.uniformMatrix3fv(uniform("uBelt"), false, BELT.flat());
   gl.uniform2f(uniform("uBeltRadii"), BELT_INNER, BELT_OUTER);
