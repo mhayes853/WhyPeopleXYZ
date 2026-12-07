@@ -1,6 +1,7 @@
 <script lang="ts">
   import "../app.css";
   import { page } from "$app/state";
+  import ImageViewer from "#lib/components/ImageViewer.svelte";
   import Nebula from "#lib/components/effects/Nebula.svelte";
   import Starfield from "#lib/components/effects/Starfield.svelte";
   import type { LayoutProps } from "./$types";
@@ -23,3 +24,5 @@
 >
   {@render children()}
 </div>
+
+<ImageViewer />

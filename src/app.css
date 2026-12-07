@@ -308,6 +308,16 @@
     border-radius: 12px;
   }
 
+  /* Images that open larger when clicked (see ImageViewer). */
+  article img[data-viewer] {
+    cursor: zoom-in;
+  }
+
+  article img[data-viewer]:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 3px;
+  }
+
   article picture,
   article svg,
   article video,

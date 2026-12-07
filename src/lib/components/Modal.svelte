@@ -7,7 +7,8 @@
   closes it. It fades in when it opens and fades out before it closes.
 
   Bind `open` to show and hide it, and give it a `label` naming what it
-  shows for screen readers.
+  shows for screen readers. Pass `fit` to have it shrink to its content,
+  such as an image, instead of filling the width up to `maxWidth`.
 -->
 <script lang="ts">
   import type { Snippet } from "svelte";
@@ -16,6 +17,7 @@
     open = $bindable(false),
     label,
     maxWidth = "44rem",
+    fit = false,
     children,
   }: {
     open?: boolean;
@@ -23,6 +25,8 @@
     label: string;
     /** How wide the dialog can grow on large screens. */
     maxWidth?: string;
+    /** Shrink to fit the content instead of filling the width. */
+    fit?: boolean;
     children: Snippet;
   } = $props();
 
@@ -88,9 +92,12 @@
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
 <dialog
   bind:this={dialog}
-  class="modal m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] overflow-visible border-0 bg-transparent p-0 text-ink"
+  class={[
+    "modal m-auto max-h-[calc(100dvh-2rem)] overflow-visible border-0 bg-transparent p-0 text-ink",
+    fit ? "w-fit max-w-[calc(100%-2rem)]" : "w-[calc(100%-2rem)]",
+  ]}
   class:closing
-  style:max-width={maxWidth}
+  style:max-width={fit ? undefined : maxWidth}
   aria-label={label}
   oncancel={onCancel}
   onclose={onClose}
