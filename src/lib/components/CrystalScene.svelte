@@ -7,8 +7,8 @@
 
   It fills its box; size it with `class`. The smoke is a WebGL shader drawn
   at half resolution; the stars, motes and rocks are drawn on a 2D canvas
-  behind the crystal. Everything
-  runs on the shared 20 Hz clock, and only while the scene is on screen.
+  behind the crystal. It redraws on every frame, so it moves smoothly, but
+  only while the scene is on screen.
   For people who prefer reduced motion it's drawn once and holds still.
   Without WebGL, a CSS glow stands in for the smoke.
 -->
@@ -227,12 +227,14 @@
     resize();
     render();
 
-    // Animate only while the scene is on screen.
+    // Animate only while the scene is on screen. It's the page's focus
+    // rather than a backdrop, so it draws on every frame instead of on the
+    // background effects' 20 Hz ticks.
     let stop: (() => void) | undefined;
     const visibility = new IntersectionObserver(([entry]) => {
       stop?.();
       stop = undefined;
-      if (entry.isIntersecting && !reducedMotion) stop = onFrame(render, 1);
+      if (entry.isIntersecting && !reducedMotion) stop = onFrame(render, 0);
     });
     visibility.observe(scene);
 
@@ -269,7 +271,6 @@
   ></canvas>
   <div class="crystal absolute top-1/2 left-1/2 h-[54%]" aria-hidden="true">
     <CrystalLogo class="block h-full w-auto" />
-    <span class="glint"></span>
   </div>
 </div>
 
@@ -289,52 +290,6 @@
     animation: float 7s ease-in-out infinite;
   }
 
-  /* A cross-shaped glint of light at the crystal's heart. */
-  .glint {
-    position: absolute;
-    inset: 0;
-    background: radial-gradient(
-      circle at 50% 47%,
-      rgb(255 242 246) 0 2px,
-      rgb(255 130 160 / 0.55) 7px,
-      transparent 16px
-    );
-    transform-origin: 50% 47%;
-    animation: glint 4.5s ease-in-out infinite;
-  }
-
-  .glint::before,
-  .glint::after {
-    content: "";
-    position: absolute;
-    left: 50%;
-    top: 47%;
-    translate: -50% -50%;
-    border-radius: 999px;
-    filter: blur(0.6px);
-  }
-
-  .glint::before {
-    width: 80%;
-    height: 3px;
-    background: linear-gradient(
-      90deg,
-      transparent,
-      rgb(255 190 205 / 0.85),
-      transparent
-    );
-  }
-
-  .glint::after {
-    width: 3px;
-    height: 40%;
-    background: linear-gradient(
-      transparent,
-      rgb(255 190 205 / 0.8),
-      transparent
-    );
-  }
-
   @keyframes float {
     0%,
     100% {
@@ -342,18 +297,6 @@
     }
     50% {
       transform: translateY(1.5%) rotate(1deg);
-    }
-  }
-
-  @keyframes glint {
-    0%,
-    100% {
-      opacity: 0.7;
-      scale: 0.88;
-    }
-    50% {
-      opacity: 1;
-      scale: 1.06;
     }
   }
 </style>
