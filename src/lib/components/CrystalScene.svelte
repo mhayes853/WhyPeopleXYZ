@@ -6,9 +6,16 @@
   in the home page's crystal dialog.
 
   It fills its box; size it with `class`. The smoke is a WebGL shader drawn
-  at half resolution; the stars, motes and rocks are drawn on a 2D canvas
-  behind the crystal. It redraws on every frame, so it moves smoothly, but
-  only while the scene is on screen.
+  at half resolution, reading noise baked once into a texture. The motes,
+  rocks and the floating crystal are drawn on a 2D canvas, and redraw with
+  the smoke on every frame so they move smoothly. The stars twinkle too
+  slowly to need that, so they have their own canvas, redrawn 10 times a
+  second. It all runs only while the scene is on screen.
+
+  The crystal is also in the markup, still, for the moment before the
+  canvas takes over. It isn't floated with CSS: a CSS animation makes the
+  browser update styles on every frame the canvases change, which costs
+  more than drawing it.
   For people who prefer reduced motion it's drawn once and holds still.
   Without WebGL, a CSS glow stands in for the smoke.
 -->
@@ -23,6 +30,7 @@
     spriteSizes,
     type Lighting,
   } from "./effects/rocks.ts";
+  import NOISE from "./effects/shaders/crystal-noise.frag.glsl?raw";
   import FRAGMENT from "./effects/shaders/crystal-smoke.frag.glsl?raw";
 
   let { class: className = "" }: { class?: string } = $props();
@@ -37,6 +45,18 @@
   const ROCK_COUNT = 26;
   const ROCK_SPRITES = 10;
   const MOTE_COUNT = 16;
+  // The baked noise's size. It tiles, so each side is a power of two.
+  const NOISE_SIZE = 512;
+  // The crystal's float: seconds per bob, and how far it moves and tilts.
+  const FLOAT_PERIOD = 7;
+  const FLOAT_RISE = 0.015;
+  const FLOAT_TILT = (1 * Math.PI) / 180;
+  // The crystal's red glow, as CSS blur lengths and strengths. Matches the
+  // drop shadows on `.crystal`.
+  const GLOWS = [
+    { blur: 56, alpha: 0.3 },
+    { blur: 20, alpha: 0.6 },
+  ];
 
   /**
    * The crystal lights the rocks: orange from the side facing it, with a
@@ -51,8 +71,12 @@
 
   let scene: HTMLDivElement;
   let smokeCanvas: HTMLCanvasElement;
+  let starCanvas: HTMLCanvasElement;
   let detailCanvas: HTMLCanvasElement;
+  let crystal: HTMLDivElement;
   let smokeReady = $state(false);
+  // Whether the canvas has taken over drawing the crystal.
+  let crystalDrawn = $state(false);
 
   type Rock = {
     /** Distance out, as a fraction of the way to the scene's edge. */
@@ -73,10 +97,23 @@
     const reducedMotion = window.matchMedia(
       "(prefers-reduced-motion: reduce)",
     ).matches;
-    const shader = createFullscreenShader(smokeCanvas, FRAGMENT, {
+    let shader = createFullscreenShader(smokeCanvas, FRAGMENT, {
       alpha: false,
     });
+    if (shader) {
+      const { gl, uniform, bake } = shader;
+      const noise = bake(NOISE, NOISE_SIZE, NOISE_SIZE, { tile: true });
+      if (noise) {
+        gl.activeTexture(gl.TEXTURE0);
+        gl.bindTexture(gl.TEXTURE_2D, noise);
+        gl.uniform1i(uniform("uNoise"), 0);
+      } else {
+        shader.dispose();
+        shader = null;
+      }
+    }
     smokeReady = !!shader;
+    const starCtx = starCanvas.getContext("2d")!;
     const ctx = detailCanvas.getContext("2d")!;
 
     const sprites = Array.from({ length: ROCK_SPRITES }, (_, i) =>
@@ -114,6 +151,40 @@
     let height = 0;
     let dpr = 1;
     let stars: Star[] = [];
+    // The crystal with its glow, drawn at the scene's size once its image
+    // has loaded, and the moment its float starts.
+    let crystalImage: HTMLImageElement | undefined;
+    const crystalSprite = document.createElement("canvas");
+    let floatStart = 0;
+
+    /** Draws the crystal and its glow onto `crystalSprite`, at size. */
+    const paintCrystal = () => {
+      if (!crystalImage) return;
+      const crystalHeight = height * CRYSTAL_HEIGHT;
+      const crystalWidth =
+        (crystalHeight * crystalImage.naturalWidth) / crystalImage.naturalHeight;
+      // Room for the wider glow to fade out.
+      const pad = GLOWS[0].blur * 2;
+      crystalSprite.width = Math.ceil((crystalWidth + pad * 2) * dpr);
+      crystalSprite.height = Math.ceil((crystalHeight + pad * 2) * dpr);
+      // WebKit clips the shadow of an SVG image to the image's box, so the
+      // crystal is drawn onto a canvas first and the glow cast from that.
+      const shape = document.createElement("canvas");
+      shape.width = Math.max(1, Math.round(crystalWidth * dpr));
+      shape.height = Math.max(1, Math.round(crystalHeight * dpr));
+      shape
+        .getContext("2d")!
+        .drawImage(crystalImage, 0, 0, shape.width, shape.height);
+      const sprite = crystalSprite.getContext("2d")!;
+      sprite.setTransform(dpr, 0, 0, dpr, 0, 0);
+      // A shadow's blur matches a CSS blur length, but ignores the
+      // transform, so it's scaled here.
+      for (const glow of GLOWS) {
+        sprite.shadowColor = `rgba(255, 47, 79, ${glow.alpha})`;
+        sprite.shadowBlur = glow.blur * dpr;
+        sprite.drawImage(shape, pad, pad, crystalWidth, crystalHeight);
+      }
+    };
 
     const resize = () => {
       width = scene.clientWidth;
@@ -121,8 +192,11 @@
       dpr = Math.min(window.devicePixelRatio || 1, 2);
       smokeCanvas.width = Math.max(1, Math.round(width * SMOKE_SCALE));
       smokeCanvas.height = Math.max(1, Math.round(height * SMOKE_SCALE));
-      detailCanvas.width = Math.max(1, Math.round(width * dpr));
-      detailCanvas.height = Math.max(1, Math.round(height * dpr));
+      for (const canvas of [starCanvas, detailCanvas]) {
+        canvas.width = Math.max(1, Math.round(width * dpr));
+        canvas.height = Math.max(1, Math.round(height * dpr));
+      }
+      paintCrystal();
       const starRand = random(3);
       stars = Array.from({ length: Math.round((width * height) / 2600) }, () => ({
         x: starRand() * width,
@@ -154,22 +228,26 @@
       return x - Math.floor(x);
     };
 
+    /** Stars, twinkling gently. */
+    const drawStars = (seconds: number) => {
+      starCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      starCtx.clearRect(0, 0, width, height);
+      starCtx.fillStyle = "#fff";
+      for (const star of stars) {
+        starCtx.globalAlpha =
+          star.alpha * (0.7 + 0.3 * Math.sin(seconds * 1.3 + star.twinkle));
+        starCtx.beginPath();
+        starCtx.arc(star.x, star.y, star.radius, 0, Math.PI * 2);
+        starCtx.fill();
+      }
+    };
+
     const drawDetails = (seconds: number) => {
       const cx = width / 2;
       const cy = height / 2;
       const unit = height * CRYSTAL_HEIGHT;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, width, height);
-
-      // Stars, twinkling gently.
-      ctx.fillStyle = "#fff";
-      for (const star of stars) {
-        ctx.globalAlpha =
-          star.alpha * (0.7 + 0.3 * Math.sin(seconds * 1.3 + star.twinkle));
-        ctx.beginPath();
-        ctx.arc(star.x, star.y, star.radius, 0, Math.PI * 2);
-        ctx.fill();
-      }
 
       // Motes of warm light, drifting out from the crystal and fading.
       ctx.globalCompositeOperation = "lighter";
@@ -208,44 +286,110 @@
         }
         // Rocks further back are hazier in the smoke.
         ctx.globalAlpha = 0.78 + depth * 0.22;
-        ctx.save();
-        ctx.translate(x, y);
-        ctx.rotate(Math.atan2(cy - y, cx - x));
+        // Turned to face the crystal: the sprite's x axis points at it.
+        const distance = Math.hypot(cx - x, cy - y) || 1;
+        const cos = ((cx - x) / distance) * dpr;
+        const sin = ((cy - y) / distance) * dpr;
+        ctx.setTransform(cos, sin, -sin, cos, x * dpr, y * dpr);
         ctx.drawImage(sizes[level], -size / 2, -size / 2, size, size);
-        ctx.restore();
       }
       ctx.globalAlpha = 1;
+
+      // The crystal, bobbing and tilting gently in front of it all.
+      if (crystalImage) {
+        const bob = reducedMotion
+          ? 0
+          : Math.sin(((seconds - floatStart) / FLOAT_PERIOD) * Math.PI * 2);
+        const angle = bob * FLOAT_TILT;
+        const cos = Math.cos(angle) * dpr;
+        const sin = Math.sin(angle) * dpr;
+        ctx.setTransform(
+          cos,
+          sin,
+          -sin,
+          cos,
+          cx * dpr,
+          (cy + bob * FLOAT_RISE * unit) * dpr,
+        );
+        const spriteWidth = crystalSprite.width / dpr;
+        const spriteHeight = crystalSprite.height / dpr;
+        ctx.drawImage(
+          crystalSprite,
+          -spriteWidth / 2,
+          -spriteHeight / 2,
+          spriteWidth,
+          spriteHeight,
+        );
+      }
     };
 
     const epoch = performance.now() / 1000 - START;
+    const seconds = (now: number) =>
+      reducedMotion ? START : now / 1000 - epoch;
     const render = (now = performance.now()) => {
-      const seconds = reducedMotion ? START : now / 1000 - epoch;
-      drawSmoke(seconds);
-      drawDetails(seconds);
+      drawSmoke(seconds(now));
+      drawDetails(seconds(now));
     };
+    const renderStars = (now = performance.now()) => drawStars(seconds(now));
 
     resize();
     render();
+    renderStars();
+
+    // Load the crystal from its markup as an image, then hand it over to
+    // the canvas. Its float starts from where the still one sits.
+    let disposed = false;
+    const svg = crystal.querySelector("svg");
+    if (svg) {
+      const url = URL.createObjectURL(
+        new Blob([new XMLSerializer().serializeToString(svg)], {
+          type: "image/svg+xml",
+        }),
+      );
+      const image = new Image();
+      image.src = url;
+      image
+        .decode()
+        .then(() => {
+          if (disposed) return;
+          crystalImage = image;
+          floatStart = seconds(performance.now());
+          paintCrystal();
+          render();
+          crystalDrawn = true;
+        })
+        // Leave the still crystal in place.
+        .catch(() => {})
+        .finally(() => URL.revokeObjectURL(url));
+    }
 
     // Animate only while the scene is on screen. It's the page's focus
-    // rather than a backdrop, so it draws on every frame instead of on the
-    // background effects' 20 Hz ticks.
-    let stop: (() => void) | undefined;
+    // rather than a backdrop, so the smoke, motes and rocks draw on every
+    // frame instead of on the background effects' 20 Hz ticks. The stars
+    // draw on every other tick.
+    let stops: (() => void)[] = [];
+    const stop = () => {
+      for (const end of stops) end();
+      stops = [];
+    };
     const visibility = new IntersectionObserver(([entry]) => {
-      stop?.();
-      stop = undefined;
-      if (entry.isIntersecting && !reducedMotion) stop = onFrame(render, 0);
+      stop();
+      if (entry.isIntersecting && !reducedMotion) {
+        stops = [onFrame(render, 0), onFrame(renderStars, 2)];
+      }
     });
     visibility.observe(scene);
 
     const sizing = new ResizeObserver(() => {
       resize();
       render();
+      renderStars();
     });
     sizing.observe(scene);
 
     return () => {
-      stop?.();
+      disposed = true;
+      stop();
       visibility.disconnect();
       sizing.disconnect();
       shader?.dispose();
@@ -265,11 +409,21 @@
     aria-hidden="true"
   ></canvas>
   <canvas
+    bind:this={starCanvas}
+    class="absolute inset-0 size-full"
+    aria-hidden="true"
+  ></canvas>
+  <canvas
     bind:this={detailCanvas}
     class="absolute inset-0 size-full"
     aria-hidden="true"
   ></canvas>
-  <div class="crystal absolute top-1/2 left-1/2 h-[54%]" aria-hidden="true">
+  <div
+    bind:this={crystal}
+    class="crystal absolute top-1/2 left-1/2 h-[54%]"
+    class:invisible={crystalDrawn}
+    aria-hidden="true"
+  >
     <CrystalLogo class="block h-full w-auto" />
   </div>
 </div>
@@ -287,16 +441,5 @@
     translate: -50% -50%;
     filter: drop-shadow(0 0 1.25rem rgb(255 47 79 / 0.6))
       drop-shadow(0 0 3.5rem rgb(255 47 79 / 0.3));
-    animation: float 7s ease-in-out infinite;
-  }
-
-  @keyframes float {
-    0%,
-    100% {
-      transform: translateY(-1.5%) rotate(-1deg);
-    }
-    50% {
-      transform: translateY(1.5%) rotate(1deg);
-    }
   }
 </style>

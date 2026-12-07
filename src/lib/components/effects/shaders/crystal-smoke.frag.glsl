@@ -1,6 +1,5 @@
 // The smoke behind the crystal: a violet plume rising from its top and
-// amber smoke billowing out from its middle, over a deep violet sky. hash,
-// noise and fbm come from noise.glsl, which is prepended.
+// amber smoke billowing out from its middle, over a deep violet sky.
 
 uniform vec2 uResolution;
 // Canvas pixels per CSS pixel.
@@ -10,11 +9,21 @@ uniform float uTime;
 uniform vec2 uCenter;
 // The crystal's height in CSS pixels; the smoke is laid out in these units.
 uniform float uUnit;
+// Three patterns of fractal noise, baked by crystal-noise.frag.glsl. The
+// texture tiles, and spans CELLS of its coarsest noise cells.
+uniform sampler2D uNoise;
+const float CELLS = 8.0;
 
-// Domain-warped fractal noise, for billowing shapes.
+vec3 noiseAt(vec2 p) {
+  return texture2D(uNoise, p / CELLS).rgb;
+}
+
+// Domain-warped fractal noise, for billowing shapes. Two of the patterns
+// bend where the third is read, and they drift different ways over time, so
+// the shapes churn rather than slide.
 float billows(vec2 p, float t) {
-  vec2 warp = vec2(fbm(vec3(p, t)), fbm(vec3(p + vec2(5.2, 1.3), t)));
-  return fbm(vec3(p + warp * 1.7, t * 1.3));
+  vec2 warp = noiseAt(p + vec2(t, -0.6 * t)).rg;
+  return noiseAt(p + warp * 1.7 + vec2(-0.8 * t, 1.3 * t)).b;
 }
 
 // Smoke carried along `flow` (how far it travels each cycle). Two copies

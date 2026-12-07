@@ -15,13 +15,15 @@ export type FullscreenShader = {
    * Runs another fragment shader once over a `width` x `height` texture and
    * returns the texture, so a pattern that never changes can be looked up
    * each frame instead of worked out again. The shader gets the texture's
-   * size as `uniform vec2 uSize`. The texture repeats horizontally and is
-   * smoothly filtered. Returns `null` if it can't be made.
+   * size as `uniform vec2 uSize`. The texture repeats horizontally, and
+   * vertically too with `tile`, and is smoothly filtered. A repeating side
+   * must be a power of two. Returns `null` if it can't be made.
    */
   bake: (
     fragmentSource: string,
     width: number,
     height: number,
+    options?: { tile?: boolean },
   ) => WebGLTexture | null;
   dispose: () => void;
 };
@@ -106,7 +108,12 @@ export const createFullscreenShader = (
   const locations = new Map<string, WebGLUniformLocation | null>();
   const textures: WebGLTexture[] = [];
 
-  const bake = (source: string, width: number, height: number) => {
+  const bake: FullscreenShader["bake"] = (
+    source,
+    width,
+    height,
+    { tile = false } = {},
+  ) => {
     if (gl.getParameter(gl.MAX_TEXTURE_SIZE) < Math.max(width, height)) {
       return null;
     }
@@ -134,9 +141,13 @@ export const createFullscreenShader = (
     );
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-    // Repeating needs a power-of-two width in WebGL 1.
+    // Repeating needs a power-of-two size in WebGL 1.
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(
+      gl.TEXTURE_2D,
+      gl.TEXTURE_WRAP_T,
+      tile ? gl.REPEAT : gl.CLAMP_TO_EDGE,
+    );
 
     gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
     gl.framebufferTexture2D(
