@@ -2,11 +2,13 @@
   @component
   Shows any image in an article larger, in a dialog, when it's clicked or
   focused and activated with Enter or Space. The image's description is
-  shown beneath it.
+  shown beneath it. Images inside links are left alone, so the links still
+  work.
 
-  It's mounted once, by the layout. After each navigation it finds the
-  images in the page's articles and makes them focusable buttons that open
-  it. Images inside links are left alone, so the links still work.
+  It's mounted once, by the layout. Clicks are checked as they happen, so
+  every article image opens it, including ones added after the page loads.
+  After each navigation it also makes the page's article images focusable
+  buttons, for keyboards and screen readers.
 -->
 <script lang="ts">
   import { afterNavigate } from "$app/navigation";
@@ -16,13 +18,19 @@
   let src = $state("");
   let alt = $state("");
 
+  /** The image `target` is, if it's one in an article that should open. */
+  const viewable = (target: EventTarget | null) =>
+    target instanceof HTMLImageElement &&
+    target.closest("article") &&
+    !target.closest("a, button") &&
+    !target.closest("dialog")
+      ? target
+      : null;
+
   const enhance = () => {
-    const images = document.querySelectorAll<HTMLImageElement>(
-      "article img:not([data-viewer])",
-    );
-    for (const image of images) {
-      if (image.closest("a, button")) continue;
-      image.dataset.viewer = "";
+    for (const candidate of document.querySelectorAll("article img")) {
+      const image = viewable(candidate);
+      if (!image || image.hasAttribute("role")) continue;
       image.tabIndex = 0;
       image.setAttribute("role", "button");
       image.setAttribute("aria-haspopup", "dialog");
@@ -36,12 +44,6 @@
   // Also runs once the first page has loaded.
   afterNavigate(enhance);
 
-  const viewable = (event: Event) =>
-    event.target instanceof HTMLImageElement &&
-    event.target.matches("img[data-viewer]")
-      ? event.target
-      : null;
-
   const show = (image: HTMLImageElement) => {
     src = image.currentSrc || image.src;
     alt = image.alt;
@@ -49,13 +51,13 @@
   };
 
   const onClick = (event: MouseEvent) => {
-    const image = viewable(event);
+    const image = viewable(event.target);
     if (image) show(image);
   };
 
   const onKeydown = (event: KeyboardEvent) => {
     if (event.key !== "Enter" && event.key !== " ") return;
-    const image = viewable(event);
+    const image = viewable(event.target);
     if (!image) return;
     // Space would otherwise scroll the page.
     event.preventDefault();

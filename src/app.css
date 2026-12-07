@@ -309,11 +309,11 @@
   }
 
   /* Images that open larger when clicked (see ImageViewer). */
-  article img[data-viewer] {
+  article img:not(a img, button img) {
     cursor: zoom-in;
   }
 
-  article img[data-viewer]:focus-visible {
+  article img:focus-visible {
     outline: 2px solid var(--color-accent);
     outline-offset: 3px;
   }

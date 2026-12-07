@@ -1,12 +1,24 @@
 <script lang="ts">
   import "../app.css";
-  import { page } from "$app/state";
+  import { beforeNavigate } from "$app/navigation";
+  import { page, updated } from "$app/state";
   import ImageViewer from "#lib/components/ImageViewer.svelte";
   import Nebula from "#lib/components/effects/Nebula.svelte";
   import Starfield from "#lib/components/effects/Starfield.svelte";
   import type { LayoutProps } from "./$types";
 
   let { children }: LayoutProps = $props();
+
+  // After a new deploy, a tab that's been open a while still runs the old
+  // code, and moving between pages it already loaded keeps it, so new
+  // features never show up. Load the next page in full instead, which
+  // brings in the new version. SvelteKit checks for one whenever the tab
+  // regains focus.
+  beforeNavigate(({ willUnload, to }) => {
+    if (updated.current && !willUnload && to?.url) {
+      location.href = to.url.href;
+    }
+  });
 </script>
 
 <!-- Space behind every page; the home page gets a brighter sky, more stars
