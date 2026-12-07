@@ -6,6 +6,7 @@
  * Both share one geometry, in the CSS pixels of the backdrop they fill.
  */
 import { createFullscreenShader } from "./gl.ts";
+import { paintRock, random, spriteSizes, type Lighting } from "./rocks.ts";
 import PLANET_FRAGMENT from "./shaders/planet.frag.glsl?raw";
 import SURFACE_FRAGMENT from "./shaders/planet-surface.frag.glsl?raw";
 
@@ -20,6 +21,12 @@ export type PlanetGeometry = {
 
 /** Direction to the sun, in view space with y up and z toward the viewer. */
 const LIGHT: Vec3 = normalize([0.55, 0.42, 0.72]);
+/** How the sun lights the rocks: warm, with a faint blue fill from the nebula. */
+const ROCK_LIGHTING: Lighting = {
+  direction: LIGHT,
+  color: [1.05, 0.98, 0.9],
+  ambient: [0.02, 0.022, 0.035],
+};
 /** How far the belt is tipped toward us, and rolled in the picture plane. */
 const BELT_ELEVATION = (13 * Math.PI) / 180;
 const BELT_ROLL = (-16 * Math.PI) / 180;
@@ -111,134 +118,6 @@ export const createPlanetRenderer = (canvas: HTMLCanvasElement) => {
 // ---------------------------------------------------------------------------
 // Rocks
 
-/** A small seeded random number generator, so the belt looks the same each visit. */
-const random = (seed: number) => () => {
-  seed = (seed + 0x6d2b79f5) | 0;
-  let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
-  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-};
-
-/** Smooth 2D value noise for the rocks' surfaces. */
-const valueNoise = (rand: () => number) => {
-  const size = 64;
-  const grid = Float32Array.from({ length: size * size }, rand);
-  const at = (x: number, y: number) =>
-    grid[(((y % size) + size) % size) * size + (((x % size) + size) % size)];
-  return (x: number, y: number) => {
-    const xi = Math.floor(x);
-    const yi = Math.floor(y);
-    let fx = x - xi;
-    let fy = y - yi;
-    fx = fx * fx * (3 - 2 * fx);
-    fy = fy * fy * (3 - 2 * fy);
-    const top = at(xi, yi) + (at(xi + 1, yi) - at(xi, yi)) * fx;
-    const bottom = at(xi, yi + 1) + (at(xi + 1, yi + 1) - at(xi, yi + 1)) * fx;
-    return top + (bottom - top) * fy;
-  };
-};
-
-/**
- * Paints one lumpy, cratered rock lit from the planet's sun. Every pixel's
- * surface normal comes from an irregular ellipsoid roughened with noise.
- */
-const paintRock = (size: number, seed: number) => {
-  const rand = random(seed);
-  const noise = valueNoise(rand);
-  const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = size;
-  const ctx = canvas.getContext("2d")!;
-  const image = ctx.createImageData(size, size);
-
-  // An irregular outline: the radius wobbles with the angle.
-  const lobes = [2, 3, 4, 5, 7].map((k) => ({
-    k,
-    amplitude: ((0.3 + rand() * 0.7) * 0.22) / Math.sqrt(k - 1),
-    phase: rand() * Math.PI * 2,
-  }));
-  const stretch = 0.72 + rand() * 0.28;
-  const tilt = rand() * Math.PI;
-  const outline = (angle: number) =>
-    1 + lobes.reduce((sum, l) => sum + l.amplitude * Math.cos(l.k * angle + l.phase), 0);
-  const maxOutline = 1 + lobes.reduce((sum, l) => sum + l.amplitude, 0);
-
-  const craters = Array.from({ length: 3 + Math.floor(rand() * 5) }, () => {
-    const angle = rand() * Math.PI * 2;
-    const distance = Math.sqrt(rand()) * 0.75;
-    return {
-      x: Math.cos(angle) * distance,
-      y: Math.sin(angle) * distance,
-      radius: 0.08 + rand() * 0.2,
-    };
-  });
-
-  const albedo = 0.2 + rand() * 0.1;
-  const warmth = rand() * 0.06;
-  const offset = rand() * 50;
-  const height = (x: number, y: number) => {
-    let h =
-      (noise(x * 2.2 + offset, y * 2.2) - 0.5) * 0.5 +
-      (noise(x * 5 + offset, y * 5 + 9) - 0.5) * 0.22 +
-      (noise(x * 11 + 3, y * 11 + offset) - 0.5) * 0.08;
-    for (const c of craters) {
-      const dd = Math.hypot(x - c.x, y - c.y) / c.radius;
-      if (dd < 1.3) {
-        // A bowl with a slightly raised rim.
-        h += dd < 1 ? -(1 - dd * dd) * c.radius * 0.9 : (1.3 - dd) * c.radius * 0.6;
-      }
-    }
-    return h;
-  };
-
-  const half = size / 2;
-  const scale = (half * 0.94) / maxOutline;
-  const cosT = Math.cos(tilt);
-  const sinT = Math.sin(tilt);
-  const step = 1 / scale;
-
-  for (let py = 0; py < size; py++) {
-    for (let px = 0; px < size; px++) {
-      // Rock space, y up, before the outline's tilt and squash.
-      const sx = (px + 0.5 - half) / scale;
-      const sy = (half - py - 0.5) / scale;
-      const rx = sx * cosT + sy * sinT;
-      const ry = (-sx * sinT + sy * cosT) / stretch;
-      const angle = Math.atan2(ry, rx);
-      const d = Math.hypot(rx, ry) / outline(angle);
-      if (d >= 1.04) continue;
-
-      const z = Math.sqrt(Math.max(0, 1 - d * d));
-      // The base ellipsoid's normal, roughened by the height field.
-      const gx = (height(sx + step, sy) - height(sx - step, sy)) / (2 * step);
-      const gy = (height(sx, sy + step) - height(sx, sy - step)) / (2 * step);
-      let nx = sx / outline(angle) - gx * 0.9;
-      let ny = sy / outline(angle) - gy * 0.9;
-      let nz = z + 0.15;
-      const length = Math.hypot(nx, ny, nz);
-      nx /= length;
-      ny /= length;
-      nz /= length;
-
-      const diffuse = Math.max(0, nx * LIGHT[0] + ny * LIGHT[1] + nz * LIGHT[2]);
-      const grain = 0.85 + noise(sx * 18 + offset, sy * 18) * 0.3;
-      const a = albedo * grain;
-      // Linear light: warm sun, a faint blue fill from the nebula.
-      const r = a * (diffuse * 1.05 + 0.02) * (1 + warmth);
-      const g = a * (diffuse * 0.98 + 0.022);
-      const b = a * (diffuse * 0.9 + 0.035) * (1 - warmth);
-      const alpha = Math.min(1, (1.04 - d) / 0.04);
-
-      const i = (py * size + px) * 4;
-      image.data[i] = Math.sqrt(Math.min(1, r)) * 255;
-      image.data[i + 1] = Math.sqrt(Math.min(1, g)) * 255;
-      image.data[i + 2] = Math.sqrt(Math.min(1, b)) * 255;
-      image.data[i + 3] = alpha * 255;
-    }
-  }
-  ctx.putImageData(image, 0, 0);
-  return canvas;
-};
-
 type Rock = {
   /** Distance from the planet's center, in planet radii. */
   orbit: number;
@@ -262,27 +141,6 @@ type Rock = {
 
 const SPRITE_COUNT = 28;
 const SPRITE_SIZE = 96;
-const SMALLEST_SPRITE = 12;
-
-/**
- * Halves a sprite down to `SMALLEST_SPRITE`, smallest first, so rocks drawn
- * a few pixels wide come from a copy near their size. Shrinking the full
- * sprite that far skips most of its pixels and makes small rocks sparkle as
- * they move.
- */
-const spriteSizes = (sprite: HTMLCanvasElement) => {
-  const sizes = [sprite];
-  while (sizes[0].width > SMALLEST_SPRITE) {
-    const larger = sizes[0];
-    const smaller = document.createElement("canvas");
-    smaller.width = smaller.height = larger.width / 2;
-    const ctx = smaller.getContext("2d")!;
-    ctx.imageSmoothingQuality = "high";
-    ctx.drawImage(larger, 0, 0, smaller.width, smaller.height);
-    sizes.unshift(smaller);
-  }
-  return sizes;
-};
 
 /** Lays out the belt's rocks and draws them as they orbit. */
 export const createAsteroidBelt = (canvas: HTMLCanvasElement) => {
@@ -290,7 +148,7 @@ export const createAsteroidBelt = (canvas: HTMLCanvasElement) => {
   if (!ctx) return null;
 
   const sprites = Array.from({ length: SPRITE_COUNT }, (_, i) =>
-    spriteSizes(paintRock(SPRITE_SIZE, 1000 + i * 7919)),
+    spriteSizes(paintRock(SPRITE_SIZE, 1000 + i * 7919, ROCK_LIGHTING)),
   );
 
   // Kept sorted far to near. The rocks move so little between frames that
