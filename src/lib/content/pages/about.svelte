@@ -1,4 +1,5 @@
 <script module lang="ts">
+  import CrystalScene from "#lib/components/CrystalScene.svelte";
   import ReadingTime from "#lib/components/ReadingTime.svelte";
   import type { PageMetadata } from "#lib/content/pages.ts";
 
@@ -14,6 +15,10 @@
   <h1 id="about" class="title">About</h1>
 
   <ReadingTime />
+
+  <CrystalScene
+    class="mb-10 aspect-[16/10] w-full rounded-[1.5rem] border border-line max-[720px]:aspect-square"
+  />
 
   <p>Some info about me.</p>
 

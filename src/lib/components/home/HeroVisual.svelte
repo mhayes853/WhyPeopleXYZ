@@ -2,8 +2,8 @@
   @component
   The portrait at the top of the home page, warmly rim-lit from the upper
   right like the planet behind it, with the crystal logo resting on its corner.
-  Clicking it opens a dialog about where it was taken, with the view from
-  there.
+  Clicking the photo opens a dialog about where it was taken, with the view
+  from there. Clicking the crystal opens it glowing in space, with a quote.
 -->
 <script lang="ts">
   // Resized from a 1500x2000 photo for 2x and 3x screens; it's displayed in
@@ -15,9 +15,11 @@
   import missionPeak1024Avif from "../../assets/mission-peak-1024.avif";
   import missionPeak1024Jpg from "../../assets/mission-peak-1024.jpg";
   import CrystalLogo from "../CrystalLogo.svelte";
+  import CrystalScene from "../CrystalScene.svelte";
   import Modal from "../Modal.svelte";
 
   let showDetails = $state(false);
+  let showCrystal = $state(false);
 </script>
 
 <div
@@ -78,15 +80,30 @@
     </span>
   </button>
 
-  <div
-    class="absolute -bottom-6 -left-7 z-3 -rotate-8 max-[720px]:-bottom-5 max-[720px]:-left-5"
-    aria-hidden="true"
+  <button
+    type="button"
+    class="crystal-button absolute -bottom-7 -left-8 z-3 -rotate-8 cursor-pointer rounded-2xl border-0 bg-transparent p-1 max-[720px]:-bottom-6 max-[720px]:-left-6"
+    aria-haspopup="dialog"
+    aria-label="The crystal"
+    onclick={() => (showCrystal = true)}
   >
     <CrystalLogo
-      class="h-auto w-[4.75rem] drop-shadow-[0_0_1.75rem_rgba(255,47,79,0.75)] max-[720px]:w-[3.75rem]"
+      class="block h-auto w-[4.75rem] drop-shadow-[0_0_1.75rem_rgba(255,47,79,0.75)] max-[720px]:w-[3.75rem]"
     />
-  </div>
+  </button>
 </div>
+
+<Modal bind:open={showCrystal} label="The crystal" maxWidth="30rem">
+  <figure class="m-0">
+    <CrystalScene class="aspect-square w-full" />
+    <blockquote
+      class="m-0 border-0 px-8 pt-6 pb-8 text-center text-[1.1em] leading-snug text-ink-strong italic max-[720px]:px-6"
+    >
+      Let us away, towards a new world. Out with the old, and in once more
+      with the new.
+    </blockquote>
+  </figure>
+</Modal>
 
 <Modal
   bind:open={showDetails}
@@ -198,7 +215,27 @@
       0 46px 96px -30px rgb(0 0 0 / 0.95);
   }
 
+  .crystal-button {
+    transition:
+      rotate 400ms cubic-bezier(0.2, 0.7, 0.1, 1),
+      scale 400ms cubic-bezier(0.2, 0.7, 0.1, 1),
+      filter 400ms ease;
+  }
+
+  .crystal-button:hover,
+  .crystal-button:focus-visible {
+    rotate: -4deg;
+    scale: 1.08;
+    filter: brightness(1.12);
+  }
+
   @media (prefers-reduced-motion: reduce) {
+    .crystal-button:hover,
+    .crystal-button:focus-visible {
+      rotate: none;
+      scale: none;
+    }
+
     .portrait:hover,
     .portrait:focus-visible {
       rotate: 2deg;
