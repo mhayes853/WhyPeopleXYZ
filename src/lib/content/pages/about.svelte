@@ -15,7 +15,7 @@
 
   <ReadingTime />
 
-  <p>Some info I suppose?</p>
+  <p>Some info about me.</p>
 
   <h2 id="promotional-bio">Promotional Bio</h2>
   <p>
@@ -62,6 +62,20 @@
     <li>The Art of Discovery and Systems Design (Richard Hamming)</li>
   </ul>
 
+  <h2 id="human-info">Human Info</h2>
+  <ul>
+    <li>5’ 10”, 165 lbs, 🍰 12/14/2001</li>
+    <li>
+      Current Residence: East Bay Area.
+      <ul>
+        <li>
+          I’m also interested in moving to SF/SV Peninsula in the mid-term
+          future.
+        </li>
+      </ul>
+    </li>
+  </ul>
+
   <h2 id="random-facts">Random Facts</h2>
   <p>I’m going to put these in 3rd person for absolutely no reason.</p>
   <ul>
@@ -69,12 +83,21 @@
       Drinks a Celsius everyday at 3 PM as a dedicated ritual.
       <ul>
         <li>
-          Has stated that he will schedule a public execution for anyone who
+          Has stated that he will instigate divine punishment for anyone who
           interrupts this ritual or otherwise steals his supply of Celsius.
         </li>
         <li>
-          He will die at 4 PM the same day if the ritual is not performed by
-          then.
+          In one case, a co-worker took one of his Celsiuses as the team went
+          to lunch, and was forced to drain it when still 2/3 full after
+          getting to the restaurant due to their rules. When the team got
+          back, the same co-worker had the audacity to take <em>another</em>
+          one of his Celsiuses. Both crimes were unforgivable.
+        </li>
+        <li>
+          In another case, a co-worker challenged him to not drink any Celsius
+          during a 3 week time period. Fortunately, he found a loophole in the
+          challenge, and was able to keep drinking them to the dismay of his
+          co-worker.
         </li>
       </ul>
     </li>
@@ -112,10 +135,9 @@
       <ul>
         <li>
           The team has sucked this past year, but has done better in previous
-          years, and not because of him.
+          years, and not because of him (apparently).
         </li>
       </ul>
     </li>
-    <li>5’ 10”, 165 lbs, 🍰 12/14/2001</li>
   </ul>
 </article>
