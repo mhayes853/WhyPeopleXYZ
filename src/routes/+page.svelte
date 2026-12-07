@@ -76,8 +76,8 @@
       See <a href="/about">about</a> for more information about me.
     </p>
     <p class="m-0 animate-rise text-ink-muted [animation-delay:340ms]">
-      Writings displayed prominently on this page come infrequently. For more
-      frequent and borderline insane stuff, see
+      Writings displayed prominently on this page come infrequently because
+      they are polished. For more frequent and less polished stuff, see
       <a href="/global-notes">global notes</a>.
     </p>
     <section
