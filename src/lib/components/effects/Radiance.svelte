@@ -1,6 +1,6 @@
 <!--
   @component
-  The passage between space and the daytime vista. `cover()` opens a burst
+  The passage between space and the vista at dusk. `cover()` opens a burst
   of golden light in the middle of the screen that swells until everything
   is white, and resolves then, so the page can change out of sight.
   `reveal()` then lets the white sink to black and fades the new page in

@@ -1,4 +1,4 @@
-// A burst of golden light for moving between space and the daytime vista:
+// A burst of golden light for moving between space and the vista at dusk:
 // a blinding point opens in the middle of the screen, throwing out rays and
 // embers, and swells until everything is white. hash, noise and fbm come
 // from noise.glsl, which is prepended.

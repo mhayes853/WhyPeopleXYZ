@@ -14,9 +14,7 @@
   const visibleLinks = $derived(links.filter((link) => link.href !== "/"));
 </script>
 
-<header
-  class="flex items-center justify-between gap-6 py-7 max-[720px]:py-5 max-[420px]:gap-4"
->
+<header class="flex items-center justify-between gap-6 py-7 max-[720px]:py-5">
   <a
     class="group flex items-center gap-3 font-semibold text-ink-strong hover:text-ink-strong"
     href="/"

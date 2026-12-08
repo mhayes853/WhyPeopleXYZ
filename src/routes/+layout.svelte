@@ -13,11 +13,11 @@
 
   const isGlobalNotes = (pathname: string) =>
     pathname === "/global-notes" || pathname.startsWith("/global-notes/");
-  const daytime = $derived(isGlobalNotes(page.url.pathname));
+  const dusk = $derived(isGlobalNotes(page.url.pathname));
 
   let radiance: Radiance;
 
-  // Going between space and the daytime vista passes through a burst of
+  // Going between space and the vista at dusk passes through a burst of
   // light: the new page goes in once the screen is white, and comes out of
   // the dark after.
   onNavigate(({ from, to, willUnload, complete }) => {
@@ -45,9 +45,9 @@
 </script>
 
 <!-- Space behind every page but the global notes, which look out over a
-     city by day; the home page gets a brighter sky, more stars and drifting
+     city at dusk; the home page gets a brighter sky, more stars and drifting
      motes of light. -->
-{#if daytime}
+{#if dusk}
   <Vista />
 {:else}
   {#key page.url.pathname === "/"}
@@ -59,15 +59,8 @@
   {/key}
 {/if}
 
-<!-- Over the bright vista, the page sits on a pane of dark glass so the
-     writing stays easy to read. -->
 <div
-  class={[
-    "relative isolate mx-auto box-border flex w-full max-w-[64rem] min-w-0 flex-col justify-start px-6 pb-28 max-[720px]:pb-20",
-    daytime
-      ? "my-8 min-h-[calc(100vh-4rem)] rounded-[28px] border border-white/10 bg-[rgb(6_9_20/0.78)] shadow-[0_24px_80px_rgb(4_8_20/0.35)] backdrop-blur-xl max-[1088px]:mx-4 max-[1088px]:w-auto max-[720px]:mx-1.5 max-[720px]:my-1.5 max-[720px]:min-h-[calc(100vh-0.75rem)] max-[720px]:rounded-[20px] max-[720px]:px-3.5"
-      : "min-h-screen max-[720px]:px-5",
-  ]}
+  class="relative isolate mx-auto box-border flex min-h-screen w-full max-w-[64rem] min-w-0 flex-col justify-start px-6 pb-28 max-[720px]:px-5 max-[720px]:pb-20"
 >
   {@render children()}
 </div>

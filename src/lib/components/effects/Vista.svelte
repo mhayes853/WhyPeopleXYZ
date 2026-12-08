@@ -1,17 +1,20 @@
 <!--
   @component
-  The daytime sky behind the global notes: a lawn on a hilltop with a
-  railing and trees, looking out over a hazy city to the sea, where a space
-  elevator rises into the clouds.
+  The view behind the global notes, just after sunset: from a hilltop with
+  a railing between two stands of trees, out over a city to the sea, where
+  a space elevator rises into the last of the sunlight. It's drawn as dark,
+  layered silhouettes under a dim sky, so the writing reads straight over
+  it without a backing.
 
-  The sky and its clouds are drawn by a WebGL shader at half resolution
-  (they're soft), reading noise baked once into a texture, and redrawn 20
-  times a second as the clouds drift. Everything on the ground holds still,
-  so it's drawn once by another shader, in a worker so the page doesn't
-  freeze while it compiles, and kept on a plain 2D canvas over the sky. It's
-  drawn again only when the window changes size.
+  The sky, its clouds and stars are drawn by a WebGL shader at half
+  resolution (they're soft), reading noise baked once into a texture, and
+  redrawn 20 times a second as the clouds drift and the stars twinkle.
+  Everything on the ground holds still, so it's drawn once by another
+  shader, in a worker so the page doesn't freeze while it compiles, and
+  kept on a plain 2D canvas over the sky. It's drawn again only when the
+  window changes size.
 
-  Without WebGL only the body's CSS background shows. The clouds hold still
+  Without WebGL only the body's CSS background shows. The sky holds still
   for people who prefer reduced motion.
 -->
 <script module lang="ts">
@@ -32,10 +35,12 @@
   import type { LandRequest, LandResponse } from "./vista-land.worker.ts";
 
   // How far down the screen the horizon is.
-  const HORIZON = 0.44;
-  // Where the elevator stands, across the screen. On wide screens this
-  // puts it beside the page rather than behind it.
+  const HORIZON = 0.64;
+  // Where the elevator stands, across the screen, and on narrow screens,
+  // where it's nearer the edge to stay out from behind the writing.
   const TOWER_X = 0.8;
+  const NARROW_TOWER_X = 0.94;
+  const NARROW = 720;
   // The sky is drawn at this fraction of the CSS resolution.
   const SKY_SCALE = 0.5;
   // The ground is drawn at up to this many device pixels per CSS pixel.
@@ -93,6 +98,7 @@
 
     // The size the ground should be drawn at, in device pixels.
     let wanted = { width: 0, height: 0 };
+    let towerX = TOWER_X;
     const fits = (picture: { width: number; height: number }) =>
       picture.width === wanted.width && picture.height === wanted.height;
 
@@ -130,7 +136,7 @@
       const { gl, uniform, draw } = land;
       gl.uniform2f(uniform("uResolution"), scratch.width, scratch.height);
       gl.uniform1f(uniform("uHorizon"), HORIZON);
-      gl.uniform1f(uniform("uTowerX"), TOWER_X);
+      gl.uniform1f(uniform("uTowerX"), towerX);
       draw();
       show(scratch);
       land.dispose();
@@ -170,7 +176,7 @@
         worker.postMessage({
           ...wanted,
           horizon: HORIZON,
-          towerX: TOWER_X,
+          towerX,
         } satisfies LandRequest);
       } else {
         renderLandHere();
@@ -191,6 +197,7 @@
         width: Math.max(1, Math.round(width * dpr)),
         height: Math.max(1, Math.round(height * dpr)),
       };
+      towerX = width < NARROW ? NARROW_TOWER_X : TOWER_X;
       renderLand();
       renderSky(performance.now() / 1000 - epoch);
     };
