@@ -68,7 +68,10 @@
 
   <h2 id="human-info">Human Info</h2>
   <ul>
-    <li>5’ 10”, 165 lbs, 🍰 12/14/2001</li>
+    <li>Male</li>
+    <li>5’ 10”</li>
+    <li>165 lbs</li>
+    <li>🍰 12/14/2001</li>
     <li>
       Current Residence: East Bay Area.
       <ul>
