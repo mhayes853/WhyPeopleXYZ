@@ -47,7 +47,7 @@
             >{link.label}</span
           >
           <span
-            class="leading-snug underline decoration-white/20 decoration-1 underline-offset-4 group-hover:decoration-current"
+            class="leading-snug underline decoration-white/20 light:decoration-ink/25 decoration-1 underline-offset-4 group-hover:decoration-current"
             >{link.note.title}</span
           >
         </a>

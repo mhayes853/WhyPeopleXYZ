@@ -1,7 +1,7 @@
 /**
  * Draws the still ground of the vista (see Vista.svelte) off the main
  * thread. Compiling its shader takes a good fraction of a second, which
- * would otherwise freeze the page, and the light passing between pages
+ * would otherwise freeze the page, and the light passing between night and day
  * with it. The shader stays compiled, so drawing again at a new size is
  * quick.
  */

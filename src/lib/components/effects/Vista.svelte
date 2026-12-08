@@ -1,21 +1,20 @@
 <!--
   @component
-  The view behind the global notes, just after sunset: from a hilltop with
-  a railing between two stands of trees, out over a city to the sea, where
-  a space elevator rises into the last of the sunlight. It's drawn as dark,
-  layered silhouettes under a dim sky, so the writing reads straight over
-  it without a backing.
+  The view behind every page by day: from a hilltop with a railing between
+  two stands of trees, out over a city to the sea, where a space elevator
+  rises into the sky. It's drawn as pale, flat layers under a soft blue
+  sky, so dark writing reads straight over it without a backing.
 
-  The sky, its clouds and stars are drawn by a WebGL shader at half
-  resolution (they're soft), reading noise baked once into a texture, and
-  redrawn 20 times a second as the clouds drift and the stars twinkle.
+  The sky and its clouds are drawn by a WebGL shader at half resolution
+  (they're soft), reading noise baked once into a texture, and redrawn 20
+  times a second as the clouds drift.
   Everything on the ground holds still, so it's drawn once by another
   shader, in a worker so the page doesn't freeze while it compiles, and
   kept on a plain 2D canvas over the sky. It's drawn again only when the
   window changes size.
 
-  Without WebGL only the body's CSS background shows. The sky holds still
-  for people who prefer reduced motion.
+  Without WebGL only the body's CSS background shows. The clouds hold
+  still for people who prefer reduced motion.
 -->
 <script module lang="ts">
   // The last picture of the ground, kept between visits, so coming back to

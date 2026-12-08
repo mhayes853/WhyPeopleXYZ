@@ -215,6 +215,20 @@
       0 46px 96px -30px rgb(0 0 0 / 0.95);
   }
 
+  /* By day, a softer shadow under the photo, without the colored glows. */
+  :global([data-theme="light"]) .portrait {
+    box-shadow:
+      0 0 0 1px rgb(255 255 255 / 0.6),
+      0 30px 60px -28px rgb(20 40 80 / 0.55);
+  }
+
+  :global([data-theme="light"]) .portrait:hover,
+  :global([data-theme="light"]) .portrait:focus-visible {
+    box-shadow:
+      0 0 0 1px rgb(255 255 255 / 0.75),
+      0 36px 70px -28px rgb(20 40 80 / 0.6);
+  }
+
   .crystal-button {
     transition:
       rotate 400ms cubic-bezier(0.2, 0.7, 0.1, 1),

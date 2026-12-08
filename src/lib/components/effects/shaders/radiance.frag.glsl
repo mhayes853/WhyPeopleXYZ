@@ -1,4 +1,4 @@
-// A burst of golden light for moving between space and the vista at dusk:
+// A burst of golden light for moving between space and the daytime view:
 // a blinding point opens in the middle of the screen, throwing out rays and
 // embers, and swells until everything is white. hash, noise and fbm come
 // from noise.glsl, which is prepended.
@@ -56,6 +56,10 @@ void main() {
   float light = core + rays + embers * 1.4 + wash;
   // Dim light is deep amber, brighter is gold, and the brightest is white.
   vec3 color = 1.0 - exp(-light * vec3(2.4, 1.1, 0.38));
-  float alpha = clamp(1.0 - exp(-light * 3.0), 0.0, 1.0);
-  gl_FragColor = vec4(color * alpha, alpha);
+  // It adds its light to what's behind rather than covering it, so over the
+  // pale daytime sky it brightens instead of dulling it to brown. (The
+  // color isn't scaled down by alpha, which makes the blend partly
+  // additive.)
+  float alpha = clamp(1.0 - exp(-light * 1.2), 0.0, 1.0);
+  gl_FragColor = vec4(color, alpha);
 }

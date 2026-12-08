@@ -1,35 +1,29 @@
 <script lang="ts">
   import "../app.css";
-  import { beforeNavigate, onNavigate } from "$app/navigation";
+  import { onMount, tick } from "svelte";
+  import { beforeNavigate } from "$app/navigation";
   import { page, updated } from "$app/state";
   import ImageViewer from "#lib/components/ImageViewer.svelte";
   import Nebula from "#lib/components/effects/Nebula.svelte";
   import Radiance from "#lib/components/effects/Radiance.svelte";
   import Starfield from "#lib/components/effects/Starfield.svelte";
   import Vista from "#lib/components/effects/Vista.svelte";
+  import { theme } from "#lib/theme.svelte.ts";
   import type { LayoutProps } from "./$types";
 
   let { children }: LayoutProps = $props();
 
-  const isGlobalNotes = (pathname: string) =>
-    pathname === "/global-notes" || pathname.startsWith("/global-notes/");
-  const dusk = $derived(isGlobalNotes(page.url.pathname));
-
   let radiance: Radiance;
 
-  // Going between space and the vista at dusk passes through a burst of
-  // light: the new page goes in once the screen is white, and comes out of
-  // the dark after.
-  onNavigate(({ from, to, willUnload, complete }) => {
-    if (willUnload || !from || !to) return;
-    if (isGlobalNotes(from.url.pathname) === isGlobalNotes(to.url.pathname)) {
-      return;
-    }
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    return radiance.cover().then(() => {
-      const reveal = () => radiance.reveal();
-      complete.then(reveal, reveal);
-    });
+  // Switching between night and day passes through a burst of light: the
+  // look changes once the screen is white, and the page comes out of the
+  // dark after, once the new background has had a chance to start.
+  onMount(() => {
+    theme.passage = {
+      cover: () => radiance.cover(),
+      reveal: () => tick().then(() => radiance.reveal()),
+    };
+    theme.start();
   });
 
   // After a new deploy, a tab that's been open a while still runs the old
@@ -44,12 +38,12 @@
   });
 </script>
 
-<!-- Space behind every page but the global notes, which look out over a
-     city at dusk; the home page gets a brighter sky, more stars and drifting
-     motes of light. -->
-{#if dusk}
+<!-- By night, space behind every page, with a brighter sky, more stars and
+     drifting motes of light on the home page; by day, a view over a city.
+     Both wait until the page knows which look the visitor has. -->
+{#if theme.current === "light"}
   <Vista />
-{:else}
+{:else if theme.current === "dark"}
   {#key page.url.pathname === "/"}
     <Nebula intensity={page.url.pathname === "/" ? 1 : 0.6} />
     <Starfield

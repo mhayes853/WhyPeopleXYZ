@@ -1,6 +1,6 @@
 /**
- * Lets a background that is still drawing itself after a page change hold
- * back the light between pages (Radiance.svelte), so the light fades out
+ * Lets a background that is still drawing itself after the look changes hold
+ * back the light between night and day (Radiance.svelte), so the light fades out
  * over the finished scene rather than one that pops in or stutters.
  */
 

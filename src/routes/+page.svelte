@@ -12,6 +12,7 @@
   import HeroVisual from "#lib/components/home/HeroVisual.svelte";
   import HomeList from "#lib/components/home/HomeList.svelte";
   import { navLinks } from "#lib/components/nav.ts";
+  import { theme } from "#lib/theme.svelte.ts";
   import type { PageProps } from "./$types";
 
   let { data }: PageProps = $props();
@@ -52,7 +53,10 @@
   path="/"
 />
 
-<HeroBackdrop />
+<!-- The planet is part of space, so it only rises by night. -->
+{#if theme.current === "dark"}
+  <HeroBackdrop />
+{/if}
 
 <div class="relative z-10">
   <SiteHeader links={navLinks(["about", "globalNotes"])} />
@@ -238,18 +242,60 @@
     }
   }
 
+  /* By day, the name is deep ink running into the logo's red, and the
+     sweep of light is a pale shine. */
+  :global([data-theme="light"]) .hero-name {
+    background-image:
+      linear-gradient(
+        105deg,
+        transparent 40%,
+        rgb(255 255 255 / 0.7) 50%,
+        transparent 60%
+      ),
+      linear-gradient(
+        100deg,
+        #0b0f1d 20%,
+        #26305a 50%,
+        #5b3fd0 72%,
+        #c8102e 100%
+      );
+    filter: none;
+    animation:
+      name-in-light 1s cubic-bezier(0.2, 0.7, 0.1, 1) both,
+      shimmer 7s ease-in-out 1.2s infinite;
+  }
+
+  @keyframes name-in-light {
+    from {
+      opacity: 0;
+      transform: translateY(16px);
+      filter: blur(10px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+      filter: none;
+    }
+  }
+
   /* Stacked under the photo, the name sits on one line, where the gradient
-     reads as uneven. It's plain white there, without the sweep of light. */
+     reads as uneven. It's plain ink there, without the sweep of light. */
   @media (max-width: 860px) {
     .hero-name {
       color: var(--color-ink-strong);
       background: none;
       animation: name-in 1s cubic-bezier(0.2, 0.7, 0.1, 1) both;
     }
+
+    :global([data-theme="light"]) .hero-name {
+      background: none;
+      animation: name-in-light 1s cubic-bezier(0.2, 0.7, 0.1, 1) both;
+    }
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .hero-name {
+    .hero-name,
+    :global([data-theme="light"]) .hero-name {
       animation: none;
     }
   }

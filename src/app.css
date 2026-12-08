@@ -14,6 +14,11 @@
 @import "./lib/styles/code.css" layer(base);
 @import "./lib/styles/katex.css" layer(base);
 
+/* `light:` styles apply in the daytime look (see src/lib/theme.svelte.ts),
+   except inside `.theme-dark`, which keeps the night look for things like
+   the image viewer that always sit on black. */
+@custom-variant light (&:where([data-theme="light"] *, [data-theme="light"]):not(:where(.theme-dark, .theme-dark *)));
+
 @theme {
   /* Body text and the interface are set in Geist, a crisp sans that stays
      clear at reading sizes. Titles use Space Grotesk. */
@@ -25,8 +30,8 @@
   --font-mono:
     "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
-  /* Deep space: a navy-black void and nebula violet, with the red of the
-     crystal logo as the accent. The site is always dark. */
+  /* Deep space by night: a navy-black void and nebula violet, with the red
+     of the crystal logo as the accent. The daytime colors follow below. */
   --color-bg: #04050b;
   --color-surface: #0b0e1c;
   --color-surface-raised: #121631;
@@ -42,6 +47,7 @@
   --color-accent-soft: #ff8c9c;
   --color-violet: #9d7dff;
   --color-link-hover: #ff9eab;
+  --color-quote: #d3d9ee;
 
   --animate-rise: rise 900ms cubic-bezier(0.2, 0.7, 0.1, 1) both;
 
@@ -60,6 +66,43 @@
 }
 
 @layer base {
+  /* By day: dark ink on a pale sky, with the logo's red deepened so it
+     reads on light backgrounds. */
+  [data-theme="light"] {
+    --color-bg: #e9f0f8;
+    --color-surface: #ffffff;
+    --color-surface-raised: #f4f7fb;
+    --color-line: rgb(30 45 90 / 0.16);
+    --color-ink: #1d2335;
+    --color-ink-strong: #0b0f1d;
+    --color-ink-muted: #434b63;
+    --color-ink-faint: #555e78;
+    --color-accent: #c8102e;
+    --color-accent-soft: #b01f3c;
+    --color-violet: #5b3fd0;
+    --color-link-hover: #8c0a20;
+    --color-quote: #2c3349;
+    color-scheme: light;
+  }
+
+  /* Things that stay dark whatever the look, like the image viewer. */
+  .theme-dark {
+    --color-bg: #04050b;
+    --color-surface: #0b0e1c;
+    --color-surface-raised: #121631;
+    --color-line: rgb(170 185 255 / 0.12);
+    --color-ink: #e4e8f6;
+    --color-ink-strong: #ffffff;
+    --color-ink-muted: #a0a8c4;
+    --color-ink-faint: #7a83a3;
+    --color-accent: #ff4a63;
+    --color-accent-soft: #ff8c9c;
+    --color-violet: #9d7dff;
+    --color-link-hover: #ff9eab;
+    --color-quote: #d3d9ee;
+    color-scheme: dark;
+  }
+
   :root {
     font-family: var(--font-sans);
     font-weight: 400;
@@ -104,6 +147,10 @@
     overflow-x: clip;
   }
 
+  [data-theme="light"] body {
+    background-image: linear-gradient(180deg, #8fb8e6, #d5e3f2 55%, #e9f0f8);
+  }
+
   @media (max-width: 720px) {
     body {
       font-size: 1.125rem;
@@ -129,7 +176,7 @@
   }
 
   ::selection {
-    background-color: rgb(255 74 99 / 0.38);
+    background-color: rgb(from var(--color-accent) r g b / 0.38);
     color: var(--color-ink-strong);
   }
 
@@ -204,7 +251,7 @@
     background: linear-gradient(
       90deg,
       transparent,
-      rgb(255 74 99 / 0.55),
+      rgb(from var(--color-accent) r g b / 0.55),
       transparent
     );
     margin: 3em 0;
@@ -224,14 +271,14 @@
   }
 
   button:hover {
-    border-color: rgb(255 255 255 / 0.2);
+    border-color: rgb(from var(--color-ink) r g b / 0.2);
   }
 
   blockquote {
     font-style: normal;
     font-weight: 400;
     font-size: 1.04em;
-    color: #d3d9ee;
+    color: var(--color-quote);
     margin: 2.25em 0;
     padding: 0.25em 0 0.25em 1.25em;
     border-left: 2px solid var(--color-accent);
@@ -291,7 +338,7 @@
 
   article a:not(.footnote-ref, .footnote-num) {
     text-decoration-line: underline;
-    text-decoration-color: rgb(255 74 99 / 0.45);
+    text-decoration-color: rgb(from var(--color-accent) r g b / 0.45);
     text-decoration-thickness: 1px;
     text-underline-offset: 0.22em;
   }
@@ -362,7 +409,12 @@
     margin: 1.1em 0 2.5em;
     padding-bottom: 1.75em;
     border-bottom: 1px solid transparent;
-    border-image: linear-gradient(90deg, rgb(255 74 99 / 0.55), transparent) 1;
+    border-image: linear-gradient(
+        90deg,
+        rgb(from var(--color-accent) r g b / 0.55),
+        transparent
+      )
+      1;
   }
 
   .footnote-ref {

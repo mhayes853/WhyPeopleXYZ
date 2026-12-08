@@ -102,7 +102,7 @@
     <!-- First, so it takes focus when the dialog opens. -->
     <button
       type="button"
-      class="absolute top-3 right-3 z-10 inline-flex size-10 items-center justify-center rounded-full border border-white/15 bg-black/45 p-0 text-ink-strong backdrop-blur-md transition-colors hover:border-white/30 hover:bg-black/65"
+      class="theme-dark absolute top-3 right-3 z-10 inline-flex size-10 items-center justify-center rounded-full border border-white/15 bg-black/45 p-0 text-ink-strong backdrop-blur-md transition-colors hover:border-white/30 hover:bg-black/65"
       aria-label="Close"
       onclick={() => (open = false)}
     >

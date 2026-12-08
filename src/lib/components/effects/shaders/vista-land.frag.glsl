@@ -1,11 +1,10 @@
-// The still part of the vista behind the global notes, at dusk: flat
-// silhouettes, layered like cut paper, of a hilltop with a railing between
-// two stands of trees, looking out over a city to the sea, where a space
-// elevator rises out of it and still catches the sun high up. Each layer
-// is a little lighter the farther away it is, and lit windows are scattered
-// through the city. Everything stays dark, so the page's writing reads
-// straight over it. It's drawn once, over a transparent sky, and
-// vista-sky.frag.glsl fills in the rest. hash and noise come from
+// The still part of the daytime view: flat, airy shapes layered like cut
+// paper, of a hilltop with a railing between two stands of trees, looking
+// out over a city to the sea, where a space elevator rises into the sky.
+// Each layer is paler the farther away it is, and the sun, off to the upper
+// left, catches the edges facing it. Everything stays light, so dark
+// writing reads straight over it. It's drawn once, over a transparent sky,
+// and vista-sky.frag.glsl fills in the rest. hash and noise come from
 // noise.glsl, which is prepended.
 
 uniform vec2 uResolution;
@@ -14,15 +13,18 @@ uniform float uHorizon;
 // Where the elevator stands, as a fraction of the screen's width.
 uniform float uTowerX;
 
-// The sky just above the horizon, matching vista-sky.frag.glsl.
-const vec3 GLOW = vec3(0.2, 0.12, 0.15);
+// The sky at the horizon, matching vista-sky.frag.glsl.
+const vec3 HAZE = vec3(0.87, 0.92, 0.97);
 // The farthest and nearest rows of the city.
-const vec3 FAR = vec3(0.12, 0.085, 0.13);
-const vec3 NEAR = vec3(0.045, 0.04, 0.075);
-// The hilltop, its railing and its trees, nearest of all.
-const vec3 SHADOW = vec3(0.012, 0.013, 0.026);
-// Lamplight in windows.
-const vec3 LAMP = vec3(1.0, 0.7, 0.4);
+const vec3 FAR = vec3(0.79, 0.85, 0.93);
+const vec3 NEAR = vec3(0.64, 0.72, 0.83);
+// The hilltop, its trees, the hedge below it, and the railing.
+const vec3 GRASS = vec3(0.7, 0.81, 0.56);
+const vec3 LEAVES = vec3(0.56, 0.71, 0.57);
+const vec3 HEDGE = vec3(0.64, 0.76, 0.69);
+const vec3 IRON = vec3(0.5, 0.56, 0.64);
+// How much brighter an edge facing the sun is.
+const vec3 SUNLIT = vec3(1.1, 1.08, 1.02);
 
 // Units are screen heights, from the middle of the horizon, y up.
 vec2 p;
@@ -60,9 +62,9 @@ float hillEdge(float x) {
 vec4 hill() {
   float edge = hillEdge(p.x);
   float inside = smoothstep(edge + px, edge - px, p.y);
-  // The last of the light along the brow.
-  float rim = smoothstep(edge - 3.0 * px, edge, p.y) * 0.5;
-  return vec4(SHADOW * 0.8 + GLOW * 0.25 * rim, inside);
+  // Sunlight along the brow.
+  float rim = smoothstep(edge - 3.0 * px, edge, p.y);
+  return vec4(mix(GRASS, GRASS * SUNLIT, rim), inside);
 }
 
 // A railing along the brow: a top rail and a lower one on thin bars, with
@@ -72,19 +74,19 @@ vec4 railing() {
   float height = 0.05;
   if (y < -px || y > height + 0.006) return vec4(0.0);
 
-  float rails = smoothstep(px, 0.0, abs(y - height) - 0.0022);
-  rails = max(rails, smoothstep(px, 0.0, abs(y - 0.012) - 0.0012));
+  float rails = smoothstep(px, 0.0, abs(y - height) - 0.0018);
+  rails = max(rails, smoothstep(px, 0.0, abs(y - 0.012) - 0.001));
   float barSpacing = 0.011;
   float bar = abs(fract(p.x / barSpacing) - 0.5) * barSpacing;
-  float bars = smoothstep(px, 0.0, bar - 0.0009) * step(y, height);
+  float bars = smoothstep(px, 0.0, bar - 0.0008) * step(y, height);
   float postSpacing = 0.14;
   float post = abs(fract(p.x / postSpacing + 0.37) - 0.5) * postSpacing;
-  float posts = smoothstep(px, 0.0, post - 0.0028) * step(y, height + 0.005);
-  return vec4(SHADOW * 0.5, max(rails, max(bars, posts)));
+  float posts = smoothstep(px, 0.0, post - 0.0024) * step(y, height + 0.005);
+  return vec4(IRON, max(rails, max(bars, posts)) * 0.75);
 }
 
-// A row of trees whose trunks stand on `base`: lumpy round crowns, flat in
-// shadow, with a faint rim of light along their tops. With `framing`, they
+// A row of trees whose trunks stand on `base`: lumpy round crowns in flat
+// color, brighter along the edges facing the sun. With `framing`, they
 // gather toward the sides of the screen and leave the view open between.
 vec4 trees(float base, float spacing, float size, float seed, vec3 body, bool framing) {
   float cell = floor(p.x / spacing);
@@ -109,19 +111,21 @@ vec4 trees(float base, float spacing, float size, float seed, vec3 body, bool fr
     float trunk = smoothstep(px, -px, abs(d.x) - spacing * 0.035)
       * step(p.y, center.y) * step(base, p.y);
     coverage = max(coverage, max(crown, trunk));
-    rim = max(rim, crown * smoothstep(-3.0 * px, 0.0, edge) * smoothstep(-0.2, 0.7, d.y / radius));
+    // The edge facing the sun, up and to the left.
+    float facing = dot(d / radius, normalize(vec2(-0.6, 0.8)));
+    rim = max(rim, crown * smoothstep(-4.0 * px, 0.0, edge) * smoothstep(0.0, 0.6, facing));
   }
   if (!framing) {
     // Farther off, the crowns run together into a hedge.
     coverage = max(coverage, smoothstep(px, -px, p.y - (base + size * 0.55)));
   }
-  return vec4(body + GLOW * 0.3 * rim, coverage);
+  return vec4(mix(body, body * SUNLIT, rim), coverage);
 }
 
 // The city: rows of blocks from the far shore to the foot of the hill, each
-// row nearer, darker and bigger than the one behind it. Most blocks are low;
-// towers gather downtown, with a red light on top of the tallest. A few
-// windows are lit.
+// row nearer, a little deeper in color and bigger than the one behind it.
+// Most blocks are low; towers gather downtown. The faces toward the sun are
+// lighter, and the nearer rows show floors of windows.
 vec4 city() {
   vec4 acc = vec4(0.0);
   // Downtown sits to the left.
@@ -133,7 +137,7 @@ vec4 city() {
     float near = row / 11.0;
     float base = -0.012 - 0.19 * pow(near, 1.5);
     float spacing = mix(0.005, 0.032, pow(near, 1.3));
-    vec3 body = mix(FAR, NEAR, pow(near, 0.7));
+    vec3 body = mix(FAR, NEAR, pow(near, 0.8));
     float x = p.x / spacing + row * 13.7;
     float cell = floor(x);
     float f = fract(x);
@@ -149,48 +153,36 @@ vec4 city() {
     float top = base + height;
     float building = inside * smoothstep(top + px, top - px, p.y) * step(base, p.y);
 
-    vec3 color = body;
-    // The skyline's edge catches a little of the glow behind it.
-    color += GLOW * 0.35 * (1.0 - near) * smoothstep(top - 2.0 * px, top, p.y);
-    // Windows on a grid of floors, never smaller than a few pixels, and a
-    // few of them lit, more downtown.
-    vec2 window = vec2(max(spacing / 7.0, 4.0 * px), max(spacing * 0.11, 4.0 * px));
+    // Two faces: the left one catches the sun.
+    float split = mix(0.35, 0.6, rand(cell, row + 6.0));
+    vec3 color = f < split ? mix(body, vec3(1.0), 0.08 + 0.17 * near) : body;
+    // Floors of windows on the nearest rows, glinting here and there.
+    vec2 window = vec2(spacing / 7.0, spacing * 0.11);
     vec2 slot = vec2(p.x, p.y - base) / window;
     vec2 inSlot = fract(slot);
     float pane = step(0.25, inSlot.x) * step(inSlot.x, 0.7)
-      * step(0.3, inSlot.y) * step(inSlot.y, 0.75);
-    float lit = step(0.93 - 0.07 * downtown, hash(vec3(floor(slot), row + 30.0)));
-    color = mix(color, LAMP * mix(0.18, 0.5, near), pane * lit * step(p.y, top - window.y));
-
-    // A red warning light on top of the tallest towers.
-    float middle = (cell + 0.5 * (gap + right) - row * 13.7) * spacing;
-    float beacon = smoothstep(2.2 * px, 0.8 * px, length(vec2(p.x - middle, p.y - top - 2.0 * px)))
-      * step(6.0, rise) * step(0.5, rand(cell, row + 7.0));
-    behind(acc, vec3(0.75, 0.08, 0.06), beacon);
+      * step(0.3, inSlot.y) * step(inSlot.y, 0.75)
+      * step(p.y, top - window.y) * smoothstep(5.0 * px, 8.0 * px, window.y);
+    float glint = step(0.96, hash(vec3(floor(slot), row + 30.0)));
+    color = mix(color, mix(color * 0.95, vec3(1.0), glint * 0.8), pane);
 
     behind(acc, color, building);
     // Streets and low roofs fill in each row's ground.
-    if (p.y < base) behind(acc, body * 0.9, 1.0);
+    if (p.y < base) behind(acc, mix(body, HAZE, 0.15), 1.0);
     if (acc.a > 0.999) break;
   }
   return acc;
 }
 
 // The space elevator: a fine tether rising from an anchor platform on the
-// far shore, out of the dusk below into the sunlight above, with lights up
-// its length and a pair of ring stations.
+// far shore, with a pair of ring stations, fading into the high sky.
 vec4 elevator(float x) {
   float base = -0.006;
   vec2 d = vec2(p.x - x, p.y - base);
   if (abs(d.x) > 0.05 || d.y < -0.004) return vec4(0.0);
 
-  // Dark low down, and lit by the sun the rest of the way up.
-  float sunlit = smoothstep(0.04, 0.4, d.y);
-  vec3 color = mix(FAR, vec3(0.55, 0.36, 0.33), sunlit);
-
-  float width = 0.0007 + 0.003 * exp(-d.y * 30.0);
+  float width = 0.0008 + 0.003 * exp(-d.y * 30.0);
   float tether = smoothstep(px * 0.8, -px * 0.4, abs(d.x) - width);
-  tether *= mix(1.0, 0.6, smoothstep(0.3, 0.9, d.y));
 
   // A stepped platform at the anchor.
   float steps = 0.0;
@@ -208,24 +200,20 @@ vec4 elevator(float x) {
     float radius = 0.022 - fi * 0.007;
     vec2 e = vec2(d.x / radius, (d.y - height) / (radius * 0.18));
     float ring = abs(length(e) - 1.0) * radius * 0.18;
-    rings = max(rings, smoothstep(px * 1.2, 0.0, ring - 0.0005));
+    rings = max(rings, smoothstep(px * 1.2, 0.0, ring - 0.0006));
   }
 
-  // Lights climbing the tether.
-  float spacing = 0.06;
-  float light = smoothstep(2.0 * px, 0.6 * px,
-    length(vec2(d.x, (fract(d.y / spacing) - 0.5) * spacing))) * step(0.02, d.y);
-  vec4 acc = vec4(0.0);
-  behind(acc, LAMP * 0.7, light * 0.8);
-  behind(acc, color, max(tether, max(steps, rings)));
-  return acc;
+  float alpha = max(tether, max(steps, rings)) * mix(0.9, 0.35, smoothstep(0.05, 0.8, d.y));
+  // Sunlit on the left.
+  vec3 color = d.x < 0.0 ? vec3(0.97, 0.98, 1.0) : vec3(0.66, 0.73, 0.84);
+  return vec4(color * alpha, alpha);
 }
 
-// The narrow strip of sea before the far shore, with the glow on it.
+// The narrow strip of sea before the far shore, with the sun glinting on it.
 vec4 sea() {
   float water = smoothstep(px, -px, p.y);
-  float shimmer = step(0.6, noise(vec3(p.x * 40.0, p.y * 900.0, 2.0)));
-  return vec4(mix(FAR, GLOW, 0.5 + 0.4 * shimmer), water);
+  float shimmer = step(0.62, noise(vec3(p.x * 40.0, p.y * 900.0, 2.0)));
+  return vec4(mix(vec3(0.66, 0.78, 0.9), vec3(0.95, 0.97, 1.0), shimmer * 0.7), water);
 }
 
 void main() {
@@ -238,9 +226,9 @@ void main() {
   behind(acc, hill());
   if (acc.a < 0.999) behind(acc, railing());
   if (acc.a < 0.999) {
-    behind(acc, trees(hillEdge(p.x) - 0.01, 0.07, 0.13, 1.0, SHADOW, true));
+    behind(acc, trees(hillEdge(p.x) - 0.01, 0.07, 0.13, 1.0, LEAVES, true));
   }
-  if (acc.a < 0.999) behind(acc, trees(-0.215, 0.03, 0.04, 7.0, NEAR * 0.75, false));
+  if (acc.a < 0.999) behind(acc, trees(-0.215, 0.03, 0.04, 7.0, HEDGE, false));
   if (acc.a < 0.999) beneath(acc, city());
   if (acc.a < 0.999) beneath(acc, elevator((uTowerX - 0.5) * 2.0 * halfWidth));
   if (acc.a < 0.999) behind(acc, sea());

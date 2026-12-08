@@ -19,7 +19,7 @@
 <svelte:window onscroll={update} onresize={update} />
 
 <div
-  class="pointer-events-none fixed top-0 left-0 z-999 h-[3px] w-full bg-white/[0.06]"
+  class="pointer-events-none fixed top-0 left-0 z-999 h-[3px] w-full bg-white/[0.06] light:bg-ink/[0.08]"
   aria-hidden="true"
 >
   <div

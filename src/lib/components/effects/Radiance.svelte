@@ -1,10 +1,10 @@
 <!--
   @component
-  The passage between space and the vista at dusk. `cover()` opens a burst
-  of golden light in the middle of the screen that swells until everything
-  is white, and resolves then, so the page can change out of sight.
-  `reveal()` then lets the white sink to black and fades the new page in
-  out of the dark.
+  The passage between night and day, from space to the daytime view and
+  back. `cover()` opens a burst of golden light in the middle of the screen
+  that swells until everything is white, and resolves then, so the look can
+  change out of sight. `reveal()` then lets the white sink to black and
+  fades the page back in out of the dark.
 
   The burst is drawn by a WebGL shader on a canvas that exists only while it
   plays. Without WebGL the screen simply fades to white.
@@ -17,7 +17,7 @@
   import FRAGMENT from "./shaders/radiance.frag.glsl?raw";
 
   // How long each part takes, in milliseconds. The white lasts at least
-  // WHITE, and up to SETTLE more while the new page's background finishes
+  // WHITE, and up to SETTLE more while the new background finishes
   // drawing and the frames come smoothly again.
   const BURST = 950;
   const WHITE = 120;
@@ -38,11 +38,18 @@
   // Bumped by each call, so an older one stops once a newer one starts.
   let run = 0;
 
+  // Runs `step` each frame with progress from 0 to 1. A frame that comes
+  // late moves it on by at most MAX_STEP, so a hitch slows the animation
+  // for a moment instead of making it jump.
+  const MAX_STEP = 40;
   const animate = (duration: number, step: (t: number) => void) =>
     new Promise<void>((resolve) => {
-      const start = performance.now();
+      let last = performance.now();
+      let elapsed = 0;
       const stop = onFrame((now) => {
-        const t = Math.min(1, (now - start) / duration);
+        elapsed += Math.min(MAX_STEP, now - last);
+        last = now;
+        const t = Math.min(1, elapsed / duration);
         step(t);
         if (t >= 1) {
           stop();

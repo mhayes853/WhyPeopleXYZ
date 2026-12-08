@@ -33,7 +33,7 @@
   >
     <button
       type="button"
-      class="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full border border-line bg-white/[0.05] p-0 text-ink-muted transition-colors hover:bg-white/10 hover:text-ink-strong group-data-[expanded=true]/note:text-accent max-[720px]:size-10"
+      class="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full border border-line bg-white/[0.05] p-0 text-ink-muted transition-colors hover:bg-white/10 light:bg-ink/[0.05] light:hover:bg-ink/10 hover:text-ink-strong group-data-[expanded=true]/note:text-accent max-[720px]:size-10"
       aria-label="Toggle note"
       aria-expanded={expanded}
       onclick={() => (expanded = !expanded)}

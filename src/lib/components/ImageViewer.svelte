@@ -373,7 +373,7 @@
 
 <dialog
   bind:this={dialog}
-  class="lightbox fixed inset-0 m-0 h-dvh max-h-none w-dvw max-w-none flex-col overflow-hidden border-0 bg-transparent p-0 text-ink open:flex"
+  class="lightbox theme-dark fixed inset-0 m-0 h-dvh max-h-none w-dvw max-w-none flex-col overflow-hidden border-0 bg-transparent p-0 text-ink open:flex"
   class:closing
   aria-label={alt ? `Image: ${alt}` : "Image"}
   oncancel={(event) => {
