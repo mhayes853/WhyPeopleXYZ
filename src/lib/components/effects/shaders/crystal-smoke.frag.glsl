@@ -9,7 +9,7 @@ uniform float uTime;
 uniform vec2 uCenter;
 // The crystal's height in CSS pixels; the smoke is laid out in these units.
 uniform float uUnit;
-// Three patterns of fractal noise, baked by crystal-noise.frag.glsl. The
+// Three patterns of fractal noise, baked by tiled-noise.frag.glsl. The
 // texture tiles, and spans CELLS of its coarsest noise cells.
 uniform sampler2D uNoise;
 const float CELLS = 8.0;

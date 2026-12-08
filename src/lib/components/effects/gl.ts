@@ -43,12 +43,12 @@ const compile = (gl: WebGLRenderingContext, type: number, source: string) => {
 
 /**
  * Sets up a canvas to run one fragment shader over every pixel. The noise
- * functions in `noise.glsl` are prepended, since GLSL has no includes.
- * Returns `null` when WebGL isn't available, so callers can leave the CSS
- * fallback.
+ * functions in `noise.glsl` are prepended, since GLSL has no includes. The
+ * canvas can be an offscreen one, in a worker. Returns `null` when WebGL
+ * isn't available, so callers can leave the CSS fallback.
  */
 export const createFullscreenShader = (
-  canvas: HTMLCanvasElement,
+  canvas: HTMLCanvasElement | OffscreenCanvas,
   fragmentSource: string,
   attributes: WebGLContextAttributes,
 ): FullscreenShader | null => {
@@ -58,7 +58,7 @@ export const createFullscreenShader = (
     stencil: false,
     powerPreference: "low-power",
     ...attributes,
-  });
+  }) as WebGLRenderingContext | null;
   if (!gl) return null;
 
   const highp =

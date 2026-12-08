@@ -30,7 +30,7 @@
     spriteSizes,
     type Lighting,
   } from "./effects/rocks.ts";
-  import NOISE from "./effects/shaders/crystal-noise.frag.glsl?raw";
+  import NOISE from "./effects/shaders/tiled-noise.frag.glsl?raw";
   import FRAGMENT from "./effects/shaders/crystal-smoke.frag.glsl?raw";
 
   let { class: className = "" }: { class?: string } = $props();

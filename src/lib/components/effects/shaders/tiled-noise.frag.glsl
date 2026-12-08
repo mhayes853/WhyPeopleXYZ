@@ -1,13 +1,13 @@
-// The noise behind the crystal's smoke, baked once into a texture that
-// tiles, so crystal-smoke.frag.glsl can look it up instead of working out
-// layers of noise for every pixel of every frame. Red, green and blue hold
-// three unrelated patterns of the same fractal noise. hash comes from
-// noise.glsl, which is prepended.
+// Fractal noise baked once into a texture that tiles, so the crystal's
+// smoke and the vista's clouds can look it up instead of working out layers
+// of noise for every pixel of every frame. Red, green and blue hold three
+// unrelated patterns of the same fractal noise. hash comes from noise.glsl,
+// which is prepended.
 
 uniform vec2 uSize;
 
-// How many noise cells span the texture at the coarsest layer. The smoke
-// shader scales its lookups to match.
+// How many noise cells span the texture at the coarsest layer. The shaders
+// that read it scale their lookups to match.
 const float CELLS = 8.0;
 
 // Value noise whose lattice wraps every `period` cells, so it tiles.
