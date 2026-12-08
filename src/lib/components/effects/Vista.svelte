@@ -1,9 +1,11 @@
 <!--
   @component
-  The view behind every page by day: from a hilltop with a railing between
-  two stands of trees, out over a city to the sea, where a space elevator
-  rises into the sky. It's drawn as pale, flat layers under a soft blue
-  sky, so dark writing reads straight over it without a backing.
+  The view behind every page by day: a lawn on a hilltop with a railing
+  and a row of trees, looking out over a hazy city to the sea, where a
+  space elevator rises into the clouds. A soft haze, like sun glare, lifts
+  the scene behind the column of writing, most of all low down where the
+  trees and railing are dark, so the writing reads straight over it
+  without a backing, while the scene stays vivid toward the sides.
 
   The sky and its clouds are drawn by a WebGL shader at half resolution
   (they're soft), reading noise baked once into a texture, and redrawn 20
@@ -34,7 +36,7 @@
   import type { LandRequest, LandResponse } from "./vista-land.worker.ts";
 
   // How far down the screen the horizon is.
-  const HORIZON = 0.64;
+  const HORIZON = 0.46;
   // Where the elevator stands, across the screen, and on narrow screens,
   // where it's nearer the edge to stay out from behind the writing.
   const TOWER_X = 0.8;
@@ -230,4 +232,34 @@
     class="absolute inset-0 size-full transition-opacity duration-500"
     class:opacity-0={!landReady}
   ></canvas>
+  <div class="haze absolute inset-0"></div>
 </div>
+
+<style>
+  /* The haze behind the writing: strongest across the page's column and
+     low on the screen, where the scene is darkest, and thinning gradually
+     toward the sides and the sky, so it has no edge. */
+  .haze {
+    background-color: rgb(238 244 250);
+    --across: linear-gradient(
+      90deg,
+      rgb(0 0 0 / 0.4),
+      rgb(0 0 0 / 0.75) calc(50% - 36rem),
+      #000 calc(50% - 24rem),
+      #000 calc(50% + 24rem),
+      rgb(0 0 0 / 0.75) calc(50% + 36rem),
+      rgb(0 0 0 / 0.4)
+    );
+    --down: linear-gradient(
+      180deg,
+      rgb(0 0 0 / 0.1),
+      rgb(0 0 0 / 0.12) 44%,
+      rgb(0 0 0 / 0.68) 56%,
+      rgb(0 0 0 / 0.7)
+    );
+    mask-image: var(--across), var(--down);
+    mask-composite: intersect;
+    -webkit-mask-image: var(--across), var(--down);
+    -webkit-mask-composite: source-in;
+  }
+</style>
