@@ -87,7 +87,7 @@
       Drinks a Celsius everyday at 3 PM as a dedicated ritual.
       <ul>
         <li>
-          Has stated that he will instigate divine punishment for anyone who
+          Has stated that he will instigate capital punishment for anyone who
           interrupts this ritual or otherwise steals his supply of Celsius.
         </li>
         <li>
