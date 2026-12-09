@@ -1,0 +1,572 @@
+// The still part of the daytime view, painted like a game's open world: a
+// sunny lawn on a hilltop with an iron railing running off to the right,
+// leafy trees behind it, and below them a city of towers and blocks that
+// fades into blue haze as it runs out to the sea. It's drawn once, over a
+// transparent sky, and vista-sky.frag.glsl fills in the rest. Far off, a
+// space needle rises out of the city and up through the sky; its upper
+// reaches are veiled, so the clouds drifting behind show through.
+// hash, noise and fbm come from noise.glsl, which is prepended.
+
+uniform vec2 uResolution;
+// How far down the screen the horizon is, as a fraction of its height.
+uniform float uHorizon;
+// Where the needle stands, as a fraction of the screen's width.
+uniform float uTowerX;
+
+// The sky's color at the horizon, which distant things fade into.
+const vec3 HAZE = vec3(0.87, 0.92, 0.97);
+
+// Sunlight comes from the upper left and a little in front.
+const vec3 SUN = vec3(-0.55, 0.62, 0.56);
+
+// Units are screen heights, from the middle of the horizon, y up.
+vec2 p;
+// One pixel, for smoothing edges.
+float px;
+// Half the screen's width.
+float halfWidth;
+
+// Paints `color` behind what has already been drawn, nearest first.
+void behind(inout vec4 acc, vec3 color, float alpha) {
+  acc.rgb += (1.0 - acc.a) * alpha * color;
+  acc.a += (1.0 - acc.a) * alpha;
+}
+
+float rand(float a, float b) {
+  return hash(vec3(a, b, 17.0));
+}
+
+float noise2(vec3 x) {
+  return noise(x) * 0.65 + noise(x * 2.1 + 3.1) * 0.35;
+}
+
+// Fine 2D noise for grass and leaves. noise()'s hash multiplies its
+// coordinates together, which shows as curved streaks at fine scales.
+float grainHash(vec2 i) {
+  return fract(sin(dot(i, vec2(127.1, 311.7))) * 43758.5453);
+}
+
+float grain(vec2 x) {
+  vec2 i = floor(x);
+  vec2 f = fract(x);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(
+    mix(grainHash(i), grainHash(i + vec2(1.0, 0.0)), f.x),
+    mix(grainHash(i + vec2(0.0, 1.0)), grainHash(i + vec2(1.0, 1.0)), f.x),
+    f.y
+  );
+}
+
+float grain2(vec2 x) {
+  return grain(x) * 0.65 + grain(x * 2.1 + 3.1) * 0.35;
+}
+
+// How much of [a, b] covers v, smoothed over a pixel.
+float cover(float v, float a, float b) {
+  return smoothstep(a - px * 0.5, a + px * 0.5, v)
+    * smoothstep(b + px * 0.5, b - px * 0.5, v);
+}
+
+// ---------------------------------------------------------------------------
+// The railing runs from low on the left to higher on the right, shrinking
+// as it goes, as though it curves away along the brow of the hill.
+
+float railBase(float x) {
+  return -0.37 + 0.085 * x;
+}
+
+float railHeight(float x) {
+  return max(0.045, 0.086 - 0.02 * x);
+}
+
+vec4 railing() {
+  float base = railBase(p.x);
+  float height = railHeight(p.x);
+  float y = (p.y - base) / height;
+  if (y < -0.02 || y > 1.12) return vec4(0.0);
+
+  // Bars are evenly spaced along the railing, so closer together on screen
+  // where it's farther away: this coordinate counts them.
+  float bars = -log(0.086 - 0.02 * p.x) / (0.02 * 0.105);
+  float spacing = 0.105 * height;
+  float bar = abs(fract(bars) - 0.5) * spacing;
+  float alpha = smoothstep(px, 0.0, bar - 0.07 * spacing) * step(y, 1.0) * step(0.0, y);
+  float post = abs(fract(bars / 11.0 + 0.3) - 0.5) * spacing * 11.0;
+  float posts = smoothstep(px, 0.0, post - 0.22 * spacing) * step(y, 1.07) * step(-0.02, y);
+  alpha = max(alpha, posts);
+  float pixelY = px / height;
+  alpha = max(alpha, cover(y, 0.93, 1.0));
+  alpha = max(alpha, cover(y, 0.03, 0.09));
+  alpha = max(alpha, smoothstep(pixelY, 0.0, abs(y - 0.79) - 0.012));
+  // Black iron, catching a little light along the top and on the left of
+  // each post.
+  vec3 color = vec3(0.04, 0.045, 0.05);
+  color += vec3(0.16, 0.17, 0.17) * smoothstep(0.95, 1.0, y) * step(y, 1.0);
+  color += vec3(0.08) * posts * step(fract(bars / 11.0 + 0.3), 0.5);
+  return vec4(color, alpha);
+}
+
+// ---------------------------------------------------------------------------
+// Trees. Each crown is a cluster of leafy clumps, each shaded as a ball lit
+// by the sun, with the nearest clump in front at every pixel.
+
+struct Foliage {
+  float depth;
+  vec3 color;
+  float cover;
+};
+
+// Adds the tree with its crown centered at `c` and size `s` to `f`.
+// `depth` puts whole trees in front of one another, `haze` fades it, and
+// `trunked` shows its trunk below the crown.
+void tree(inout Foliage f, vec2 c, float s, float seed, float depth, float haze, bool trunked) {
+  vec2 rel = p - c;
+  if (abs(rel.x) > s * 1.7 || rel.y > s * 1.5 || rel.y < -s * 2.2) return;
+
+  // Leafy texture, at the scale of the tree.
+  float edge = grain2(p * (9.0 / s) + seed * 1.7);
+  float leaves = grain2(p * (16.0 / s) + seed * 2.3 + 5.0);
+  vec3 sun = normalize(SUN);
+
+  // The clumps' shading is blended over the nearest few, so neighbors
+  // meet softly rather than along a hard seam.
+  float soft = 0.035 * s;
+  float nearest = -1e9;
+  float weights = 0.0;
+  float tone = 0.0;
+  float rim = 0.0;
+  float cover = 0.0;
+  for (int j = 0; j < 16; j++) {
+    float fj = float(j);
+    float angle = rand(seed, fj) * 6.2832;
+    float reach = j == 0 ? 0.0 : sqrt(rand(seed, fj + 20.0));
+    vec2 offset = vec2(cos(angle) * 0.9, sin(angle) * 0.78 + 0.1) * reach * s;
+    float radius = s * mix(0.32, 0.5, rand(seed, fj + 40.0)) * (j == 0 ? 1.4 : 1.0);
+    vec2 q = rel - offset;
+    float r = radius * (0.84 + 0.32 * edge);
+    float inside = smoothstep(px, -px, length(q) - r);
+    if (inside <= 0.0) continue;
+
+    // Clumps lower down and toward us stand in front.
+    float h = sqrt(max(0.0, r * r - dot(q, q)));
+    float z = (rand(seed, fj + 60.0) - 0.5) * s * 0.6 - offset.y * 0.4 + h;
+    nearest = max(nearest, z);
+    float w = exp(z / soft) * inside;
+
+    vec3 n = normalize(vec3(q, h));
+    float light = dot(n, sun) * 0.5 + 0.5;
+    // Deeper and lower in the crown is darker.
+    float ao = mix(0.62, 1.0, smoothstep(-0.9, 0.6, offset.y / s))
+      * mix(0.85, 1.0, smoothstep(0.0, 0.5, n.z));
+    weights += w;
+    tone += w * light * ao;
+    rim += w * (1.0 - n.z) * (1.0 - light);
+    cover = max(cover, inside);
+  }
+  if (cover > 0.0 && (f.cover <= 0.0 || depth + nearest > f.depth)) {
+    float t = tone / weights + (leaves - 0.5) * 0.22 + (edge - 0.5) * 0.12;
+    vec3 color = mix(vec3(0.1, 0.21, 0.17), vec3(0.25, 0.43, 0.18), smoothstep(0.2, 0.5, t));
+    color = mix(color, vec3(0.58, 0.73, 0.3), smoothstep(0.55, 0.85, t));
+    color = mix(color, vec3(0.86, 0.9, 0.52), smoothstep(0.88, 1.0, t) * 0.6);
+    // Skylight on the shaded rims.
+    color += vec3(0.04, 0.07, 0.1) * rim / weights;
+    f.color = mix(color, HAZE, haze);
+    f.depth = depth + nearest;
+    f.cover = max(f.cover, cover);
+  }
+
+  // A trunk shows below the crown.
+  if (trunked && f.cover < 1.0 && rel.y < -s * 0.3) {
+    float w = s * (0.06 + 0.04 * smoothstep(-s * 0.6, -s * 2.0, rel.y));
+    float trunk = smoothstep(px, -px, abs(rel.x + rel.y * 0.08) - w);
+    if (trunk > 0.0) {
+      vec3 bark = mix(vec3(0.17, 0.13, 0.1), vec3(0.42, 0.35, 0.27), step(rel.x, 0.0));
+      f.color = mix(f.color, mix(bark, HAZE, haze), f.cover > 0.0 ? trunk * (1.0 - f.cover) : 1.0);
+      f.cover = max(f.cover, trunk);
+    }
+  }
+}
+
+// A row of trees standing along the railing, `lift` above its base.
+void treeRow(inout Foliage f, float spacing, float size, float lift, float seed, float haze) {
+  float cell = floor(p.x / spacing);
+  for (int k = -2; k <= 2; k++) {
+    float i = cell + float(k);
+    if (rand(i, seed) < 0.12) continue;
+    float x = (i + 0.5 + 0.7 * (rand(i, seed + 1.0) - 0.5)) * spacing;
+    float tall = step(0.8, rand(i, seed + 2.0));
+    float s = size * mix(0.75, 1.25, rand(i, seed + 3.0)) * (1.0 + 0.6 * tall);
+    vec2 c = vec2(x, railBase(x) + lift + s * 1.05 + tall * s * 0.6);
+    tree(f, c, s, i * 7.3 + seed, -c.y * 4.0, haze, true);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// The lawn, in front of the railing.
+
+// The bush on the lawn, in front of the railing, toward the right; on
+// narrow screens it's left out, as it would stand behind the writing.
+vec2 bushAt() {
+  float x = halfWidth > 0.6 ? min(halfWidth - 0.32, 0.55) : 10.0;
+  return vec2(x, railBase(x) - 0.012);
+}
+
+vec4 lawn() {
+  float edge = railBase(p.x);
+  float inside = smoothstep(edge + px, edge - px, p.y);
+  if (inside <= 0.0) return vec4(0.0);
+
+  float below = edge - p.y;
+  float near = smoothstep(0.0, 0.35, below);
+  // Broad patches of brighter and duller grass, flattened by distance.
+  float patches = fbm(vec3(p.x * 5.0, p.y * 7.0, 2.0)) * 0.6
+    + grain2(vec2(p.x * 34.0, p.y * 40.0) + 6.0) * 0.4;
+  // Short strokes, coarser nearer.
+  // (Two fixed scales blended, since scaling one by distance would shear it.)
+  float far = grain(p * vec2(520.0, 260.0)) * 0.6 + grain(p * vec2(1200.0, 480.0) + 4.0) * 0.4;
+  float close = grain(p * vec2(220.0, 100.0) + 7.0) * 0.6 + grain(p * vec2(560.0, 220.0) + 2.0) * 0.4;
+  float strokes = mix(far, close, near);
+
+  vec3 sunlit = vec3(0.72, 0.76, 0.31);
+  vec3 mid = vec3(0.52, 0.61, 0.22);
+  vec3 shade = vec3(0.3, 0.42, 0.17);
+  vec3 color = mix(mid, sunlit, smoothstep(0.35, 0.65, patches + (strokes - 0.5) * 0.15));
+  color *= 0.94 + 0.12 * strokes;
+
+  // Shadow from the trees along the railing, dappled.
+  float dapple = grain2(p * 22.0 + 3.0);
+  float shadow = smoothstep(0.045, 0.0, below - 0.02 * dapple)
+    * (0.6 + 0.4 * dapple);
+  // A broad pool of shade under the big tree on the right.
+  vec2 pool = (p - vec2(halfWidth - 0.13, railBase(halfWidth - 0.13) - 0.045)) / vec2(0.2, 0.04);
+  shadow = max(shadow, smoothstep(1.0, 0.4, length(pool) + (dapple - 0.5) * 0.5));
+  // And under the bush on the lawn.
+  vec2 bush = (p - bushAt() - vec2(0.02, -0.006)) / vec2(0.075, 0.014);
+  shadow = max(shadow, smoothstep(1.0, 0.55, length(bush)) * 0.9);
+  color = mix(color, shade * (0.85 + 0.25 * strokes), shadow * 0.8);
+  // A soft haze over the far grass.
+  color = mix(color, HAZE, 0.08 * (1.0 - near));
+  return vec4(color, inside);
+}
+
+// ---------------------------------------------------------------------------
+// The needle at screen point `q` (in screen heights from the middle of the
+// horizon, y up), with its foot at `x`. A tall arch of four legs carries a
+// deck and a slender mast, ringed by stations as it climbs out of sight.
+// Returns straight color and coverage.
+vec4 needle(vec2 q, float x, float pixel) {
+  // Drawn at this scale, so the shapes below can be tuned in round numbers.
+  const float SCALE = 1.3;
+  vec2 d = vec2(q.x - x, q.y + 0.014) / SCALE;
+  pixel /= SCALE;
+  float ax = abs(d.x);
+  if (ax > 0.13 || d.y < -0.004) return vec4(0.0);
+
+  float alpha = 0.0;
+  // How much of the part under this pixel faces away from the sun.
+  float shade = step(0.0, d.x) * 0.55;
+
+  // The two legs facing us frame a tall opening; between them, the other
+  // pair is seen edge on, in the shadow under the deck.
+  float t = clamp(d.y / 0.09, 0.0, 1.0);
+  float inLegs = step(0.0, d.y) * step(d.y, 0.09);
+  float outer = 0.007 + 0.115 * pow(1.0 - t, 2.4);
+  float front = smoothstep(pixel, -pixel, ax - outer) * inLegs;
+  float opening = (length(vec2(d.x / 0.05, d.y / 0.048)) - 1.0) * 0.045;
+  front *= smoothstep(-pixel, pixel, opening);
+  float back = smoothstep(pixel, -pixel, ax - (0.004 + 0.032 * pow(1.0 - t, 2.6)))
+    * inLegs;
+  if (front > 0.0) {
+    alpha = front;
+    // The inner faces of the arch turn away from the light.
+    shade = mix(shade, 0.75, smoothstep(0.015, 0.0, opening) * 0.6);
+  } else if (back > 0.0) {
+    alpha = back;
+    shade = 0.8;
+  }
+
+  // The deck, a broad disc seen from a little above, darker underneath.
+  vec2 e = vec2(d.x / 0.066, (d.y - 0.05) / 0.007);
+  float deck = smoothstep(pixel, -pixel, (length(e) - 1.0) * 0.007);
+  if (deck > 0.0) {
+    alpha = max(alpha, deck);
+    shade = e.y < 0.0 ? 0.85 : mix(0.0, 0.4, step(0.0, d.x) * ax / 0.066);
+    // A bright rim where the top meets the edge.
+    shade *= smoothstep(0.55, 0.85, abs(length(e) - 0.8) * 4.0 + 0.4);
+  }
+
+  // The mast narrows from the deck to a thread.
+  float width = 0.0017 + 0.0055 * exp(-(d.y - 0.06) * 12.0);
+  float mast = smoothstep(pixel, -pixel * 0.3, ax - width) * step(0.06, d.y);
+  if (mast > alpha) {
+    alpha = mast;
+    shade = step(0.0, d.x) * 0.5;
+  }
+
+  // Stations on the way up: a wide one with a hub, then two thinner rings.
+  for (int i = 0; i < 3; i++) {
+    float fi = float(i);
+    float height = 0.17 + fi * 0.19 + fi * fi * 0.02;
+    float radius = 0.032 - fi * 0.009;
+    vec2 s = vec2(d.x / radius, (d.y - height) / (radius * 0.2));
+    float r = length(s);
+    float ring = i == 0
+      ? smoothstep(pixel, -pixel, (r - 1.0) * radius * 0.2)
+      : smoothstep(pixel, -pixel, abs(r - 0.9) * radius * 0.2 - 0.0009);
+    if (i == 0) {
+      // The hub around the mast.
+      vec2 h = vec2(d.x / 0.007, (d.y - height) / 0.022);
+      ring = max(ring, smoothstep(pixel, -pixel, (length(h) - 1.0) * 0.007));
+    }
+    if (ring > 0.0) {
+      alpha = max(alpha, ring);
+      shade = s.y < -0.2 ? 0.8 : step(0.0, d.x) * 0.45;
+    }
+  }
+
+  vec3 lit = vec3(0.97, 0.98, 1.0);
+  vec3 dark = vec3(0.66, 0.74, 0.87);
+  vec3 color = mix(lit, dark, shade);
+  // Far off, it's veiled by haze, more so higher up.
+  color = mix(color, HAZE, 0.28 + 0.3 * smoothstep(0.0, 0.7, d.y));
+  alpha *= mix(0.97, 0.72, smoothstep(0.05, 0.8, d.y));
+  return vec4(color, alpha);
+}
+
+// ---------------------------------------------------------------------------
+// The city, as rows of blocks at increasing distance, each in perspective:
+// a front face, a side face toward the middle, and a roof seen from above.
+
+// The camera's height above the city, and the nearest and farthest rows.
+const float CAMERA = 1.0;
+const float NEAR = 4.6;
+const float FAR = 150.0;
+const int ROWS = 46;
+// No block is taller than this.
+const float HIGHEST = 2.4;
+// How far off the needle stands.
+const float NEEDLE_DEPTH = 70.0;
+
+// How built up the city is at a ground point: towers gather in a few
+// districts.
+float downtown(vec2 g) {
+  float d = exp(-(pow(g.x + 22.0, 2.0) / 170.0 + pow(g.y - 40.0, 2.0) / 260.0));
+  d += 0.75 * exp(-(pow(g.x - 4.0, 2.0) / 110.0 + pow(g.y - 66.0, 2.0) / 380.0));
+  d += 0.55 * exp(-(pow(g.x - 24.0, 2.0) / 90.0 + pow(g.y - 28.0, 2.0) / 140.0));
+  d += 0.6 * smoothstep(0.35, 0.8, noise(vec3(g * 0.06, 9.0)));
+  return d;
+}
+
+// The coast, beyond which there's only sea.
+float coast(float x) {
+  return 82.0 + 30.0 * noise(vec3(x * 0.018, 0.0, 7.0));
+}
+
+vec3 fog(vec3 color, float z) {
+  float f = 1.0 - exp(-z * 0.026);
+  color = mix(color, vec3(0.55, 0.69, 0.9), f * (1.0 - f) * 0.9);
+  return mix(color, HAZE, f);
+}
+
+// The nearest block face in this row at the pixel, as color and coverage.
+vec4 blocks(float z, float dz, float row) {
+  float spacing = 0.27 * (1.0 + z / 35.0);
+  float cell = floor(p.x * z / spacing);
+  float best = 1e9;
+  vec3 color = vec3(0.0);
+  float alpha = 0.0;
+
+  for (int k = -1; k <= 1; k++) {
+    float i = cell + float(k);
+    if (rand(i, row + 8.0) < 0.05) continue;
+    float w = spacing * mix(0.62, 0.92, rand(i, row + 1.0));
+    float x0 = i * spacing + (spacing - w) * rand(i, row + 2.0);
+    float x1 = x0 + w;
+    float zf = z + dz * 0.12 * rand(i, row + 4.0);
+    float zb = zf + dz * mix(0.4, 0.82, rand(i, row + 3.0));
+    if (zf > coast(x0)) continue;
+    float built = downtown(vec2(x0, zf));
+    float tall = pow(rand(i, row + 6.0), 2.0);
+    float h = CAMERA * mix(0.03, 0.12, rand(i, row + 5.0));
+    // Towers stand all over, most of all downtown.
+    if (rand(i, row + 7.0) < 0.06 + 0.45 * min(built, 1.0)) {
+      h = min(HIGHEST, CAMERA * mix(0.22, 0.75, rand(i, row + 11.0)) * (0.6 + 0.9 * built * tall + 0.3 * tall));
+    }
+
+    float face = 0.0;
+    float depth = 1e9;
+    float hit = 0.0;
+    // 0 front, 1 sunlit side, 2 shaded side, 3 roof.
+    float kind = 0.0;
+    vec2 at = vec2(0.0);
+
+    // Front face.
+    float yb = -CAMERA / zf;
+    float yt = (h - CAMERA) / zf;
+    hit = cover(p.x, x0 / zf, x1 / zf) * cover(p.y, yb, yt);
+    if (hit > 0.0) {
+      face = hit; depth = zf; kind = 0.0;
+      at = vec2(p.x * zf - x0, p.y * zf + CAMERA);
+    }
+    // Roof, if the camera is above it.
+    if (h < CAMERA && face < 1.0) {
+      float zz = (h - CAMERA) / min(p.y, -1e-5);
+      hit = cover(p.y, yt, (h - CAMERA) / zb) * cover(p.x, x0 / zz, x1 / zz);
+      if (hit > 0.0 && zz < depth) {
+        face = max(face, hit); depth = zz; kind = 3.0;
+        at = vec2(p.x * zz - x0, zz - zf);
+      }
+    }
+    // The side facing the middle of the screen.
+    float side = x1 < 0.0 ? x1 : (x0 > 0.0 ? x0 : 0.0);
+    if (side != 0.0 && face < 1.0) {
+      float zz = side / p.x;
+      if (zz > 0.0) {
+        hit = cover(p.x, min(side / zf, side / zb), max(side / zf, side / zb))
+          * cover(p.y, -CAMERA / zz, (h - CAMERA) / zz);
+        if (hit > 0.0 && zz < depth) {
+          face = max(face, hit); depth = zz;
+          kind = side > 0.0 ? 1.0 : 2.0;
+          at = vec2(zz - zf, p.y * zz + CAMERA);
+        }
+      }
+    }
+    if (face <= 0.0 || depth >= best) continue;
+    best = depth;
+    alpha = face;
+
+    // White and cream concrete, grey stone, and blue or teal glass; the
+    // tallest towers are mostly glass.
+    float m = rand(i, row + 9.0);
+    bool glass = m > 0.62 - 0.4 * tall * built;
+    vec3 base = m < 0.3 ? vec3(0.93, 0.91, 0.86)
+      : m < 0.5 ? vec3(0.8, 0.82, 0.84)
+      : vec3(0.7, 0.72, 0.74);
+    if (glass) base = mix(vec3(0.3, 0.48, 0.72), vec3(0.36, 0.6, 0.68), rand(i, row + 10.0));
+
+    float light = kind == 0.0 ? 0.82 : kind == 1.0 ? 1.06 : kind == 2.0 ? 0.56 : 1.1;
+    vec3 c = base * light;
+    if (kind == 3.0) {
+      // Flat roofs, with a little equipment.
+      c = vec3(0.78, 0.79, 0.78) * (0.92 + 0.12 * noise(vec3(at * 30.0, row)));
+    } else {
+      // Floors and windows, where they're big enough to see.
+      float floorHeight = 0.034;
+      float detail = smoothstep(2.0, 5.0, floorHeight / depth / px);
+      float floors = step(0.5, fract(at.y / floorHeight));
+      float mullions = step(0.62, fract(at.x / 0.05));
+      if (glass) {
+        // Glass reflects the sky, paler toward the top.
+        c = mix(c, c + vec3(0.25, 0.25, 0.22), smoothstep(0.0, h, at.y) * 0.7);
+        c *= 1.0 - detail * (0.12 * (1.0 - floors) * 0.5 + 0.1 * mullions);
+      } else {
+        c *= 1.0 - detail * 0.22 * floors * (1.0 - mullions);
+      }
+      // A little darker near the street.
+      c *= mix(0.78, 1.0, smoothstep(0.0, 0.08, at.y));
+    }
+    color = fog(c, depth);
+  }
+  return vec4(color, alpha);
+}
+
+// The ground between a row's blocks: streets, plazas and trees.
+vec3 streets(float row) {
+  float zz = -CAMERA / min(p.y, -1e-5);
+  vec2 g = vec2(p.x * zz, zz);
+  float green = smoothstep(0.62, 0.85, noise(vec3(g * 2.2, row)) * 0.6 + noise(vec3(g * 0.2, 2.0)) * 0.6);
+  vec3 c = mix(vec3(0.7, 0.72, 0.74), vec3(0.32, 0.47, 0.27), green);
+  if (zz > coast(g.x)) c = vec3(0.62, 0.76, 0.88);
+  return fog(c, zz);
+}
+
+void main() {
+  float height = uResolution.y;
+  p = (gl_FragCoord.xy - vec2(0.5 * uResolution.x, (1.0 - uHorizon) * height)) / height;
+  px = 1.0 / height;
+  halfWidth = 0.5 * uResolution.x / height;
+
+  vec4 acc = vec4(0.0);
+
+  // The bush on the lawn stands in front of everything else.
+  Foliage f = Foliage(-1e9, vec3(0.0), 0.0);
+  vec2 bush = bushAt();
+  tree(f, bush + vec2(0.0, 0.026), 0.045, 41.0, 0.0, 0.0, false);
+  behind(acc, f.color, f.cover);
+
+  if (acc.a < 0.999) {
+    vec4 grass = lawn();
+    behind(acc, grass.rgb, grass.a);
+  }
+  if (acc.a < 0.999) {
+    vec4 rail = railing();
+    behind(acc, rail.rgb, rail.a);
+  }
+  if (acc.a < 0.999) {
+    // The trees behind the railing, with a big one on the right and
+    // another at the left edge.
+    f = Foliage(-1e9, vec3(0.0), 0.0);
+    treeRow(f, 0.085, 0.052, 0.0, 3.0, 0.0);
+    treeRow(f, 0.05, 0.034, -0.02, 13.0, 0.0);
+    float bigX = max(halfWidth - 0.13, 0.3);
+    tree(f, vec2(bigX, railBase(bigX) + 0.25), 0.14, 77.0, 0.6, 0.0, true);
+    float leftX = -halfWidth + 0.04;
+    tree(f, vec2(leftX, railBase(leftX) + 0.17), 0.1, 91.0, 0.6, 0.0, true);
+    behind(acc, f.color, f.cover);
+  }
+  if (acc.a < 0.999) {
+    // A farther row on the slope below.
+    f = Foliage(-1e9, vec3(0.0), 0.0);
+    float cell = floor(p.x / 0.03);
+    for (int k = -2; k <= 2; k++) {
+      float i = cell + float(k);
+      float x = (i + 0.5 + 0.6 * (rand(i, 5.0) - 0.5)) * 0.03;
+      float s = 0.022 * mix(0.8, 1.4, rand(i, 6.0));
+      tree(f, vec2(x, -0.232 + 0.01 * x + s * 0.3), s, i * 3.1 + 50.0, -1.0, 0.1, false);
+    }
+    behind(acc, f.color, f.cover);
+  }
+  if (acc.a < 0.999 && p.y < -0.232 + 0.01 * p.x) {
+    // Below them, the wooded slope down to the city.
+    float leaves = grain2(p * vec2(90.0, 120.0) + 8.0);
+    float clumps = grain2(p * vec2(30.0, 45.0) + 9.0);
+    float t = clumps * 0.7 + leaves * 0.3;
+    vec3 c = mix(vec3(0.09, 0.2, 0.15), vec3(0.24, 0.41, 0.18), smoothstep(0.35, 0.7, t));
+    c = mix(c, vec3(0.5, 0.66, 0.28), smoothstep(0.68, 0.85, t) * 0.7);
+    behind(acc, mix(c, HAZE, 0.08), 1.0);
+  }
+
+  // The city, nearest row first, with the needle standing among the
+  // farther rows.
+  vec4 spire = needle(p, (uTowerX - 0.5) * 2.0 * halfWidth, px);
+  float ratio = pow(FAR / NEAR, 1.0 / float(ROWS - 1));
+  float z = NEAR;
+  for (int r = 0; r < ROWS; r++) {
+    if (acc.a > 0.999) break;
+    float row = float(r);
+    float dz = z * (ratio - 1.0);
+    // Nothing in this row or any farther one reaches this high, so only
+    // the needle can be left to draw.
+    if (p.y > (HIGHEST - CAMERA) / z) {
+      if (z <= NEEDLE_DEPTH) behind(acc, spire.rgb, spire.a);
+      break;
+    }
+    if (z <= NEEDLE_DEPTH && z + dz > NEEDLE_DEPTH) {
+      behind(acc, spire.rgb, spire.a);
+    }
+    vec4 b = blocks(z, dz, row);
+    behind(acc, b.rgb, b.a);
+    if (p.y < -CAMERA / (z + dz) && p.y >= -CAMERA / z) {
+      behind(acc, streets(row), 1.0);
+    }
+    z += dz;
+  }
+  // The sea, out to the horizon.
+  if (acc.a < 0.999 && p.y < 0.0) {
+    float sea = smoothstep(0.0, -px, p.y);
+    vec3 water = mix(vec3(0.66, 0.79, 0.9), HAZE, 0.75 + 0.25 * smoothstep(-0.01, 0.0, p.y));
+    behind(acc, water, sea);
+  }
+
+  gl_FragColor = vec4(acc.rgb, acc.a);
+}
