@@ -46,9 +46,10 @@
   // How far down the screen the horizon is.
   const HORIZON = 0.46;
   // Where the needle stands, across the screen, and on narrow screens,
-  // where it's nearer the edge to stay out from behind the writing.
+  // where the writing spans the whole width anyway, so the needle stands
+  // further in, with its deck and rings clear of the right edge.
   const TOWER_X = 0.8;
-  const NARROW_TOWER_X = 0.94;
+  const NARROW_TOWER_X = 0.75;
   const NARROW = 720;
   // The sky is drawn at this fraction of the CSS resolution.
   const SKY_SCALE = 0.5;
