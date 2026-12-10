@@ -256,7 +256,7 @@ vec4 lawn() {
 // Returns straight color and coverage.
 vec4 needle(vec2 q, float x, float pixel) {
   // Drawn at this scale, so the shapes below can be tuned in round numbers.
-  const float SCALE = 1.3;
+  const float SCALE = 1.45;
   vec2 d = vec2(q.x - x, q.y + 0.014) / SCALE;
   pixel /= SCALE;
   float ax = abs(d.x);
@@ -296,7 +296,7 @@ vec4 needle(vec2 q, float x, float pixel) {
   }
 
   // The mast narrows from the deck to a thread.
-  float width = 0.0017 + 0.0055 * exp(-(d.y - 0.06) * 12.0);
+  float width = 0.0024 + 0.0058 * exp(-(d.y - 0.06) * 12.0);
   float mast = smoothstep(pixel, -pixel * 0.3, ax - width) * step(0.06, d.y);
   if (mast > alpha) {
     alpha = mast;
@@ -324,12 +324,12 @@ vec4 needle(vec2 q, float x, float pixel) {
     }
   }
 
-  vec3 lit = vec3(0.97, 0.98, 1.0);
-  vec3 dark = vec3(0.66, 0.74, 0.87);
+  vec3 lit = vec3(1.0, 0.99, 0.97);
+  vec3 dark = vec3(0.47, 0.56, 0.72);
   vec3 color = mix(lit, dark, shade);
-  // Far off, it's veiled by haze, more so higher up.
-  color = mix(color, HAZE, 0.28 + 0.3 * smoothstep(0.0, 0.7, d.y));
-  alpha *= mix(0.97, 0.72, smoothstep(0.05, 0.8, d.y));
+  // Far off, it's veiled by a little haze, more so higher up.
+  color = mix(color, HAZE, 0.1 + 0.2 * smoothstep(0.0, 0.7, d.y));
+  alpha *= mix(1.0, 0.88, smoothstep(0.05, 0.8, d.y));
   return vec4(color, alpha);
 }
 

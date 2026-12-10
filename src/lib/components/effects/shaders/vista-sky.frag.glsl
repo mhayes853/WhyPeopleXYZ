@@ -1,7 +1,8 @@
 // The daytime sky: deep blue overhead, fading to a pale, hazy horizon,
 // with heaps of cumulus standing along the horizon and fair-weather clouds
-// drifting overhead. The overhead clouds lie on a flat layer, so they crowd
-// together and slow down toward the horizon.
+// blown overhead by the wind, changing shape as they go. The overhead
+// clouds lie on a flat layer, so they crowd together and slow down toward
+// the horizon.
 
 uniform vec2 uResolution;
 uniform float uTime;
@@ -21,10 +22,12 @@ vec3 noiseAt(vec2 q) {
   return texture2D(uNoise, q / CELLS).rgb;
 }
 
-// How thick the overhead cloud is at a point on its layer.
+// How thick the overhead cloud is at a point on its layer. The small
+// puffs blow a little faster than the clouds they make up, so the clouds
+// churn and change shape as they go.
 float layer(vec2 q) {
   vec3 n = noiseAt(q);
-  float puffs = n.r * 0.7 + noiseAt(q * 2.3 + n.gb).g * 0.3;
+  float puffs = n.r * 0.7 + noiseAt(q * 2.3 + n.gb + vec2(uTime * 0.03, 0.0)).g * 0.3;
   // Broad gaps of open sky between groups of clouds.
   float groups = smoothstep(0.3, 0.55, noiseAt(q * 0.23 + 3.7).b);
   return smoothstep(0.46, 0.64, puffs) * groups;
@@ -34,7 +37,7 @@ float layer(vec2 q) {
 // inside each heap's outline, each lit like a ball from the upper left,
 // with ragged edges. Returns how much of the pixel they cover, and how lit
 // the nearest dome is.
-vec2 heaps(vec2 p) {
+vec2 heaps(vec2 p, float time) {
   const float WIDTH = 0.05;
   vec3 sun = normalize(vec3(-0.5, 0.75, 0.45));
   float cell = floor(p.x / WIDTH);
@@ -43,7 +46,9 @@ vec2 heaps(vec2 p) {
   float weights = 0.0;
   float light = 0.0;
   float cover = 0.0;
-  float billow = (noiseAt(p * 9.0).r - 0.5) + (noiseAt(p * 26.0 + 3.0).g - 0.5) * 0.6;
+  // Their outlines boil slowly as the wind works at them.
+  float billow = (noiseAt(p * 9.0 + vec2(time * 0.02, time * 0.012)).r - 0.5)
+    + (noiseAt(p * 26.0 + 3.0 + vec2(time * 0.05, -time * 0.03)).g - 0.5) * 0.6;
   for (int k = -4; k <= 4; k++) {
     float i = cell + float(k);
     // (Kept near their cells, so the neighbors searched always reach them.)
@@ -91,9 +96,9 @@ void main() {
   sky += vec3(0.15, 0.12, 0.07) * exp(-length(p - sun) * 2.0);
   vec3 color = sky;
 
-  // The heaps along the horizon, drifting very slowly.
+  // The heaps along the horizon, far off, so drifting slowly.
   if (y < 0.5) {
-    vec2 heap = heaps(vec2(p.x + uTime * 0.0012, y));
+    vec2 heap = heaps(vec2(p.x - uTime * 0.004, y), uTime);
     if (heap.x > 0.0) {
       vec3 cloud = mix(CLOUD_SHADE, CLOUD_LIT, smoothstep(0.38, 0.7, heap.y));
       // Their feet, near the horizon, dissolve into the haze.
@@ -104,7 +109,8 @@ void main() {
 
   // Overhead clouds, where this pixel's line of sight meets their layer.
   float depth = 1.0 / (y + 0.035);
-  vec2 q = vec2(p.x * depth, depth) * 0.75 + vec2(uTime * 0.012, 0.0);
+  // The wind blows them across from the left.
+  vec2 q = vec2(p.x * depth, depth) * 0.75 - vec2(uTime * 0.045, 0.0);
   float thick = layer(q);
   float toward = layer(q + vec2(-0.05, 0.08));
   float light = clamp(0.64 + (thick - toward) * 1.6 + 0.2 * y, 0.0, 1.0);

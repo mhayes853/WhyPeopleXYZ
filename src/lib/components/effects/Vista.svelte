@@ -243,22 +243,22 @@
      low on the screen, where the scene is darkest, and thinning gradually
      toward the sides and the sky, so it has no edge. */
   .haze {
-    background-color: rgb(238 244 250);
+    background-color: rgb(242 246 251);
     --across: linear-gradient(
       90deg,
-      rgb(0 0 0 / 0.4),
-      rgb(0 0 0 / 0.75) calc(50% - 36rem),
+      rgb(0 0 0 / 0.3),
+      rgb(0 0 0 / 0.7) calc(50% - 36rem),
       #000 calc(50% - 24rem),
       #000 calc(50% + 24rem),
-      rgb(0 0 0 / 0.75) calc(50% + 36rem),
-      rgb(0 0 0 / 0.4)
+      rgb(0 0 0 / 0.7) calc(50% + 36rem),
+      rgb(0 0 0 / 0.3)
     );
     --down: linear-gradient(
       180deg,
-      rgb(0 0 0 / 0.1),
-      rgb(0 0 0 / 0.12) 44%,
-      rgb(0 0 0 / 0.68) 56%,
-      rgb(0 0 0 / 0.7)
+      rgb(0 0 0 / 0.3),
+      rgb(0 0 0 / 0.42) 40%,
+      rgb(0 0 0 / 0.84) 56%,
+      rgb(0 0 0 / 0.86)
     );
     mask-image: var(--across), var(--down);
     mask-composite: intersect;
