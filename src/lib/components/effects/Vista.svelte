@@ -3,7 +3,8 @@
   The view behind every page by day, painted like a game's open world: a
   sunny lawn on a hilltop with an iron railing running off to the right
   and leafy trees behind it, looking down over a city of towers that fades
-  into blue haze out to the sea, where a space needle rises into the sky.
+  into blue haze out to the sea, where a space needle rises into the sky
+  with rings orbiting its mast.
   A soft haze, like sun glare, lifts the scene behind the column of
   writing, most of all low down where the trees and railing are dark, so
   the writing reads straight over it without a backing, while the scene
@@ -17,6 +18,9 @@
   shader, in a worker so the page doesn't freeze while it compiles, and
   kept on a plain 2D canvas over the sky. It's drawn again only when the
   window changes size.
+  The rings around the needle move, so a third shader draws them 20 times
+  a second on a small canvas over the needle, hiding the backs of the
+  rings where the mast stands in front of them.
 
   Without WebGL only the body's CSS background shows. The clouds hold
   still for people who prefer reduced motion.
@@ -34,6 +38,7 @@
   import { holdUntil } from "./settle.ts";
   import LAND from "./shaders/vista-land.frag.glsl?raw";
   import SKY from "./shaders/vista-sky.frag.glsl?raw";
+  import RINGS from "./shaders/vista-rings.frag.glsl?raw";
   import NOISE from "./shaders/tiled-noise.frag.glsl?raw";
   import LandWorker from "./vista-land.worker.ts?worker";
   import type { LandRequest, LandResponse } from "./vista-land.worker.ts";
@@ -50,9 +55,13 @@
   // The ground is drawn at up to this many device pixels per CSS pixel.
   const MAX_DPR = 2;
   const NOISE_SIZE = 512;
+  // How wide the canvas for the needle's rings is, in screen heights. It
+  // reaches from the top of the screen down to the horizon.
+  const RINGS_WIDTH = 0.24;
 
   let skyCanvas: HTMLCanvasElement;
   let landCanvas: HTMLCanvasElement;
+  let ringsCanvas: HTMLCanvasElement;
   let ready = $state(false);
   let landReady = $state(false);
 
@@ -77,6 +86,11 @@
       return;
     }
 
+    const rings = createFullscreenShader(ringsCanvas, RINGS, {
+      alpha: true,
+      premultipliedAlpha: true,
+    });
+
     // The light between pages waits for the first picture of the ground.
     let landShown = () => {};
     holdUntil(new Promise<void>((resolve) => (landShown = resolve)));
@@ -97,6 +111,23 @@
       );
       gl.uniform1f(uniform("uTime"), seconds);
       gl.uniform1f(uniform("uHorizon"), HORIZON);
+      draw();
+    };
+
+    // Where the needle's foot is on the rings' canvas, and how many of its
+    // pixels make a screen height.
+    let foot = { x: 0, y: 0 };
+    const renderRings = (seconds: number) => {
+      if (!rings) return;
+      const { gl, uniform, draw } = rings;
+      gl.uniform2f(
+        uniform("uResolution"),
+        gl.drawingBufferWidth,
+        gl.drawingBufferHeight,
+      );
+      gl.uniform1f(uniform("uTime"), seconds);
+      gl.uniform2f(uniform("uFoot"), foot.x, foot.y);
+      gl.uniform1f(uniform("uHeight"), wanted.height);
       draw();
     };
 
@@ -202,15 +233,33 @@
         height: Math.max(1, Math.round(height * dpr)),
       };
       towerX = width < NARROW ? NARROW_TOWER_X : TOWER_X;
+      // The rings' canvas lines up with the ground's pixels, so the mast
+      // hides the rings' backs exactly where it's drawn.
+      const ratio = wanted.width / width;
+      const left = Math.round(towerX * width - (RINGS_WIDTH * height) / 2);
+      ringsCanvas.width = Math.max(1, Math.round(RINGS_WIDTH * height * ratio));
+      ringsCanvas.height = Math.max(1, Math.round(HORIZON * height * ratio));
+      ringsCanvas.style.left = `${left}px`;
+      ringsCanvas.style.width = `${ringsCanvas.width / ratio}px`;
+      ringsCanvas.style.height = `${ringsCanvas.height / ratio}px`;
+      foot = {
+        x: towerX * wanted.width - left * ratio,
+        y: ringsCanvas.height - HORIZON * wanted.height,
+      };
       renderLand();
-      renderSky(performance.now() / 1000 - epoch);
+      const seconds = performance.now() / 1000 - epoch;
+      renderSky(seconds);
+      renderRings(seconds);
     };
 
     resize();
     ready = true;
     const stop = reducedMotion
       ? undefined
-      : onFrame((now) => renderSky(now / 1000 - epoch), 1);
+      : onFrame((now) => {
+          renderSky(now / 1000 - epoch);
+          renderRings(now / 1000 - epoch);
+        }, 1);
     const observer = new ResizeObserver(resize);
     observer.observe(landCanvas);
 
@@ -220,12 +269,13 @@
       observer.disconnect();
       worker?.terminate();
       sky?.dispose();
+      rings?.dispose();
     };
   });
 </script>
 
 <div
-  class="pointer-events-none fixed inset-x-0 top-0 z-0 h-lvh transition-opacity duration-700"
+  class="pointer-events-none fixed inset-x-0 top-0 z-0 h-lvh overflow-hidden transition-opacity duration-700"
   class:opacity-0={!ready}
   aria-hidden="true"
 >
@@ -233,6 +283,11 @@
   <canvas
     bind:this={landCanvas}
     class="absolute inset-0 size-full transition-opacity duration-500"
+    class:opacity-0={!landReady}
+  ></canvas>
+  <canvas
+    bind:this={ringsCanvas}
+    class="absolute top-0 transition-opacity duration-500"
     class:opacity-0={!landReady}
   ></canvas>
   <div class="haze absolute inset-0"></div>
