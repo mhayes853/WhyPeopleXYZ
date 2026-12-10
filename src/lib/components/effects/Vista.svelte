@@ -294,7 +294,46 @@
   <div class="haze absolute inset-0"></div>
 </div>
 
+<!-- Safari on iPhones doesn't draw fixed elements under its status bar and
+     toolbar. It fills those areas with the flat background color of a
+     full-width fixed element at that edge, or else shows the page's own
+     background there. These strips give it the colors of the view's top
+     and bottom edges, and fade the view into them, so the bars read as
+     part of the scene. -->
+<div class="edge edge-top" aria-hidden="true"></div>
+<div class="edge edge-bottom" aria-hidden="true"></div>
+
 <style>
+  .edge {
+    display: none;
+  }
+  /* Only Safari on iPhones and iPads understands this. */
+  @supports (-webkit-touch-callout: none) {
+    .edge {
+      display: block;
+      position: fixed;
+      inset-inline: 0;
+      z-index: 0;
+      pointer-events: none;
+    }
+    /* The sky at the top of the screen, through the haze. */
+    .edge-top {
+      top: 0;
+      height: 3rem;
+      background-color: rgb(197 218 244);
+      mask-image: linear-gradient(#000, transparent);
+      -webkit-mask-image: linear-gradient(#000, transparent);
+    }
+    /* The lawn at the bottom, under the haze. */
+    .edge-bottom {
+      bottom: 0;
+      height: 5rem;
+      background-color: rgb(230 235 226);
+      mask-image: linear-gradient(transparent, #000);
+      -webkit-mask-image: linear-gradient(transparent, #000);
+    }
+  }
+
   /* The haze behind the writing: strongest across the page's column and
      low on the screen, where the scene is darkest, and thinning gradually
      toward the sides and the sky, so it has no edge. */
