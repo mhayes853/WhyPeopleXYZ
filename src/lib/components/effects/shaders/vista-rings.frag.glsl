@@ -61,6 +61,12 @@ vec2 nearest(vec2 q, vec2 axes, float side) {
 // front to back.
 void ring(inout vec4 acc, vec2 d, float pixel, float height, float radius,
     float tilt, float wobble, float spin, float seed) {
+  // However it's turned, the ring stays within its radius of the mast, and
+  // rises and falls by no more than its radius times the sine of its tilt
+  // and the view's, plus its bobbing.
+  float rim = 0.0019 + 2.0 * pixel;
+  if (abs(d.x) > radius + rim
+      || abs(d.y - height) > radius * sin(tilt + ELEVATION) + 0.006 + rim) return;
   float turn = uTime * wobble + seed * TAU;
   // The ring's axis, leaning by `tilt` and turning around the mast, then
   // seen from a little above.
@@ -77,7 +83,13 @@ void ring(inout vec4 acc, vec2 d, float pixel, float height, float radius,
   vec2 c = vec2(0.0, height + 0.006 * sin(uTime * 0.35 + seed * 5.0));
   vec2 q = vec2(dot(d - c, u), dot(d - c, w));
   // Quick way out for points far from the ring.
-  if (abs(q.x) > axes.x + 0.01 || abs(q.y) > axes.y + 0.01) return;
+  if (abs(q.x) > axes.x + rim || abs(q.y) > axes.y + rim) return;
+  // A rough distance to the ellipse first, to leave out most of what's
+  // inside it before the careful search below. It's generous, since it's
+  // rough near the ends of a ring seen edge on.
+  vec2 e = q / axes;
+  float rough = (length(e) - 1.0) / max(length(e / axes), 1e-4) * length(e);
+  if (abs(rough) > rim + 0.004) return;
 
   // The half of the ring nearer to us, then the far half, which the mast
   // hides where it stands in front.
@@ -117,6 +129,11 @@ void main() {
   d = vec2(d.x, d.y + 0.014) / SCALE;
   float pixel = 1.0 / (uHeight * SCALE);
   vec4 acc = vec4(0.0);
+  // Most of the canvas is clear of every ring.
+  if (abs(d.x) > 0.058 || d.y < 0.08) {
+    gl_FragColor = acc;
+    return;
+  }
   // From the top down, so higher rings pass in front of lower ones where
   // they cross.
   ring(acc, d, pixel, 0.305, 0.03, 0.38, 0.5, 0.45, 0.6);

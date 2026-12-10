@@ -1,6 +1,7 @@
 /**
  * Small helpers shared by the WebGL backgrounds: compiling a full-screen
- * fragment shader, and baking patterns that never change into textures.
+ * fragment shader, baking patterns that never change into textures, and
+ * keeping a texture that another shader redraws now and then.
  * The shaders themselves live in `./shaders`.
  */
 
@@ -25,7 +26,27 @@ export type FullscreenShader = {
     height: number,
     options?: { tile?: boolean },
   ) => WebGLTexture | null;
+  /**
+   * Sets up another fragment shader to draw into a texture whenever
+   * `render` is called, for a layer that changes more slowly than the main
+   * shader runs. `render` sizes the texture, lets `setup` set the pass's
+   * uniforms, and draws. The shader gets the texture's size as
+   * `uniform vec2 uSize`; its samplers read units 0 to 6 (unit 7 is used
+   * to set the texture up), and the main shader can read the texture on
+   * any unit but those the pass reads. The texture is smoothly filtered
+   * and clamped at its edges. Returns `null` if it can't be made.
+   */
+  pass: (fragmentSource: string) => Pass | null;
   dispose: () => void;
+};
+
+export type Pass = {
+  texture: WebGLTexture;
+  render: (
+    width: number,
+    height: number,
+    setup: (uniform: (name: string) => WebGLUniformLocation | null) => void,
+  ) => void;
 };
 
 const compile = (gl: WebGLRenderingContext, type: number, source: string) => {
@@ -182,6 +203,89 @@ export const createFullscreenShader = (
     return texture;
   };
 
+  const programs: { program: WebGLProgram; fragment: WebGLShader }[] = [];
+  const framebuffers: WebGLFramebuffer[] = [];
+
+  const pass: FullscreenShader["pass"] = (source) => {
+    const linked = link(source);
+    const texture = gl.createTexture();
+    const framebuffer = gl.createFramebuffer();
+    if (!linked || !texture || !framebuffer) {
+      if (linked) gl.deleteProgram(linked.program);
+      gl.deleteTexture(texture);
+      gl.deleteFramebuffer(framebuffer);
+      return null;
+    }
+    programs.push(linked);
+    textures.push(texture);
+    framebuffers.push(framebuffer);
+    // The texture is set up on a spare unit, so whatever the main shader
+    // has bound stays bound.
+    const onSpareUnit = (work: () => void) => {
+      const unit = gl.getParameter(gl.ACTIVE_TEXTURE);
+      gl.activeTexture(gl.TEXTURE7);
+      gl.bindTexture(gl.TEXTURE_2D, texture);
+      work();
+      gl.bindTexture(gl.TEXTURE_2D, null);
+      gl.activeTexture(unit);
+    };
+    onSpareUnit(() => {
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    });
+
+    const locations = new Map<string, WebGLUniformLocation | null>();
+    const uniform = (name: string) => {
+      if (!locations.has(name)) {
+        locations.set(name, gl.getUniformLocation(linked.program, name));
+      }
+      return locations.get(name)!;
+    };
+    let size = { width: 0, height: 0 };
+
+    return {
+      texture,
+      render: (width, height, setup) => {
+        if (width !== size.width || height !== size.height) {
+          size = { width, height };
+          onSpareUnit(() =>
+            gl.texImage2D(
+              gl.TEXTURE_2D,
+              0,
+              gl.RGBA,
+              width,
+              height,
+              0,
+              gl.RGBA,
+              gl.UNSIGNED_BYTE,
+              null,
+            ),
+          );
+          gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
+          gl.framebufferTexture2D(
+            gl.FRAMEBUFFER,
+            gl.COLOR_ATTACHMENT0,
+            gl.TEXTURE_2D,
+            texture,
+            0,
+          );
+        }
+        gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
+        gl.useProgram(linked.program);
+        usePosition(linked.program);
+        gl.uniform2f(uniform("uSize"), width, height);
+        setup(uniform);
+        gl.viewport(0, 0, width, height);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        gl.useProgram(program);
+        usePosition(program);
+      },
+    };
+  };
+
   return {
     gl,
     uniform: (name) => {
@@ -195,8 +299,14 @@ export const createFullscreenShader = (
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     },
     bake,
+    pass,
     dispose: () => {
       for (const texture of textures) gl.deleteTexture(texture);
+      for (const framebuffer of framebuffers) gl.deleteFramebuffer(framebuffer);
+      for (const linked of programs) {
+        gl.deleteProgram(linked.program);
+        gl.deleteShader(linked.fragment);
+      }
       gl.deleteBuffer(buffer);
       gl.deleteProgram(program);
       gl.deleteShader(vertex);

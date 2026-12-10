@@ -13,7 +13,10 @@
   The sky, with heaps of cumulus on the horizon and clouds drifting
   overhead, is drawn by a WebGL shader at half resolution (it's soft),
   reading noise baked once into a texture, and redrawn 20 times a second
-  as the clouds drift.
+  as the clouds drift. It's drawn only down to the horizon, since the
+  ground hides it below. The heaps drift and change slowly, so another
+  shader draws them into a texture just 5 times a second, and the sky
+  slides them along in between.
   Everything on the ground holds still, so it's drawn once by another
   shader, in a worker so the page doesn't freeze while it compiles, and
   kept on a plain 2D canvas over the sky. It's drawn again only when the
@@ -34,10 +37,11 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { onFrame } from "./frame-clock.ts";
-  import { createFullscreenShader } from "./gl.ts";
+  import { createFullscreenShader, type Pass } from "./gl.ts";
   import { holdUntil } from "./settle.ts";
   import LAND from "./shaders/vista-land.frag.glsl?raw";
   import SKY from "./shaders/vista-sky.frag.glsl?raw";
+  import HEAPS from "./shaders/vista-heaps.frag.glsl?raw";
   import RINGS from "./shaders/vista-rings.frag.glsl?raw";
   import NOISE from "./shaders/tiled-noise.frag.glsl?raw";
   import LandWorker from "./vista-land.worker.ts?worker";
@@ -56,9 +60,19 @@
   // The ground is drawn at up to this many device pixels per CSS pixel.
   const MAX_DPR = 2;
   const NOISE_SIZE = 512;
-  // How wide the canvas for the needle's rings is, in screen heights. It
-  // reaches from the top of the screen down to the horizon.
-  const RINGS_WIDTH = 0.24;
+  // The sky is drawn down to this far below the horizon, as a fraction of
+  // the screen's height; the ground hides it below there.
+  const SKY_BELOW_HORIZON = 0.01;
+  // The heaps of cumulus reach no higher than this above the horizon, in
+  // screen heights, matching HEAPS_TOP in vista-sky.frag.glsl. They drift
+  // and change slowly, so they're redrawn only this often, in seconds.
+  const HEAPS_TOP = 0.42;
+  const HEAPS_EVERY = 0.2;
+  // How wide the canvas for the needle's rings is, and how far above the
+  // horizon it ends, in screen heights. It reaches down from the top of
+  // the screen, just past the rings.
+  const RINGS_WIDTH = 0.18;
+  const RINGS_ABOVE_HORIZON = 0.1;
 
   let skyCanvas: HTMLCanvasElement;
   let landCanvas: HTMLCanvasElement;
@@ -68,13 +82,20 @@
 
   onMount(() => {
     let sky = createFullscreenShader(skyCanvas, SKY, { alpha: false });
+    let heaps: Pass | null = null;
     if (sky) {
-      const { gl, uniform, bake } = sky;
+      const { gl, uniform, bake, pass } = sky;
       const noise = bake(NOISE, NOISE_SIZE, NOISE_SIZE, { tile: true });
-      if (noise) {
+      heaps = noise && pass(HEAPS);
+      if (noise && heaps) {
+        // The heaps' pass reads the noise on unit 0 too.
         gl.activeTexture(gl.TEXTURE0);
         gl.bindTexture(gl.TEXTURE_2D, noise);
         gl.uniform1i(uniform("uNoise"), 0);
+        gl.activeTexture(gl.TEXTURE1);
+        gl.bindTexture(gl.TEXTURE_2D, heaps.texture);
+        gl.uniform1i(uniform("uHeaps"), 1);
+        gl.activeTexture(gl.TEXTURE0);
       } else {
         sky.dispose();
         sky = null;
@@ -102,14 +123,34 @@
     // A fixed starting point, so the clouds have the same shapes each visit.
     const epoch = performance.now() / 1000 - 60;
 
+    // The whole screen's size in the sky's pixels, of which the canvas
+    // covers the top.
+    let skyScreen = { width: 1, height: 1 };
+    // When the heaps were last drawn; -Infinity to draw them next time.
+    let heapsTime = -Infinity;
     const renderSky = (seconds: number) => {
-      if (!sky) return;
+      if (!sky || !heaps) return;
       const { gl, uniform, draw } = sky;
-      gl.uniform2f(
-        uniform("uResolution"),
-        gl.drawingBufferWidth,
-        gl.drawingBufferHeight,
-      );
+      const heapsSize = {
+        width: skyScreen.width,
+        height: Math.max(1, Math.ceil(skyScreen.height * HEAPS_TOP)),
+      };
+      // (A little early, so ticks that come a touch soon still count.)
+      if (seconds - heapsTime >= HEAPS_EVERY - 0.02 || seconds < heapsTime) {
+        heapsTime = seconds;
+        heaps.render(heapsSize.width, heapsSize.height, (passUniform) => {
+          gl.uniform2f(
+            passUniform("uResolution"),
+            skyScreen.width,
+            skyScreen.height,
+          );
+          gl.uniform1f(passUniform("uTime"), seconds);
+        });
+      }
+      gl.uniform2f(uniform("uHeapsSize"), heapsSize.width, heapsSize.height);
+      gl.uniform1f(uniform("uHeapsTime"), heapsTime);
+      gl.uniform2f(uniform("uResolution"), skyScreen.width, skyScreen.height);
+      gl.uniform1f(uniform("uBelow"), skyScreen.height - skyCanvas.height);
       gl.uniform1f(uniform("uTime"), seconds);
       gl.uniform1f(uniform("uHorizon"), HORIZON);
       draw();
@@ -226,8 +267,17 @@
       if (box.width === width && box.height === height) return;
       width = box.width;
       height = box.height;
-      skyCanvas.width = Math.max(1, Math.round(width * SKY_SCALE));
-      skyCanvas.height = Math.max(1, Math.round(height * SKY_SCALE));
+      skyScreen = {
+        width: Math.max(1, Math.round(width * SKY_SCALE)),
+        height: Math.max(1, Math.round(height * SKY_SCALE)),
+      };
+      heapsTime = -Infinity;
+      skyCanvas.width = skyScreen.width;
+      skyCanvas.height = Math.max(
+        1,
+        Math.round(skyScreen.height * (HORIZON + SKY_BELOW_HORIZON)),
+      );
+      skyCanvas.style.height = `${(skyCanvas.height / skyScreen.height) * 100}%`;
       const dpr = Math.min(window.devicePixelRatio || 1, MAX_DPR);
       wanted = {
         width: Math.max(1, Math.round(width * dpr)),
@@ -239,7 +289,10 @@
       const ratio = wanted.width / width;
       const left = Math.round(towerX * width - (RINGS_WIDTH * height) / 2);
       ringsCanvas.width = Math.max(1, Math.round(RINGS_WIDTH * height * ratio));
-      ringsCanvas.height = Math.max(1, Math.round(HORIZON * height * ratio));
+      ringsCanvas.height = Math.max(
+        1,
+        Math.round((HORIZON - RINGS_ABOVE_HORIZON) * height * ratio),
+      );
       ringsCanvas.style.left = `${left}px`;
       ringsCanvas.style.width = `${ringsCanvas.width / ratio}px`;
       ringsCanvas.style.height = `${ringsCanvas.height / ratio}px`;
@@ -280,7 +333,7 @@
   class:opacity-0={!ready}
   aria-hidden="true"
 >
-  <canvas bind:this={skyCanvas} class="absolute inset-0 size-full"></canvas>
+  <canvas bind:this={skyCanvas} class="absolute inset-x-0 top-0 w-full"></canvas>
   <canvas
     bind:this={landCanvas}
     class="absolute inset-0 size-full transition-opacity duration-500"
