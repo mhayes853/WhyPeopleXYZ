@@ -63,7 +63,6 @@
     <li>
       Human Behavior as a Predictable Flakey System (Robert Sapolsky)
     </li>
-    <li>The Art of Discovery and Systems Design (Richard Hamming)</li>
   </ul>
 
   <h2 id="human-info">Human Info</h2>
