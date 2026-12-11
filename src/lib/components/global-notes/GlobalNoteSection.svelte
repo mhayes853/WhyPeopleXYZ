@@ -23,14 +23,17 @@
   } = $props();
 </script>
 
-<section class="group/note m-0 max-[720px]:mb-5" data-expanded={expanded}>
+<section
+  class="group/note m-0 border-b border-line py-3"
+  data-expanded={expanded}
+>
   <h2
     id={anchor}
-    class="mb-[0.4rem] flex items-center gap-2 max-[720px]:text-[0.95em]"
+    class="m-0 flex items-center gap-3 text-[1.25em] leading-snug max-[720px]:text-[1.1em]"
   >
     <button
       type="button"
-      class="inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-full border-none bg-black/8 p-0 text-inherit focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black/45 max-[720px]:min-h-10 max-[720px]:min-w-10"
+      class="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full border border-line bg-white/[0.05] p-0 text-ink-muted transition-colors hover:bg-white/10 light:bg-ink/[0.05] light:hover:bg-ink/10 hover:text-ink-strong group-data-[expanded=true]/note:text-accent max-[720px]:size-10"
       aria-label="Toggle note"
       aria-expanded={expanded}
       onclick={() => (expanded = !expanded)}
@@ -47,16 +50,15 @@
       >
     </button>
     <a
-      class="inline-flex items-center gap-2 text-inherit [font-weight:inherit] decoration-2 underline-offset-4 hover:text-inherit hover:underline"
+      class="inline-flex items-center gap-2 text-inherit no-underline [font-weight:inherit] decoration-1 underline-offset-4 hover:text-link-hover hover:underline"
       href="/global-notes/{slug}">{title}</a
     >
     <span
-      class="ml-auto text-[0.85em] whitespace-nowrap text-black/65 opacity-60 transition-opacity duration-[220ms] group-data-[expanded=true]/note:text-accent group-data-[expanded=true]/note:opacity-100 max-[720px]:group-data-[expanded=false]/note:text-[0.75em] max-[720px]:group-data-[expanded=false]/note:opacity-55"
+      class="ml-auto font-label font-normal whitespace-nowrap text-ink-faint transition-colors duration-[220ms] group-data-[expanded=true]/note:text-accent text-[0.62em] max-[720px]:text-[0.6em]"
       >{date}</span
     >
   </h2>
-  <div class="m-0" hidden={!expanded}>
+  <div class="m-0 pt-5 pb-4" hidden={!expanded}>
     <Content />
-    <br />
   </div>
 </section>

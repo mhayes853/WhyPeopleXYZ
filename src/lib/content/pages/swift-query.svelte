@@ -6,7 +6,7 @@
   export const metadata: PageMetadata = {
     title: "Swift Query, a Library for Asynchronous State Management",
     description: "Bringing over Tanstack Query into Swift.",
-    nav: ["home", "about", "now"],
+    nav: ["home", "about", "globalNotes"],
   };
 </script>
 

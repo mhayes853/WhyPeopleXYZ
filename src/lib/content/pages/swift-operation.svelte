@@ -6,7 +6,7 @@
   export const metadata: PageMetadata = {
     title: "Swift Operation",
     description: "A cross-platform library for flexible asynchronous state and operation management in Swift.",
-    nav: ["home", "about", "now"],
+    nav: ["home", "about", "globalNotes"],
   };
 </script>
 

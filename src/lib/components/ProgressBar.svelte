@@ -19,11 +19,11 @@
 <svelte:window onscroll={update} onresize={update} />
 
 <div
-  class="pointer-events-none fixed top-0 left-0 z-999 h-[5px] w-full bg-black/8"
+  class="pointer-events-none fixed top-0 left-0 z-999 h-[3px] w-full bg-white/[0.06] light:bg-ink/[0.08]"
   aria-hidden="true"
 >
   <div
-    class="h-full w-full origin-left bg-accent transition-transform duration-[120ms] ease-linear"
+    class="h-full w-full origin-left bg-crystal shadow-[0_0_14px_rgb(255_47_79/0.7)] transition-transform duration-[120ms] ease-linear"
     style:transform="scaleX({progress})"
   ></div>
 </div>

@@ -52,7 +52,7 @@
   };
 </script>
 
-<div class="code-block-shell">
+<div class="code-block-shell theme-dark">
   <pre class:code-wrap={wrap}><code class={["hljs", language && `language-${language}`]}
       >{@html highlighted}</code
     ></pre>

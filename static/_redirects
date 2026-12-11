@@ -8,7 +8,8 @@
 /liquid-glass.html /liquid-glass 301!
 /monads.html /monads 301!
 /non-sendable-core-sendable-shell.html /non-sendable-core-sendable-shell 301!
-/now.html /now 301!
+/now /about 301!
+/now.html /about 301!
 /on-package-traits.html /on-package-traits 301!
 /personal-laws-of-design.html /personal-laws-of-design 301!
 /processes-are-central-to-programming.html /processes-are-central-to-programming 301!

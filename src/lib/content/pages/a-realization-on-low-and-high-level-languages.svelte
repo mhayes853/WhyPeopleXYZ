@@ -6,7 +6,7 @@
   export const metadata: PageMetadata = {
     title: "A Realization on Low and High Level Languages",
     description: "Low and high level languages are tied to systems, not computer architecture.",
-    nav: ["home", "about", "now"],
+    nav: ["home", "about", "globalNotes"],
   };
 </script>
 

@@ -41,7 +41,7 @@
   path="/global-notes"
 />
 
-<SiteHeader links={navLinks(["home", "now"])} />
+<SiteHeader links={navLinks(["about", "globalNotes"])} />
 
 <article>
   <h1 id="global-notes" class="title">Global Notes</h1>
@@ -65,19 +65,20 @@
     not a final draft after all). Therefore, you'll be able to see my slow
     descent into becoming further detached from reality. Enjoy!
   </p>
-  <p class="mt-0 mb-6 text-[0.9em] text-black/65">
+  <p class="mt-0 mb-10 text-[0.9em] text-ink-muted">
     Subscribe via
     <a class="font-semibold" href="/rss.xml">RSS</a>.
   </p>
-  <br />
-  {#each data.notes as note (note.slug)}
-    <GlobalNoteSection
-      slug={note.slug}
-      anchor={note.anchor}
-      title={note.title}
-      date={note.date}
-      content={allGlobalNotes[note.slug].default}
-      bind:expanded={expanded[note.slug]}
-    />
-  {/each}
+  <div class="border-t border-line">
+    {#each data.notes as note (note.slug)}
+      <GlobalNoteSection
+        slug={note.slug}
+        anchor={note.anchor}
+        title={note.title}
+        date={note.date}
+        content={allGlobalNotes[note.slug].default}
+        bind:expanded={expanded[note.slug]}
+      />
+    {/each}
+  </div>
 </article>
