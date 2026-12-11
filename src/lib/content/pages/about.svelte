@@ -140,8 +140,11 @@
       November each year.
       <ul>
         <li>
-          The team has sucked this past year, but has done better in previous
-          years, and not because of him (apparently).
+          The team sucked this past year, and not because of him (apparently).
+        </li>
+        <li>
+          They've done much better in previous years however, so maybe next
+          year will repeat that.
         </li>
       </ul>
     </li>
