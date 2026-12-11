@@ -24,11 +24,11 @@
 
   <h2 id="promotional-bio">Promotional Bio</h2>
   <p>
-    Matthew works in startups alongside open source projects as both provide
-    high agency. His work from both channels has been adopted and used by many
-    individuals as well as both small and large companies (Apple, Amazon, and
-    others). He’s currently focused on AI inference, performance sensitive
-    code, shared memory, and user interfaces based around those paradigmns.
+    Matthew works in startups and open source projects that provide high
+    agency. His work from both channels has been adopted by many individuals as
+    well as both small and large companies (Apple, Amazon, and others). He’s
+    currently focused on AI inference, performance sensitive code, shared
+    memory, and user interfaces based around those paradigms.
   </p>
   <p>
     He currently works as a Software Engineer at
