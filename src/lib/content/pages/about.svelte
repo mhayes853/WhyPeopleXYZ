@@ -143,7 +143,7 @@
           The team sucked this past year, and not because of him (apparently).
         </li>
         <li>
-          They've done much better in previous years however, so maybe next
+          They’ve done much better in previous years however, so maybe next
           year will repeat that.
         </li>
       </ul>
