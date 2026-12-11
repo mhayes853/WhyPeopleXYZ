@@ -12,10 +12,14 @@
   slowly to need that, so they have their own canvas, redrawn 10 times a
   second. It all runs only while the scene is on screen.
 
-  The crystal is also in the markup, still, for the moment before the
-  canvas takes over. It isn't floated with CSS: a CSS animation makes the
-  browser update styles on every frame the canvases change, which costs
-  more than drawing it.
+  The crystal is also in the markup, still, so it's in place from the
+  first paint. The page's script, and this component's own stylesheet,
+  load after that, so it's placed and lit with utility classes from the
+  site's stylesheet instead. Once the script runs, the smoke, stars and
+  rocks fade in around it together, and when that's done the canvas takes
+  the crystal over and starts it floating. It isn't floated with CSS: a
+  CSS animation makes the browser update styles on every frame the
+  canvases change, which costs more than drawing it.
   For people who prefer reduced motion it's drawn once and holds still.
   Without WebGL, a CSS glow stands in for the smoke.
 -->
@@ -35,7 +39,8 @@
 
   let { class: className = "" }: { class?: string } = $props();
 
-  // The crystal's height, as a fraction of the scene's. Matches `.crystal`.
+  // The crystal's height, as a fraction of the scene's. Matches the still
+  // crystal's `h-[54%]`.
   const CRYSTAL_HEIGHT = 0.54;
   // The smoke is soft, so it's drawn at half the CSS resolution.
   const SMOKE_SCALE = 0.5;
@@ -52,7 +57,10 @@
   const FLOAT_RISE = 0.015;
   const FLOAT_TILT = (1 * Math.PI) / 180;
   // The crystal's red glow, as CSS blur lengths and strengths. Matches the
-  // drop shadows on `.crystal`.
+  // drop shadows on the still crystal.
+  // How long the scene takes to fade in around the crystal. Matches the
+  // backdrop's transition.
+  const FADE_MS = 700;
   const GLOWS = [
     { blur: 56, alpha: 0.3 },
     { blur: 20, alpha: 0.6 },
@@ -73,8 +81,13 @@
   let smokeCanvas: HTMLCanvasElement;
   let starCanvas: HTMLCanvasElement;
   let detailCanvas: HTMLCanvasElement;
+  let backdrop: HTMLDivElement;
   let crystal: HTMLDivElement;
-  let smokeReady = $state(false);
+  // Whether the smoke has failed, and a CSS glow stands in for it. Until
+  // the script runs, neither shows.
+  let smokeFailed = $state(false);
+  // Whether the canvases are fading in, or have.
+  let revealed = $state(false);
   // Whether the canvas has taken over drawing the crystal.
   let crystalDrawn = $state(false);
 
@@ -112,7 +125,7 @@
         shader = null;
       }
     }
-    smokeReady = !!shader;
+    smokeFailed = !shader;
     const starCtx = starCanvas.getContext("2d")!;
     const ctx = detailCanvas.getContext("2d")!;
 
@@ -336,8 +349,18 @@
     render();
     renderStars();
 
-    // Load the crystal from its markup as an image, then hand it over to
-    // the canvas. Its float starts from where the still one sits.
+    // Fade the canvases in around the still crystal. Its style is read
+    // first, so the fade runs even when the scene has only just been added
+    // to the page.
+    void getComputedStyle(backdrop).opacity;
+    revealed = true;
+    const faded = new Promise((done) =>
+      setTimeout(done, reducedMotion ? 0 : FADE_MS),
+    );
+
+    // Load the crystal from its markup as an image, then, once the fade is
+    // done, hand it over to the canvas. Its float starts from where the
+    // still one sits.
     let disposed = false;
     const svg = crystal.querySelector("svg");
     if (svg) {
@@ -348,8 +371,7 @@
       );
       const image = new Image();
       image.src = url;
-      image
-        .decode()
+      Promise.all([image.decode(), faded])
         .then(() => {
           if (disposed) return;
           crystalImage = image;
@@ -400,27 +422,35 @@
 <div
   bind:this={scene}
   class={["scene relative isolate overflow-hidden bg-[#05040c]", className]}
-  class:fallback={!smokeReady}
 >
-  <canvas
-    bind:this={smokeCanvas}
-    class="absolute inset-0 size-full transition-opacity duration-700"
-    class:opacity-0={!smokeReady}
-    aria-hidden="true"
-  ></canvas>
-  <canvas
-    bind:this={starCanvas}
-    class="absolute inset-0 size-full"
-    aria-hidden="true"
-  ></canvas>
-  <canvas
-    bind:this={detailCanvas}
-    class="absolute inset-0 size-full"
-    aria-hidden="true"
-  ></canvas>
+  <div
+    bind:this={backdrop}
+    class="backdrop absolute inset-0 transition-opacity duration-700 ease-out motion-reduce:transition-none"
+    class:fallback={smokeFailed}
+    class:opacity-0={!revealed}
+  >
+    <canvas
+      bind:this={smokeCanvas}
+      class="absolute inset-0 size-full"
+      class:invisible={smokeFailed}
+      aria-hidden="true"
+    ></canvas>
+    <canvas
+      bind:this={starCanvas}
+      class="absolute inset-0 size-full"
+      aria-hidden="true"
+    ></canvas>
+    <canvas
+      bind:this={detailCanvas}
+      class="absolute inset-0 size-full"
+      aria-hidden="true"
+    ></canvas>
+  </div>
+  <!-- Placed and lit with utilities, not this component's styles, which
+       arrive after the first paint. The glow matches `GLOWS`. -->
   <div
     bind:this={crystal}
-    class="crystal absolute top-1/2 left-1/2 h-[54%]"
+    class="absolute top-1/2 left-1/2 h-[54%] -translate-1/2 [filter:drop-shadow(0_0_1.25rem_rgb(255_47_79/0.6))_drop-shadow(0_0_3.5rem_rgb(255_47_79/0.3))]"
     class:invisible={crystalDrawn}
     aria-hidden="true"
   >
@@ -430,16 +460,9 @@
 
 <style>
   /* Without WebGL, a still glow in the smoke's colors. */
-  .scene.fallback {
+  .backdrop.fallback {
     background:
       radial-gradient(30% 45% at 50% 22%, rgb(150 40 200 / 0.55), transparent),
-      radial-gradient(45% 45% at 50% 60%, rgb(240 140 50 / 0.45), transparent),
-      #05040c;
-  }
-
-  .crystal {
-    translate: -50% -50%;
-    filter: drop-shadow(0 0 1.25rem rgb(255 47 79 / 0.6))
-      drop-shadow(0 0 3.5rem rgb(255 47 79 / 0.3));
+      radial-gradient(45% 45% at 50% 60%, rgb(240 140 50 / 0.45), transparent);
   }
 </style>
