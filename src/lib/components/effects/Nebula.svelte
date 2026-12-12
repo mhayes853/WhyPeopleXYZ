@@ -7,13 +7,20 @@
   the sky a little: the canvas extends past the screen, and between redraws
   it slides with the page.
 
-  Without WebGL the canvas stays hidden and the body's CSS background shows.
+  It's set up through the startup queue (`startup.ts`), behind what's on
+  screen, and fades in once its shader is ready. Without WebGL the canvas
+  stays hidden and the body's CSS background shows.
   The clouds hold still for people who prefer reduced motion.
 -->
 <script lang="ts">
   import { onMount } from "svelte";
   import { onFrame } from "./frame-clock.ts";
-  import { createFullscreenShader } from "./gl.ts";
+  import {
+    fit,
+    prepareFullscreenShader,
+    type FullscreenShader,
+  } from "./gl.ts";
+  import { enqueue } from "./startup.ts";
   import FRAGMENT from "./shaders/nebula.frag.glsl?raw";
 
   let {
@@ -36,10 +43,35 @@
   let canvas: HTMLCanvasElement;
   let ready = $state(false);
 
+  /** Sizes the canvas to the window, with its margins. */
+  const fitCanvas = () =>
+    fit(
+      canvas,
+      Math.max(1, Math.round(window.innerWidth * SCALE)),
+      Math.max(1, Math.round((window.innerHeight + MARGIN * 2) * SCALE)),
+    );
+
   onMount(() => {
-    const shader = createFullscreenShader(canvas, FRAGMENT, { alpha: false });
-    if (!shader) return;
-    const { gl, uniform, draw } = shader;
+    fitCanvas();
+    const prepared = prepareFullscreenShader(canvas, FRAGMENT, {
+      alpha: false,
+    });
+    const setup = new AbortController();
+    let stop = () => {};
+    enqueue("backdrop", prepared.steps, setup.signal).then((done) => {
+      if (done && !setup.signal.aborted && prepared.shader) {
+        stop = start(prepared.shader);
+      }
+    });
+    return () => {
+      setup.abort();
+      stop();
+      prepared.dispose();
+    };
+  });
+
+  /** Draws the sky and keeps it moving. Returns a function to stop it. */
+  const start = ({ gl, uniform, draw }: FullscreenShader) => {
     ready = true;
 
     const reducedMotion = window.matchMedia(
@@ -66,15 +98,8 @@
       canvas.style.transform = "";
     };
 
-    const resize = () => {
-      canvas.width = Math.max(1, Math.round(window.innerWidth * SCALE));
-      canvas.height = Math.max(
-        1,
-        Math.round((window.innerHeight + MARGIN * 2) * SCALE),
-      );
-    };
 
-    resize();
+    fitCanvas();
     render(40);
     // Redraw on the next frame once the sky has slid through half its
     // margin, so a fast scroll doesn't reach the edge.
@@ -93,7 +118,7 @@
     };
 
     const onResize = () => {
-      resize();
+      fitCanvas();
       render(reducedMotion ? 40 : performance.now() / 1000 - epoch);
     };
     window.addEventListener("resize", onResize);
@@ -105,9 +130,8 @@
       stop?.();
       window.removeEventListener("resize", onResize);
       window.removeEventListener("scroll", onScroll);
-      shader.dispose();
     };
-  });
+  };
 </script>
 
 <canvas
