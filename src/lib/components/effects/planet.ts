@@ -4,9 +4,11 @@
  * The planet and the fine dust of its belt are drawn by a WebGL shader; the
  * rocks of the belt are pre-shaded sprites drawn on a 2D canvas above it.
  * Both share one geometry, in the CSS pixels of the backdrop they fill.
+ * Each is set up in steps for the startup queue (`startup.ts`).
  */
-import { createFullscreenShader } from "./gl.ts";
-import { paintRock, random, spriteSizes, type Lighting } from "./rocks.ts";
+import { prepareFullscreenShader } from "./gl.ts";
+import { random, spriteSteps, type Lighting } from "./rocks.ts";
+import { alone } from "./startup.ts";
 import PLANET_FRAGMENT from "./shaders/planet.frag.glsl?raw";
 import SURFACE_FRAGMENT from "./shaders/planet-surface.frag.glsl?raw";
 
@@ -74,44 +76,65 @@ const inPlanetShadow = (x: number, y: number, z: number) => {
   return b < 0 && b * b > c;
 };
 
-/** Draws the planet and its belt's dust. */
-export const createPlanetRenderer = (canvas: HTMLCanvasElement) => {
-  const shader = createFullscreenShader(canvas, PLANET_FRAGMENT, {
-    alpha: true,
-    premultipliedAlpha: true,
-  });
-  if (!shader) return null;
-  const { gl, uniform, draw } = shader;
+export type PlanetRenderer = {
+  render: (planet: PlanetGeometry, scale: number, seconds: number) => void;
+};
+
+/**
+ * Sets up the planet and its belt's dust: `steps` for the startup queue,
+ * then `renderer` once they're done.
+ */
+export const preparePlanet = (canvas: HTMLCanvasElement) => {
+  const prepared = prepareFullscreenShader(
+    canvas,
+    PLANET_FRAGMENT,
+    { alpha: true, premultipliedAlpha: true },
+    { extras: [SURFACE_FRAGMENT] },
+  );
+  let renderer: PlanetRenderer | null = null;
+
   // The cloud noise turns with the planet but never changes, so it's
-  // worked out once here rather than for every pixel of every frame.
-  const surface = shader.bake(SURFACE_FRAGMENT, SURFACE_WIDTH, SURFACE_HEIGHT);
-  if (!surface) {
-    shader.dispose();
-    return null;
-  }
-  gl.activeTexture(gl.TEXTURE0);
-  gl.bindTexture(gl.TEXTURE_2D, surface);
-  gl.uniform1i(uniform("uSurface"), 0);
-  gl.uniform3f(uniform("uLight"), ...LIGHT);
-  gl.uniformMatrix3fv(uniform("uBelt"), false, BELT.flat());
-  gl.uniform2f(uniform("uBeltRadii"), BELT_INNER, BELT_OUTER);
+  // worked out once here rather than for every pixel of every frame. It's
+  // a large texture, so it's baked as an `alone` step.
+  const bakeSurface = alone(() => {
+    const shader = prepared.shader!;
+    const { gl, uniform, draw } = shader;
+    const surface = shader.bake(
+      SURFACE_FRAGMENT,
+      SURFACE_WIDTH,
+      SURFACE_HEIGHT,
+    );
+    if (!surface) return "fail";
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, surface);
+    gl.uniform1i(uniform("uSurface"), 0);
+    gl.uniform3f(uniform("uLight"), ...LIGHT);
+    gl.uniformMatrix3fv(uniform("uBelt"), false, BELT.flat());
+    gl.uniform2f(uniform("uBeltRadii"), BELT_INNER, BELT_OUTER);
+    renderer = {
+      render: (planet, scale, seconds) => {
+        gl.uniform2f(
+          uniform("uResolution"),
+          gl.drawingBufferWidth,
+          gl.drawingBufferHeight,
+        );
+        gl.uniform1f(uniform("uScale"), scale);
+        gl.uniform2f(uniform("uCenter"), planet.x, planet.y);
+        gl.uniform1f(uniform("uRadius"), planet.radius);
+        gl.uniform1f(uniform("uTime"), seconds);
+        gl.clearColor(0, 0, 0, 0);
+        gl.clear(gl.COLOR_BUFFER_BIT);
+        draw();
+      },
+    };
+  });
 
   return {
-    render: (planet: PlanetGeometry, scale: number, seconds: number) => {
-      gl.uniform2f(
-        uniform("uResolution"),
-        gl.drawingBufferWidth,
-        gl.drawingBufferHeight,
-      );
-      gl.uniform1f(uniform("uScale"), scale);
-      gl.uniform2f(uniform("uCenter"), planet.x, planet.y);
-      gl.uniform1f(uniform("uRadius"), planet.radius);
-      gl.uniform1f(uniform("uTime"), seconds);
-      gl.clearColor(0, 0, 0, 0);
-      gl.clear(gl.COLOR_BUFFER_BIT);
-      draw();
+    steps: [...prepared.steps, bakeSurface],
+    get renderer() {
+      return renderer;
     },
-    dispose: shader.dispose,
+    dispose: prepared.dispose,
   };
 };
 
@@ -142,13 +165,19 @@ type Rock = {
 const SPRITE_COUNT = 28;
 const SPRITE_SIZE = 96;
 
-/** Lays out the belt's rocks and draws them as they orbit. */
+/**
+ * Lays out the belt's rocks and draws them as they orbit. Its `steps` paint
+ * the rocks' sprites, one each, and must be done before it draws.
+ */
 export const createAsteroidBelt = (canvas: HTMLCanvasElement) => {
   const ctx = canvas.getContext("2d");
   if (!ctx) return null;
 
-  const sprites = Array.from({ length: SPRITE_COUNT }, (_, i) =>
-    spriteSizes(paintRock(SPRITE_SIZE, 1000 + i * 7919, ROCK_LIGHTING)),
+  const { sprites, steps } = spriteSteps(
+    SPRITE_COUNT,
+    SPRITE_SIZE,
+    1000,
+    ROCK_LIGHTING,
   );
 
   // Kept sorted far to near. The rocks move so little between frames that
@@ -262,5 +291,5 @@ export const createAsteroidBelt = (canvas: HTMLCanvasElement) => {
     ctx.globalAlpha = 1;
   };
 
-  return { layout, draw };
+  return { steps, layout, draw };
 };

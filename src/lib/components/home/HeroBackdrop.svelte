@@ -10,20 +10,27 @@
   `data-burst-origin` (the portrait) sits when the page is scrolled to the
   top, measured on mount and whenever the layout changes. It is drawn with
   WebGL; without it, only the site's nebula and stars show. Both turn slowly
-  enough that they redraw 20 times a second.
+  enough that they redraw 20 times a second. They're set up through the
+  startup queue (`startup.ts`), the planet's shaders and the rocks' sprites
+  side by side, and fade in once both are ready.
 -->
 <script lang="ts">
   import { onMount } from "svelte";
   import { onFrame } from "#lib/components/effects/frame-clock.ts";
+  import { fit } from "#lib/components/effects/gl.ts";
   import {
     createAsteroidBelt,
-    createPlanetRenderer,
+    preparePlanet,
     type PlanetGeometry,
+    type PlanetRenderer,
   } from "#lib/components/effects/planet.ts";
+  import { enqueue } from "#lib/components/effects/startup.ts";
 
   // A fixed starting point, so each visit opens the same way: the belt in
   // place and the planet's largest storm turning into view.
   const START = 250;
+  // The planet is drawn at up to this many device pixels per CSS pixel.
+  const PLANET_MAX_SCALE = 1.5;
   // How far the planet darkens once the page has scrolled most of a screen.
   const SCROLLED_BRIGHTNESS = 0.42;
 
@@ -43,10 +50,36 @@
 
   onMount(() => {
     const target = document.querySelector<HTMLElement>("[data-burst-origin]");
-    const planet = createPlanetRenderer(planetCanvas);
     const belt = createAsteroidBelt(rockCanvas);
-    if (!target || !planet || !belt) return;
+    if (!target || !belt) return;
+    // Sized before its context is created; see `fit`.
+    const box = backdrop.getBoundingClientRect();
+    const scale = Math.min(window.devicePixelRatio || 1, PLANET_MAX_SCALE);
+    fit(planetCanvas, box.width * scale, box.height * scale);
+    const prepared = preparePlanet(planetCanvas);
+    const setup = new AbortController();
+    let stop = () => {};
+    Promise.all([
+      enqueue("visible", prepared.steps, setup.signal),
+      enqueue("visible", belt.steps, setup.signal),
+    ]).then(([planetReady, beltReady]) => {
+      if (planetReady && beltReady) {
+        stop = start(target, prepared.renderer!, belt);
+      }
+    });
+    return () => {
+      setup.abort();
+      stop();
+      prepared.dispose();
+    };
+  });
 
+  /** Places the scene and sets it turning. Returns a function to stop it. */
+  const start = (
+    target: HTMLElement,
+    planet: PlanetRenderer,
+    belt: NonNullable<ReturnType<typeof createAsteroidBelt>>,
+  ) => {
     const reducedMotion = window.matchMedia(
       "(prefers-reduced-motion: reduce)",
     ).matches;
@@ -106,10 +139,9 @@
         width = outer.width;
         height = outer.height;
         const dpr = window.devicePixelRatio || 1;
-        planetScale = Math.min(dpr, 1.5);
+        planetScale = Math.min(dpr, PLANET_MAX_SCALE);
         rockScale = Math.min(dpr, 2);
-        planetCanvas.width = Math.round(width * planetScale);
-        planetCanvas.height = Math.round(height * planetScale);
+        fit(planetCanvas, width * planetScale, height * planetScale);
         rockCanvas.width = Math.round(width * rockScale);
         rockCanvas.height = Math.round(height * rockScale);
         belt.layout(width);
@@ -139,9 +171,8 @@
       stop?.();
       resizeObserver.disconnect();
       window.removeEventListener("scroll", onScroll);
-      planet.dispose();
     };
-  });
+  };
 </script>
 
 <div

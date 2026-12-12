@@ -3,6 +3,8 @@
  * images: the home page's asteroid belt and the rocks around the crystal.
  */
 
+import type { Step } from "./startup.ts";
+
 type Vec3 = [number, number, number];
 
 export type Lighting = {
@@ -167,4 +169,21 @@ export const spriteSizes = (sprite: HTMLCanvasElement) => {
     sizes.unshift(smaller);
   }
   return sizes;
+};
+
+/**
+ * Steps for the startup queue that paint `count` rock sprites, one each,
+ * into the returned `sprites`, each in all its sizes.
+ */
+export const spriteSteps = (
+  count: number,
+  size: number,
+  seed: number,
+  lighting: Lighting,
+) => {
+  const sprites: HTMLCanvasElement[][] = [];
+  const steps: Step[] = Array.from({ length: count }, (_, i) => () => {
+    sprites[i] = spriteSizes(paintRock(size, seed + i * 7919, lighting));
+  });
+  return { sprites, steps };
 };
