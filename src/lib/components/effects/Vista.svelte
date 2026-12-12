@@ -25,6 +25,11 @@
   a second on a small canvas over the needle, hiding the backs of the
   rings where the mast stands in front of them.
 
+  The ground's worker starts as soon as the view is added. The sky and the
+  rings are set up through the startup queue (`startup.ts`), so the page
+  keeps moving while their shaders are prepared, and the view fades in
+  once the sky is ready.
+
   Without WebGL only the body's CSS background shows. The clouds hold
   still for people who prefer reduced motion.
 -->
@@ -37,8 +42,15 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { onFrame } from "./frame-clock.ts";
-  import { createFullscreenShader, type Pass } from "./gl.ts";
+  import {
+    createFullscreenShader,
+    fit,
+    prepareFullscreenShader,
+    type FullscreenShader,
+    type Pass,
+  } from "./gl.ts";
   import { holdUntil } from "./settle.ts";
+  import { alone, enqueue, opens } from "./startup.ts";
   import LAND from "./shaders/vista-land.frag.glsl?raw";
   import SKY from "./shaders/vista-sky.frag.glsl?raw";
   import HEAPS from "./shaders/vista-heaps.frag.glsl?raw";
@@ -81,36 +93,41 @@
   let landReady = $state(false);
 
   onMount(() => {
-    let sky = createFullscreenShader(skyCanvas, SKY, { alpha: false });
-    let heaps: Pass | null = null;
-    if (sky) {
-      const { gl, uniform, bake, pass } = sky;
-      const noise = bake(NOISE, NOISE_SIZE, NOISE_SIZE, { tile: true });
-      heaps = noise && pass(HEAPS);
-      if (noise && heaps) {
-        // The heaps' pass reads the noise on unit 0 too.
-        gl.activeTexture(gl.TEXTURE0);
-        gl.bindTexture(gl.TEXTURE_2D, noise);
-        gl.uniform1i(uniform("uNoise"), 0);
-        gl.activeTexture(gl.TEXTURE1);
-        gl.bindTexture(gl.TEXTURE_2D, heaps.texture);
-        gl.uniform1i(uniform("uHeaps"), 1);
-        gl.activeTexture(gl.TEXTURE0);
-      } else {
-        sky.dispose();
-        sky = null;
-      }
-    }
-    if (!sky) return;
     const landContext = landCanvas.getContext("2d");
-    if (!landContext) {
-      sky.dispose();
-      return;
-    }
+    if (!landContext) return;
 
-    const rings = createFullscreenShader(ringsCanvas, RINGS, {
+    // Set by the startup queue once they're ready.
+    let sky: FullscreenShader | null = null;
+    let heaps: Pass | null = null;
+    let rings: FullscreenShader | null = null;
+    const preparedSky = prepareFullscreenShader(
+      skyCanvas,
+      SKY,
+      { alpha: false },
+      [NOISE, HEAPS],
+    );
+    const preparedRings = prepareFullscreenShader(ringsCanvas, RINGS, {
       alpha: true,
       premultipliedAlpha: true,
+    });
+    // The sky's noise and the heaps' texture, in a frame of their own.
+    const skyTextures = alone(() => {
+      const shader = preparedSky.shader;
+      if (!shader) return "fail";
+      const { gl, uniform, bake, pass } = shader;
+      const noise = bake(NOISE, NOISE_SIZE, NOISE_SIZE, { tile: true });
+      const heapsPass = noise && pass(HEAPS);
+      if (!heapsPass) return "fail";
+      // The heaps' pass reads the noise on unit 0 too.
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, noise);
+      gl.uniform1i(uniform("uNoise"), 0);
+      gl.activeTexture(gl.TEXTURE1);
+      gl.bindTexture(gl.TEXTURE_2D, heapsPass.texture);
+      gl.uniform1i(uniform("uHeaps"), 1);
+      gl.activeTexture(gl.TEXTURE0);
+      sky = shader;
+      heaps = heapsPass;
     });
 
     // The light between pages waits for the first picture of the ground.
@@ -262,9 +279,10 @@
 
     let width = 0;
     let height = 0;
-    const resize = () => {
+    /** Sizes the canvases to the screen. Returns whether its size changed. */
+    const size = () => {
       const box = landCanvas.getBoundingClientRect();
-      if (box.width === width && box.height === height) return;
+      if (box.width === width && box.height === height) return false;
       width = box.width;
       height = box.height;
       skyScreen = {
@@ -272,10 +290,13 @@
         height: Math.max(1, Math.round(height * SKY_SCALE)),
       };
       heapsTime = -Infinity;
-      skyCanvas.width = skyScreen.width;
-      skyCanvas.height = Math.max(
-        1,
-        Math.round(skyScreen.height * (HORIZON + SKY_BELOW_HORIZON)),
+      fit(
+        skyCanvas,
+        skyScreen.width,
+        Math.max(
+          1,
+          Math.round(skyScreen.height * (HORIZON + SKY_BELOW_HORIZON)),
+        ),
       );
       skyCanvas.style.height = `${(skyCanvas.height / skyScreen.height) * 100}%`;
       const dpr = Math.min(window.devicePixelRatio || 1, MAX_DPR);
@@ -288,10 +309,13 @@
       // hides the rings' backs exactly where it's drawn.
       const ratio = wanted.width / width;
       const left = Math.round(towerX * width - (RINGS_WIDTH * height) / 2);
-      ringsCanvas.width = Math.max(1, Math.round(RINGS_WIDTH * height * ratio));
-      ringsCanvas.height = Math.max(
-        1,
-        Math.round((HORIZON - RINGS_ABOVE_HORIZON) * height * ratio),
+      fit(
+        ringsCanvas,
+        Math.max(1, Math.round(RINGS_WIDTH * height * ratio)),
+        Math.max(
+          1,
+          Math.round((HORIZON - RINGS_ABOVE_HORIZON) * height * ratio),
+        ),
       );
       ringsCanvas.style.left = `${left}px`;
       ringsCanvas.style.width = `${ringsCanvas.width / ratio}px`;
@@ -300,30 +324,68 @@
         x: towerX * wanted.width - left * ratio,
         y: ringsCanvas.height - HORIZON * wanted.height,
       };
+      return true;
+    };
+    const resize = () => {
+      if (!size()) return;
       renderLand();
       const seconds = performance.now() / 1000 - epoch;
       renderSky(seconds);
       renderRings(seconds);
     };
+    // Sized before their contexts are created; see `fit`.
+    size();
 
-    resize();
-    ready = true;
-    const stop = reducedMotion
-      ? undefined
-      : onFrame((now) => {
-          renderSky(now / 1000 - epoch);
-          renderRings(now / 1000 - epoch);
-        }, 1);
+    const setup = new AbortController();
     const observer = new ResizeObserver(resize);
-    observer.observe(landCanvas);
+    let stop: (() => void) | undefined;
+    enqueue("visible", [...preparedSky.steps, skyTextures], setup.signal).then(
+      (done) => {
+        if (setup.signal.aborted) return;
+        if (!done) {
+          // No sky, so no view: the body's CSS background shows.
+          worker?.terminate();
+          worker = null;
+          landShown();
+          return;
+        }
+        renderSky(performance.now() / 1000 - epoch);
+        ready = true;
+        if (!reducedMotion) {
+          stop = onFrame((now) => {
+            renderSky(now / 1000 - epoch);
+            renderRings(now / 1000 - epoch);
+          }, 1);
+        }
+      },
+    );
+    enqueue("visible", preparedRings.steps, setup.signal).then((done) => {
+      if (!done || setup.signal.aborted) return;
+      rings = preparedRings.shader;
+      renderRings(performance.now() / 1000 - epoch);
+    });
+    // Starts the ground in its worker once the sky and rings have their
+    // contexts, which would otherwise wait while the GPU process prepares
+    // the ground's shader. The sky and rings draw once they're ready.
+    enqueue(
+      "visible",
+      [
+        opens(() => {
+          renderLand();
+          observer.observe(landCanvas);
+        }),
+      ],
+      setup.signal,
+    );
 
     return () => {
+      setup.abort();
       landShown();
       stop?.();
       observer.disconnect();
       worker?.terminate();
-      sky?.dispose();
-      rings?.dispose();
+      preparedSky.dispose();
+      preparedRings.dispose();
     };
   });
 </script>

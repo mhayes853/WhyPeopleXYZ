@@ -12,10 +12,15 @@
   slowly to need that, so they have their own canvas, redrawn 10 times a
   second. It all runs only while the scene is on screen.
 
+  It's set up through the startup queue (`startup.ts`), after the page's
+  backgrounds, so the home page can prepare its crystal dialog without
+  holding anything up; once the scene is on screen, as when the dialog
+  opens or on the About page, its setup moves to the front.
+
   The crystal is also in the markup, still, so it's in place from the
   first paint. The page's script, and this component's own stylesheet,
   load after that, so it's placed and lit with utility classes from the
-  site's stylesheet instead. Once the script runs, the smoke, stars and
+  site's stylesheet instead. Once it's set up, the smoke, stars and
   rocks fade in around it together, and when that's done the canvas takes
   the crystal over and starts it floating. It isn't floated with CSS: a
   CSS animation makes the browser update styles on every frame the
@@ -27,13 +32,18 @@
   import { onMount } from "svelte";
   import CrystalLogo from "./CrystalLogo.svelte";
   import { onFrame } from "./effects/frame-clock.ts";
-  import { createFullscreenShader } from "./effects/gl.ts";
+  import {
+    fit,
+    prepareFullscreenShader,
+    type FullscreenShader,
+  } from "./effects/gl.ts";
   import {
     paintRock,
     random,
     spriteSizes,
     type Lighting,
   } from "./effects/rocks.ts";
+  import { alone, enqueue, hurry, type Step } from "./effects/startup.ts";
   import NOISE from "./effects/shaders/tiled-noise.frag.glsl?raw";
   import FRAGMENT from "./effects/shaders/crystal-smoke.frag.glsl?raw";
 
@@ -106,32 +116,81 @@
 
   type Star = { x: number; y: number; radius: number; alpha: number; twinkle: number };
 
+  /** Sizes the smoke's canvas for a scene `width` x `height`. */
+  const fitSmoke = (width: number, height: number) =>
+    fit(
+      smokeCanvas,
+      Math.max(1, Math.round(width * SMOKE_SCALE)),
+      Math.max(1, Math.round(height * SMOKE_SCALE)),
+    );
+
   onMount(() => {
+    fitSmoke(scene.clientWidth, scene.clientHeight);
+    const prepared = prepareFullscreenShader(
+      smokeCanvas,
+      FRAGMENT,
+      { alpha: false },
+      [NOISE],
+    );
+    const bakeNoise = alone(() => {
+      const shader = prepared.shader;
+      if (!shader) return "fail";
+      const { gl, uniform, bake } = shader;
+      const noise = bake(NOISE, NOISE_SIZE, NOISE_SIZE, { tile: true });
+      if (!noise) return "fail";
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, noise);
+      gl.uniform1i(uniform("uNoise"), 0);
+    });
+    const sprites: HTMLCanvasElement[][] = [];
+    const paintSprites: Step[] = Array.from(
+      { length: ROCK_SPRITES },
+      (_, i) => () => {
+        sprites[i] = spriteSizes(paintRock(96, 4001 + i * 7919, CRYSTAL_LIGHT));
+      },
+    );
+
+    const setup = new AbortController();
+    const smokeSetup = enqueue(
+      "hidden",
+      [...prepared.steps, bakeNoise],
+      setup.signal,
+    );
+    const spritesSetup = enqueue("hidden", paintSprites, setup.signal);
+    const onScreen = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) hurry(smokeSetup, spritesSetup);
+    });
+    onScreen.observe(scene);
+
+    let stop = () => {};
+    Promise.all([smokeSetup, spritesSetup]).then(([smokeDone, spritesDone]) => {
+      onScreen.disconnect();
+      if (setup.signal.aborted || !spritesDone) return;
+      stop = start(smokeDone ? prepared.shader : null, sprites);
+    });
+    return () => {
+      setup.abort();
+      onScreen.disconnect();
+      stop();
+      prepared.dispose();
+    };
+  });
+
+  /**
+   * Draws the scene, fades it in around the still crystal, and keeps it
+   * moving while it's on screen. Without `shader`, a CSS glow stands in for
+   * the smoke. Returns a function to stop it.
+   */
+  const start = (
+    shader: FullscreenShader | null,
+    sprites: HTMLCanvasElement[][],
+  ) => {
     const reducedMotion = window.matchMedia(
       "(prefers-reduced-motion: reduce)",
     ).matches;
-    let shader = createFullscreenShader(smokeCanvas, FRAGMENT, {
-      alpha: false,
-    });
-    if (shader) {
-      const { gl, uniform, bake } = shader;
-      const noise = bake(NOISE, NOISE_SIZE, NOISE_SIZE, { tile: true });
-      if (noise) {
-        gl.activeTexture(gl.TEXTURE0);
-        gl.bindTexture(gl.TEXTURE_2D, noise);
-        gl.uniform1i(uniform("uNoise"), 0);
-      } else {
-        shader.dispose();
-        shader = null;
-      }
-    }
     smokeFailed = !shader;
     const starCtx = starCanvas.getContext("2d")!;
     const ctx = detailCanvas.getContext("2d")!;
-
-    const sprites = Array.from({ length: ROCK_SPRITES }, (_, i) =>
-      spriteSizes(paintRock(96, 4001 + i * 7919, CRYSTAL_LIGHT)),
-    );
 
     // A soft, warm disc of light for the motes.
     const mote = document.createElement("canvas");
@@ -203,8 +262,7 @@
       width = scene.clientWidth;
       height = scene.clientHeight;
       dpr = Math.min(window.devicePixelRatio || 1, 2);
-      smokeCanvas.width = Math.max(1, Math.round(width * SMOKE_SCALE));
-      smokeCanvas.height = Math.max(1, Math.round(height * SMOKE_SCALE));
+      fitSmoke(width, height);
       for (const canvas of [starCanvas, detailCanvas]) {
         canvas.width = Math.max(1, Math.round(width * dpr));
         canvas.height = Math.max(1, Math.round(height * dpr));
@@ -414,9 +472,8 @@
       stop();
       visibility.disconnect();
       sizing.disconnect();
-      shader?.dispose();
     };
-  });
+  };
 </script>
 
 <div

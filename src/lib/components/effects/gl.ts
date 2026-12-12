@@ -1,12 +1,14 @@
 /**
  * Small helpers shared by the WebGL backgrounds: compiling a full-screen
- * fragment shader, baking patterns that never change into textures, and
- * keeping a texture that another shader redraws now and then.
+ * fragment shader, all at once or in steps for the startup queue, baking
+ * patterns that never change into textures, and keeping a texture that
+ * another shader redraws now and then.
  * The shaders themselves live in `./shaders`.
  */
 
 import NOISE from "./shaders/noise.glsl?raw";
 import VERTEX_SHADER from "./shaders/fullscreen.vert.glsl?raw";
+import { opening, type Step } from "./startup.ts";
 
 export type FullscreenShader = {
   gl: WebGLRenderingContext;
@@ -49,17 +51,66 @@ export type Pass = {
   ) => void;
 };
 
-const compile = (gl: WebGLRenderingContext, type: number, source: string) => {
-  const shader = gl.createShader(type);
-  if (!shader) return null;
-  gl.shaderSource(shader, source);
-  gl.compileShader(shader);
-  if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
-    console.warn(gl.getShaderInfoLog(shader));
-    gl.deleteShader(shader);
-    return null;
-  }
-  return shader;
+/** A fragment shader and the program it's linked into. */
+type Linking = { program: WebGLProgram; fragment: WebGLShader };
+
+const contextFor = (
+  canvas: HTMLCanvasElement | OffscreenCanvas,
+  attributes: WebGLContextAttributes,
+) =>
+  canvas.getContext("webgl", {
+    antialias: false,
+    depth: false,
+    stencil: false,
+    powerPreference: "low-power",
+    ...attributes,
+  }) as WebGLRenderingContext | null;
+
+/**
+ * Starts compiling and linking a fragment shader with the shared vertex
+ * shader, without waiting for either. The noise functions are prepended,
+ * since GLSL has no includes.
+ */
+const startLinking = (
+  gl: WebGLRenderingContext,
+  vertex: WebGLShader,
+  source: string,
+): Linking | null => {
+  const highp =
+    (gl.getShaderPrecisionFormat(gl.FRAGMENT_SHADER, gl.HIGH_FLOAT)
+      ?.precision ?? 0) > 0;
+  const fragment = gl.createShader(gl.FRAGMENT_SHADER);
+  const program = gl.createProgram();
+  if (!fragment || !program) return null;
+  gl.shaderSource(
+    fragment,
+    `precision ${highp ? "highp" : "mediump"} float;\n${NOISE}\n${source}`,
+  );
+  gl.compileShader(fragment);
+  gl.attachShader(program, vertex);
+  gl.attachShader(program, fragment);
+  gl.linkProgram(program);
+  return { program, fragment };
+};
+
+/** The linked program, waiting for it if it isn't ready, or `null`. */
+const finishLinking = (gl: WebGLRenderingContext, linking: Linking) => {
+  if (gl.getProgramParameter(linking.program, gl.LINK_STATUS)) return linking;
+  console.warn(
+    gl.getShaderInfoLog(linking.fragment) ||
+      gl.getProgramInfoLog(linking.program),
+  );
+  gl.deleteProgram(linking.program);
+  gl.deleteShader(linking.fragment);
+  return null;
+};
+
+const startVertex = (gl: WebGLRenderingContext) => {
+  const vertex = gl.createShader(gl.VERTEX_SHADER);
+  if (!vertex) return null;
+  gl.shaderSource(vertex, VERTEX_SHADER);
+  gl.compileShader(vertex);
+  return vertex;
 };
 
 /**
@@ -67,47 +118,159 @@ const compile = (gl: WebGLRenderingContext, type: number, source: string) => {
  * functions in `noise.glsl` are prepended, since GLSL has no includes. The
  * canvas can be an offscreen one, in a worker. Returns `null` when WebGL
  * isn't available, so callers can leave the CSS fallback.
+ *
+ * This holds up the page while the shader is prepared; effects on the page
+ * use `prepareFullscreenShader` instead.
  */
 export const createFullscreenShader = (
   canvas: HTMLCanvasElement | OffscreenCanvas,
   fragmentSource: string,
   attributes: WebGLContextAttributes,
 ): FullscreenShader | null => {
-  const gl = canvas.getContext("webgl", {
-    antialias: false,
-    depth: false,
-    stencil: false,
-    powerPreference: "low-power",
-    ...attributes,
-  }) as WebGLRenderingContext | null;
+  const gl = contextFor(canvas, attributes);
   if (!gl) return null;
+  const vertex = startVertex(gl);
+  return vertex && build(gl, vertex, fragmentSource, new Map());
+};
 
-  const highp =
-    (gl.getShaderPrecisionFormat(gl.FRAGMENT_SHADER, gl.HIGH_FLOAT)
-      ?.precision ?? 0) > 0;
-  const vertex = compile(gl, gl.VERTEX_SHADER, VERTEX_SHADER);
-  if (!vertex) return null;
+/**
+ * Sizes a canvas, unless it's already that size. Setting a WebGL canvas's
+ * size, even to the same size, makes a new drawing buffer, which waits for
+ * the GPU process; so WebGL canvases are sized before their context is
+ * created, and only resized when the size changes.
+ */
+export const fit = (
+  canvas: HTMLCanvasElement,
+  width: number,
+  height: number,
+) => {
+  if (canvas.width !== width) canvas.width = width;
+  if (canvas.height !== height) canvas.height = height;
+};
 
+export type PreparedShader = {
+  /** The steps that set the shader up, for the startup queue. */
+  steps: Step[];
+  /** The shader, once the steps are done; `null` before or if they fail. */
+  readonly shader: FullscreenShader | null;
+  /** Lets go of the shader, or of whatever of it has been set up. */
+  dispose: () => void;
+};
+
+/**
+ * Sets up the same shader as `createFullscreenShader`, in steps for the
+ * startup queue (`startup.ts`): creating the context, which runs alone in
+ * its frame; starting the shaders; waiting for the browser to prepare them;
+ * and finishing. Where the browser supports `KHR_parallel_shader_compile`,
+ * it prepares them in the background and the waiting step only checks;
+ * elsewhere the waiting happens when finishing, as before, but in a frame
+ * of its own. `extras` are the shaders the effect will `bake` or `pass`
+ * with, prepared alongside the main one.
+ */
+export const prepareFullscreenShader = (
+  canvas: HTMLCanvasElement | OffscreenCanvas,
+  fragmentSource: string,
+  attributes: WebGLContextAttributes,
+  extras: string[] = [],
+): PreparedShader => {
+  let gl: WebGLRenderingContext | null = null;
+  let parallel: { COMPLETION_STATUS_KHR: number } | null = null;
+  let vertex: WebGLShader | null = null;
+  const started = new Map<string, Linking | null>();
+  let shader: FullscreenShader | null = null;
+  let disposed = false;
+
+  const steps: Step[] = [
+    opening(() => {
+      gl = contextFor(canvas, attributes);
+      if (!gl) return "fail";
+      parallel = gl.getExtension("KHR_parallel_shader_compile");
+    }),
+    () => {
+      if (!gl) return "fail";
+      vertex = startVertex(gl);
+      if (!vertex) return "fail";
+      for (const source of [fragmentSource, ...extras]) {
+        started.set(source, startLinking(gl, vertex, source));
+      }
+    },
+    () => {
+      if (!gl || !parallel) return "done";
+      for (const linking of started.values()) {
+        const ready =
+          !linking ||
+          gl.getProgramParameter(
+            linking.program,
+            parallel.COMPLETION_STATUS_KHR,
+          );
+        if (!ready) {
+          return "wait";
+        }
+      }
+    },
+    () => {
+      if (!gl || !vertex) return "fail";
+      shader = build(gl, vertex, fragmentSource, started);
+      return shader ? "done" : "fail";
+    },
+  ];
+
+  return {
+    steps,
+    get shader() {
+      return shader;
+    },
+    dispose: () => {
+      if (disposed) return;
+      disposed = true;
+      if (shader) {
+        shader.dispose();
+        return;
+      }
+      for (const linking of started.values()) {
+        if (!linking) continue;
+        gl?.deleteProgram(linking.program);
+        gl?.deleteShader(linking.fragment);
+      }
+      if (vertex) gl?.deleteShader(vertex);
+      gl?.getExtension("WEBGL_lose_context")?.loseContext();
+    },
+  };
+};
+
+/**
+ * Builds the shader from its context and vertex shader, finishing the
+ * programs in `started` as they're needed and linking any others.
+ */
+const build = (
+  gl: WebGLRenderingContext,
+  vertex: WebGLShader,
+  fragmentSource: string,
+  started: Map<string, Linking | null>,
+): FullscreenShader | null => {
   const link = (source: string) => {
-    const fragment = compile(
-      gl,
-      gl.FRAGMENT_SHADER,
-      `precision ${highp ? "highp" : "mediump"} float;\n${NOISE}\n${source}`,
-    );
-    const program = gl.createProgram();
-    if (!fragment || !program) return null;
-    gl.attachShader(program, vertex);
-    gl.attachShader(program, fragment);
-    gl.linkProgram(program);
-    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
-      console.warn(gl.getProgramInfoLog(program));
-      return null;
+    const linking = started.has(source)
+      ? started.get(source)
+      : startLinking(gl, vertex, source);
+    started.delete(source);
+    return linking ? finishLinking(gl, linking) : null;
+  };
+  // Shaders that were started but are never used.
+  const unused = () => {
+    for (const linking of started.values()) {
+      if (!linking) continue;
+      gl.deleteProgram(linking.program);
+      gl.deleteShader(linking.fragment);
     }
-    return { program, fragment };
+    started.clear();
   };
 
   const main = link(fragmentSource);
-  if (!main) return null;
+  if (!main) {
+    unused();
+    gl.deleteShader(vertex);
+    return null;
+  }
   const { program, fragment } = main;
   gl.useProgram(program);
 
@@ -178,15 +341,14 @@ export const createFullscreenShader = (
       texture,
       0,
     );
-    const complete =
-      gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
-    if (complete) {
-      gl.useProgram(baker.program);
-      usePosition(baker.program);
-      gl.uniform2f(gl.getUniformLocation(baker.program, "uSize"), width, height);
-      gl.viewport(0, 0, width, height);
-      gl.drawArrays(gl.TRIANGLES, 0, 3);
-    }
+    // An RGBA texture of bytes, within the maximum size, can always be
+    // drawn to in WebGL 1, so the framebuffer isn't checked: checking waits
+    // for the GPU process, which may be busy preparing another shader.
+    gl.useProgram(baker.program);
+    usePosition(baker.program);
+    gl.uniform2f(gl.getUniformLocation(baker.program, "uSize"), width, height);
+    gl.viewport(0, 0, width, height);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
 
     // Back to drawing the main shader to the canvas.
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
@@ -195,10 +357,6 @@ export const createFullscreenShader = (
     usePosition(program);
     gl.deleteProgram(baker.program);
     gl.deleteShader(baker.fragment);
-    if (!complete) {
-      gl.deleteTexture(texture);
-      return null;
-    }
     textures.push(texture);
     return texture;
   };
@@ -301,6 +459,7 @@ export const createFullscreenShader = (
     bake,
     pass,
     dispose: () => {
+      unused();
       for (const texture of textures) gl.deleteTexture(texture);
       for (const framebuffer of framebuffers) gl.deleteFramebuffer(framebuffer);
       for (const linked of programs) {
