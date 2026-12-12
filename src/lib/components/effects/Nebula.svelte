@@ -20,7 +20,8 @@
     prepareFullscreenShader,
     type FullscreenShader,
   } from "./gl.ts";
-  import { enqueue } from "./startup.ts";
+  import NOISE from "./shaders/tiled-noise.frag.glsl?raw";
+  import { alone, enqueue } from "./startup.ts";
   import FRAGMENT from "./shaders/nebula.frag.glsl?raw";
 
   let {
@@ -53,14 +54,26 @@
 
   onMount(() => {
     fitCanvas();
-    const prepared = prepareFullscreenShader(canvas, FRAGMENT, {
-      alpha: false,
+    const prepared = prepareFullscreenShader(
+      canvas,
+      FRAGMENT,
+      { alpha: false },
+      { extras: [NOISE] },
+    );
+    const bakeNoise = alone(() => {
+      const { gl, uniform, bake } = prepared.shader!;
+      const noise = bake(NOISE, 512, 512, { tile: true });
+      if (!noise) return "fail";
+      gl.bindTexture(gl.TEXTURE_2D, noise);
+      gl.uniform1i(uniform("uNoise"), 0);
     });
     const setup = new AbortController();
     let stop = () => {};
-    enqueue("backdrop", prepared.steps, setup.signal).then((done) => {
-      if (done) stop = start(prepared.shader!);
-    });
+    enqueue("backdrop", [...prepared.steps, bakeNoise], setup.signal).then(
+      (done) => {
+        if (done) stop = start(prepared.shader!);
+      },
+    );
     return () => {
       setup.abort();
       stop();

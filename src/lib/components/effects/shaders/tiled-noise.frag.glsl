@@ -1,5 +1,5 @@
-// Fractal noise baked once into a texture that tiles, so the crystal's
-// smoke and the vista's clouds can look it up instead of working out layers
+// Fractal noise baked once into a texture that tiles, so the smoke,
+// daytime clouds and nebula can look it up instead of working out layers
 // of noise for every pixel of every frame. Red, green and blue hold three
 // unrelated patterns of the same fractal noise. hash comes from noise.glsl,
 // which is prepended.
