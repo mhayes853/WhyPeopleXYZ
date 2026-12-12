@@ -51,7 +51,10 @@ if (typeof window !== "undefined") {
  * Plays between the two looks: `cover` hides the screen and resolves once
  * it's hidden, and `reveal` shows it again. Set by the layout.
  */
-let passage: { cover: () => Promise<void>; reveal: () => void } | undefined;
+let passage:
+  | { cover: () => Promise<void>; reveal: () => Promise<void> }
+  | undefined;
+let switching = false;
 
 export const theme = {
   /** The look in use, once the page has started; until then, `undefined`. */
@@ -69,6 +72,9 @@ export const theme = {
 
 /** Switches to the other look, and remembers the choice. */
 export const toggleTheme = async () => {
+  // The veil intercepts clicks, but the focused button can still receive
+  // keyboard input. Let the current transition finish before replaying it.
+  if (switching) return;
   const next: Theme = current === "dark" ? "light" : "dark";
   try {
     localStorage.setItem(KEY, next);
@@ -80,7 +86,12 @@ export const toggleTheme = async () => {
     apply(next);
     return;
   }
-  await passage.cover();
-  apply(next);
-  passage.reveal();
+  switching = true;
+  try {
+    await passage.cover();
+    apply(next);
+    await passage.reveal();
+  } finally {
+    switching = false;
+  }
 };
