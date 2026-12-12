@@ -1,14 +1,15 @@
 <!--
   @component
-  The scene behind the home page: a slowly turning gas giant rising behind
-  the portrait, circled by a belt of dust and orbiting rocks that stretches
-  back across the page.
+  A slowly turning gas giant in the night sky, circled by a belt of dust
+  and orbiting rocks that stretches back across the page.
 
   The planet stays fixed in the viewport while the page, the nebula and the
-  stars scroll past it, dimming a little once content scrolls over it so the
-  text stays readable. It is placed where the element marked
-  `data-burst-origin` (the portrait) sits when the page is scrolled to the
-  top, measured on mount and whenever the layout changes. It is drawn with
+  stars scroll past it. On the home page it rises behind the portrait (the
+  element marked `data-burst-origin`), placed where the portrait sits when
+  the page is scrolled to the top, and dims a little once content scrolls
+  over it so the text stays readable. On an article it rises from the lower
+  right, beside the column of writing, and stays dim behind the writing.
+  It's placed on mount and whenever the layout changes. It is drawn with
   WebGL; without it, only the site's nebula and stars show. Both turn slowly
   enough that they redraw 20 times a second. They're set up through the
   startup queue (`startup.ts`), the planet's shaders and the rocks' sprites
@@ -16,15 +17,17 @@
 -->
 <script lang="ts">
   import { onMount } from "svelte";
-  import { onFrame } from "#lib/components/effects/frame-clock.ts";
-  import { fit } from "#lib/components/effects/gl.ts";
+  import { onFrame } from "./frame-clock.ts";
+  import { fit } from "./gl.ts";
   import {
     createAsteroidBelt,
     preparePlanet,
     type PlanetGeometry,
     type PlanetRenderer,
-  } from "#lib/components/effects/planet.ts";
-  import { enqueue } from "#lib/components/effects/startup.ts";
+  } from "./planet.ts";
+  import { enqueue } from "./startup.ts";
+
+  let { layout = "home" }: { layout?: "home" | "article" } = $props();
 
   // A fixed starting point, so each visit opens the same way: the belt in
   // place and the planet's largest storm turning into view.
@@ -33,6 +36,8 @@
   const PLANET_MAX_SCALE = 1.5;
   // How far the planet darkens once the page has scrolled most of a screen.
   const SCROLLED_BRIGHTNESS = 0.42;
+  // How bright it is beside an article, which is read alongside it.
+  const ARTICLE_BRIGHTNESS = 0.8;
 
   let backdrop: HTMLDivElement;
   let scene: HTMLDivElement;
@@ -44,14 +49,18 @@
   let fadeStart = $state("50%");
   let fadeEnd = $state("100%");
   let fadeFloor = $state(1);
-  // Where the scene dims behind the text column, on wide screens.
+  // Where the scene dims behind the text column, and how far.
   let sideStart = $state("0px");
   let sideEnd = $state("0px");
+  let sideFloor = $state(0.28);
 
   onMount(() => {
-    const target = document.querySelector<HTMLElement>("[data-burst-origin]");
+    const target =
+      layout === "home"
+        ? document.querySelector<HTMLElement>("[data-burst-origin]")
+        : null;
     const belt = createAsteroidBelt(rockCanvas);
-    if (!target || !belt) return;
+    if ((layout === "home" && !target) || !belt) return;
     // Sized before its context is created; see `fit`.
     const box = backdrop.getBoundingClientRect();
     const scale = Math.min(window.devicePixelRatio || 1, PLANET_MAX_SCALE);
@@ -76,7 +85,7 @@
 
   /** Places the scene and sets it turning. Returns a function to stop it. */
   const start = (
-    target: HTMLElement,
+    target: HTMLElement | null,
     planet: PlanetRenderer,
     belt: NonNullable<ReturnType<typeof createAsteroidBelt>>,
   ) => {
@@ -99,8 +108,39 @@
       belt.draw(geometry, width, height, rockScale, t);
     };
 
-    const measure = () => {
-      const outer = backdrop.getBoundingClientRect();
+    /** Beside the column of writing, low on the right. */
+    const placeBesideArticle = (outer: DOMRect) => {
+      // Moving between articles swaps the element, so it's found each time.
+      const column = document.querySelector("article")?.getBoundingClientRect();
+      const columnRight = column ? column.right : outer.width / 2;
+      if (outer.width > 860) {
+        const radius = outer.height * 0.62;
+        geometry = {
+          x: Math.max(columnRight + radius * 0.75, outer.width - radius * 0.32),
+          y: outer.height * 0.92,
+          radius,
+        };
+        sideStart = `${columnRight - 40}px`;
+        sideEnd = `${columnRight + 140}px`;
+        sideFloor = 0.22;
+      } else {
+        // Behind the writing, so just a dim crescent in the corner.
+        const radius = outer.width * 0.55;
+        geometry = {
+          x: outer.width * 0.92,
+          y: outer.height * 0.95,
+          radius,
+        };
+        sideStart = sideEnd = `${outer.width}px`;
+        sideFloor = 0.3;
+      }
+      fadeStart = "0px";
+      fadeEnd = "100%";
+      fadeFloor = 1;
+    };
+
+    /** Rising behind the portrait. */
+    const placeBehindPortrait = (outer: DOMRect, target: HTMLElement) => {
       const portrait = target.getBoundingClientRect();
       // Where the portrait sits in the viewport with the page at the top.
       const top = portrait.top + window.scrollY;
@@ -121,6 +161,7 @@
         const limb = geometry.x - geometry.radius;
         sideStart = `${limb - 200}px`;
         sideEnd = `${limb + 70}px`;
+        sideFloor = 0.28;
       } else {
         // Stacked: the planet frames the portrait from behind, its top just
         // clearing the header.
@@ -134,6 +175,12 @@
         fadeFloor = 0.3;
         sideStart = sideEnd = "0px";
       }
+    };
+
+    const measure = () => {
+      const outer = backdrop.getBoundingClientRect();
+      if (target) placeBehindPortrait(outer, target);
+      else placeBesideArticle(outer);
 
       if (outer.width !== width || outer.height !== height) {
         width = outer.width;
@@ -159,13 +206,17 @@
     };
 
     measure();
-    onScroll();
     const stop = reducedMotion ? undefined : onFrame(renderAll, 1);
 
     const resizeObserver = new ResizeObserver(measure);
     resizeObserver.observe(backdrop);
-    resizeObserver.observe(target);
-    window.addEventListener("scroll", onScroll, { passive: true });
+    if (target) {
+      resizeObserver.observe(target);
+      onScroll();
+      window.addEventListener("scroll", onScroll, { passive: true });
+    } else {
+      scene.style.filter = `brightness(${ARTICLE_BRIGHTNESS})`;
+    }
 
     return () => {
       stop?.();
@@ -177,13 +228,14 @@
 
 <div
   bind:this={backdrop}
-  class="backdrop pointer-events-none fixed inset-0 z-0 overflow-hidden transition-opacity duration-1000"
+  class="backdrop pointer-events-none fixed inset-0 -z-10 overflow-hidden transition-opacity duration-1000"
   class:opacity-0={!ready}
   style:--fade-start={fadeStart}
   style:--fade-end={fadeEnd}
   style:--fade-floor={fadeFloor}
   style:--side-start={sideStart}
   style:--side-end={sideEnd}
+  style:--side-floor={sideFloor}
   aria-hidden="true"
 >
   <div bind:this={scene} class="absolute inset-0">
@@ -203,7 +255,7 @@
       ),
       linear-gradient(
         90deg,
-        rgb(0 0 0 / 0.28) var(--side-start),
+        rgb(0 0 0 / var(--side-floor)) var(--side-start),
         #000 var(--side-end)
       );
     mask-composite: intersect;

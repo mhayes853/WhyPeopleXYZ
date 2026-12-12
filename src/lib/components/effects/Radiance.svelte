@@ -3,8 +3,8 @@
   The passage between night and day, from space to the daytime view and
   back. `cover()` opens a burst of golden light in the middle of the screen
   that swells until everything is white, and resolves then, so the look can
-  change out of sight. `reveal()` then lets the white sink to black and
-  fades the page back in out of the dark.
+  change out of sight. `reveal()` then fades the white away over the new
+  look.
 
   The burst is drawn by a WebGL shader on a canvas that exists only while it
   plays. Without WebGL the screen simply fades to white.
@@ -22,18 +22,14 @@
   const BURST = 950;
   const WHITE = 120;
   const SETTLE = 1000;
-  const DARKEN = 380;
-  const BLACK = 140;
-  const FADE = 600;
+  const FADE = 900;
   // The burst is drawn at this fraction of the CSS resolution.
   const SCALE = 0.6;
 
   let canvas: HTMLCanvasElement | undefined = $state();
   let active = $state(false);
   let burning = $state(false);
-  // The veil over everything once the burst is spent: its color, from white
-  // (1) to black (0), and how opaque it is.
-  let shade = $state(1);
+  // How opaque the white over everything is, once the burst is spent.
   let veil = $state(0);
   // Bumped by each call, so an older one stops once a newer one starts.
   let run = 0;
@@ -79,14 +75,10 @@
   /** Fills the screen with light; resolves once it's all white. */
   export const cover = async () => {
     const id = ++run;
-    if (active && veil === 1) {
-      shade = 1;
-      return;
-    }
+    if (active && veil === 1) return;
     active = true;
     burning = true;
     veil = 0;
-    shade = 1;
     await tick();
     if (!canvas) return;
 
@@ -116,19 +108,13 @@
     burning = false;
   };
 
-  /** Lets the white sink to black, then fades the page in. */
+  /** Fades the white away over the page. */
   export const reveal = async () => {
     const id = run;
     if (!active) return;
     const start = performance.now();
     await Promise.all([wait(WHITE), settled(SETTLE)]);
     await smoothFrames(Math.max(0, SETTLE - (performance.now() - start)));
-    if (id !== run) return;
-    await animate(DARKEN, (t) => {
-      if (id === run) shade = 1 - t * t * (3 - 2 * t);
-    });
-    if (id !== run) return;
-    await wait(BLACK);
     if (id !== run) return;
     await animate(FADE, (t) => {
       if (id === run) veil = 1 - t * t * (3 - 2 * t);
@@ -146,7 +132,7 @@
     <div
       class="absolute inset-0"
       style:opacity={veil}
-      style:background-color="rgb({255 * shade} {252 * shade} {245 * shade})"
+      style:background-color="rgb(255 252 245)"
     ></div>
   </div>
 {/if}

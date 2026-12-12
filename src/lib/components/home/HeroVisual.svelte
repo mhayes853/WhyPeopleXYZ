@@ -16,6 +16,7 @@
   import missionPeak1024Jpg from "../../assets/mission-peak-1024.jpg";
   import CrystalLogo from "../CrystalLogo.svelte";
   import CrystalScene from "../CrystalScene.svelte";
+  import Gauge from "../Gauge.svelte";
   import Modal from "../Modal.svelte";
 
   let showDetails = $state(false);
@@ -151,10 +152,8 @@
       </div>
     </div>
     <figcaption class="px-7 pt-6 pb-8 max-[720px]:px-5 max-[720px]:pt-5">
-      <p
-        class="mt-0 mb-2 font-label text-[0.68rem] tracking-[0.2em] text-accent-soft uppercase"
-      >
-        Mission Peak · Fremont, California
+      <p class="mt-0 mb-3">
+        <Gauge label="Mission Peak · Fremont, California" />
       </p>
       <h2 class="mt-0 mb-3 text-[1.6rem] leading-tight">About this photo</h2>
       <p class="mt-0 mb-4 text-ink-muted">
@@ -185,10 +184,9 @@
     border-radius: 999px;
     background: rgb(0 0 0 / 0.5);
     backdrop-filter: blur(8px);
-    font-family: var(--font-label);
-    font-size: 0.62rem;
-    letter-spacing: 0.14em;
-    text-transform: uppercase;
+    font-family: var(--font-display);
+    font-size: 0.75rem;
+    font-weight: 500;
     color: #fff;
   }
 

@@ -24,7 +24,7 @@
     </h3>
     {#if date}
       <span
-        class="ml-auto shrink-0 font-label text-[0.7em] whitespace-nowrap text-ink-faint transition-colors group-hover:text-accent-soft"
+        class="ml-auto shrink-0 text-[0.8em] whitespace-nowrap text-ink-muted tabular-nums transition-colors group-hover:text-accent-soft"
         >{date}</span
       >
     {/if}

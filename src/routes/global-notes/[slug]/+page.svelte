@@ -1,10 +1,11 @@
 <script lang="ts">
   import PageHead from "#lib/components/PageHead.svelte";
-  import ProgressBar from "#lib/components/ProgressBar.svelte";
   import ReadingTime from "#lib/components/ReadingTime.svelte";
   import SiteHeader from "#lib/components/SiteHeader.svelte";
+  import PlanetBackdrop from "#lib/components/effects/PlanetBackdrop.svelte";
   import { navLinks } from "#lib/components/nav.ts";
   import { setReadingMinutes } from "#lib/reading-time-context.ts";
+  import { theme } from "#lib/theme.svelte.ts";
   import type { PageProps } from "./$types";
 
   let { data }: PageProps = $props();
@@ -18,7 +19,9 @@
   path="/global-notes/{data.note.slug}"
 />
 
-<ProgressBar />
+{#if theme.current === "dark"}
+  <PlanetBackdrop layout="article" />
+{/if}
 
 <SiteHeader links={navLinks(["about", "globalNotes"])} />
 

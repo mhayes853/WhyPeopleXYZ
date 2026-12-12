@@ -12,8 +12,13 @@ export type PageMetadata = {
   description: string;
   /** Links shown under the logo at the top of the page. */
   nav: NavLinkName[];
-  /** Whether to show the scroll progress bar. Defaults to `true`. */
+  /**
+   * Whether the reading time also shows how far through the page the reader
+   * is. Defaults to `true`.
+   */
   progressBar?: boolean;
+  /** Whether the planet rises beside the page by night. Defaults to `true`. */
+  planet?: boolean;
 };
 
 export type PageModule = { default: Component; metadata: PageMetadata };
