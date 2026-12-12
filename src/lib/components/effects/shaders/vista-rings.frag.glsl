@@ -98,7 +98,8 @@ void ring(inout vec4 acc, vec2 d, float pixel, float height, float radius,
     float side = (front ? 1.0 : -1.0) * (v.z >= 0.0 ? 1.0 : -1.0);
     vec2 hit = nearest(q, axes, side);
     const float THICK = 0.0019;
-    float band = smoothstep(THICK + pixel, THICK - pixel, hit.y);
+    // Feather the moving rings to match the softened mast behind them.
+    float band = 1.0 - smoothstep(THICK - 1.8 * pixel, THICK + 1.8 * pixel, hit.y);
     if (band <= 0.0) continue;
     if (!front && abs(d.x) < mastWidth(d.y)) continue;
     float theta = hit.x;

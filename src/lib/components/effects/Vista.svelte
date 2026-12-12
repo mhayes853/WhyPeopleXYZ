@@ -76,6 +76,8 @@
   const SKY_SCALE = 0.5;
   // The ground is drawn at up to this many device pixels per CSS pixel.
   const MAX_DPR = 2;
+  // A little atmospheric softness on the still landscape, in CSS pixels.
+  const LAND_BLUR = 0.95;
   const NOISE_SIZE = 512;
   // The sky is drawn down to this far below the horizon, as a fraction of
   // the screen's height; the ground hides it below there.
@@ -214,6 +216,13 @@
     ) => {
       landCanvas.width = picture.width;
       landCanvas.height = picture.height;
+      // Soften the still image once, leaving the sky and writing alone.
+      // Older browsers without canvas filters can soften this layer in CSS.
+      if ("filter" in landContext) {
+        landContext.filter = `blur(${LAND_BLUR * (picture.width / width)}px)`;
+      } else {
+        landCanvas.style.filter = `blur(${LAND_BLUR}px)`;
+      }
       landContext.drawImage(picture, 0, 0);
       landReady = true;
       landShown();
@@ -244,8 +253,10 @@
       gl.uniform1f(uniform("uTowerX"), towerX);
       draw();
       show(scratch);
+      // Cache the original just as the worker does, so revisiting the
+      // scene never applies the blur twice.
+      createImageBitmap(scratch).then(keep, () => {});
       land.dispose();
-      createImageBitmap(landCanvas).then(keep, () => {});
     };
 
     let worker: Worker | null | undefined;

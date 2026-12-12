@@ -115,14 +115,14 @@ export const paintRock = (size: number, seed: number, lighting: Lighting) => {
       const ry = (-sx * sinT + sy * cosT) / stretch;
       const angle = Math.atan2(ry, rx);
       const d = Math.hypot(rx, ry) / outline(angle);
-      if (d >= 1.04) continue;
+      if (d >= 1.06) continue;
 
       const z = Math.sqrt(Math.max(0, 1 - d * d));
       // The base ellipsoid's normal, roughened by the height field.
       const gx = (height(sx + step, sy) - height(sx - step, sy)) / (2 * step);
       const gy = (height(sx, sy + step) - height(sx, sy - step)) / (2 * step);
-      let nx = sx / outline(angle) - gx * 0.9;
-      let ny = sy / outline(angle) - gy * 0.9;
+      let nx = sx / outline(angle) - gx * 0.68;
+      let ny = sy / outline(angle) - gy * 0.68;
       let nz = z + 0.15;
       const length = Math.hypot(nx, ny, nz);
       nx /= length;
@@ -136,7 +136,10 @@ export const paintRock = (size: number, seed: number, lighting: Lighting) => {
       const r = a * (diffuse * color[0] + ambient[0]) * (1 + warmth);
       const g = a * (diffuse * color[1] + ambient[1]);
       const b = a * (diffuse * color[2] + ambient[2]) * (1 - warmth);
-      const alpha = Math.min(1, (1.04 - d) / 0.04);
+      // Feather the silhouette before making the smaller copies, so the
+      // edge stays soft as the rock moves between pixels.
+      const t = Math.min(1, (1.06 - d) / 0.24);
+      const alpha = t * t * (3 - 2 * t);
 
       const i = (py * size + px) * 4;
       image.data[i] = Math.sqrt(Math.min(1, r)) * 255;
@@ -149,7 +152,7 @@ export const paintRock = (size: number, seed: number, lighting: Lighting) => {
   return canvas;
 };
 
-const SMALLEST_SPRITE = 12;
+const SMALLEST_SPRITE = 3;
 
 /**
  * Halves a sprite down to `SMALLEST_SPRITE`, smallest first, so rocks drawn

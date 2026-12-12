@@ -130,7 +130,8 @@ void tree(inout Foliage f, vec2 c, float s, float seed, float depth, float haze,
 
   // The clumps' shading is blended over the nearest few, so neighbors
   // meet softly rather than along a hard seam.
-  float soft = 0.035 * s;
+  float soft = 0.055 * s;
+  float feather = max(1.5 * px, 0.026 * s);
   float nearest = -1e9;
   float weights = 0.0;
   float tone = 0.0;
@@ -144,7 +145,7 @@ void tree(inout Foliage f, vec2 c, float s, float seed, float depth, float haze,
     float radius = s * mix(0.32, 0.5, rand(seed, fj + 40.0)) * (j == 0 ? 1.4 : 1.0);
     vec2 q = rel - offset;
     float r = radius * (0.78 + 0.34 * edge + 0.1 * leaves);
-    float inside = smoothstep(px, -px, length(q) - r);
+    float inside = 1.0 - smoothstep(-feather, feather, length(q) - r);
     if (inside <= 0.0) continue;
 
     // Clumps lower down and toward us stand in front.
@@ -166,13 +167,13 @@ void tree(inout Foliage f, vec2 c, float s, float seed, float depth, float haze,
   if (cover > 0.0 && (f.cover <= 0.0 || depth + nearest > f.depth)) {
     // Soft shading with gentle leafy texture, in muted greens whose shade
     // leans blue, so the trees sit in the same hazy light as the city.
-    float t = tone / weights + (leaves - 0.5) * 0.26 + (edge - 0.5) * 0.19;
+    float t = tone / weights + (leaves - 0.5) * 0.21 + (edge - 0.5) * 0.15;
     vec3 color = mix(vec3(0.10, 0.17, 0.26), vec3(0.16, 0.36, 0.37), smoothstep(0.2, 0.55, t));
     color = mix(color, vec3(0.51, 0.66, 0.48), smoothstep(0.55, 0.88, t));
     color = mix(color, vec3(1.0, 0.85, 0.54), smoothstep(0.88, 1.0, t) * 0.5);
     // Skylight on the shaded rims.
     color += vec3(0.04, 0.07, 0.1) * rim / weights;
-    f.color = mix(color, HAZE, haze);
+    f.color = mix(color, HAZE, haze + 0.07);
     f.depth = depth + nearest;
     f.cover = max(f.cover, cover);
   }
@@ -365,7 +366,7 @@ float coast(float x) {
 }
 
 vec3 fog(vec3 color, float z) {
-  float f = 1.0 - exp(-z * 0.026);
+  float f = 1.0 - 0.9 * exp(-z * 0.026);
   color = mix(color, vec3(0.46, 0.57, 0.82), f * (1.0 - f) * 0.9);
   return mix(color, HAZE, f);
 }

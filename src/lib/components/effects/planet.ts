@@ -281,7 +281,7 @@ export const createAsteroidBelt = (canvas: HTMLCanvasElement) => {
       }
       // Far rocks are fainter; rocks in the planet's shadow nearly vanish.
       ctx.globalAlpha =
-        (0.55 + 0.45 * Math.min(1, (rock.z + 2.75) / 4.5)) *
+        (0.43 + 0.44 * Math.min(1, (rock.z + 2.75) / 4.5)) *
         (rock.shadow ? 0.12 : 1);
       ctx.drawImage(sizes[level], rock.x - s / 2, rock.y - s / 2, s, s);
     };
