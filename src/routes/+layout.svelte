@@ -16,8 +16,8 @@
   let radiance: Radiance;
 
   // Switching between night and day passes through a burst of light: the
-  // look changes once the screen is white, and the page comes out of the
-  // dark after, once the new background has had a chance to start.
+  // look changes once the screen is white, and the white fades away after,
+  // once the new background has had a chance to start.
   onMount(() => {
     theme.passage = {
       cover: () => radiance.cover(),
