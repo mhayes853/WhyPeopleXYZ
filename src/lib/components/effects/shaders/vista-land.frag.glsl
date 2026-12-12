@@ -164,10 +164,12 @@ void tree(inout Foliage f, vec2 c, float s, float seed, float depth, float haze,
     cover = max(cover, inside);
   }
   if (cover > 0.0 && (f.cover <= 0.0 || depth + nearest > f.depth)) {
-    float t = tone / weights + (leaves - 0.5) * 0.22 + (edge - 0.5) * 0.12;
-    vec3 color = mix(vec3(0.1, 0.21, 0.17), vec3(0.25, 0.43, 0.18), smoothstep(0.2, 0.5, t));
-    color = mix(color, vec3(0.58, 0.73, 0.3), smoothstep(0.55, 0.85, t));
-    color = mix(color, vec3(0.86, 0.9, 0.52), smoothstep(0.88, 1.0, t) * 0.6);
+    // Soft shading with gentle leafy texture, in muted greens whose shade
+    // leans blue, so the trees sit in the same hazy light as the city.
+    float t = tone / weights + (leaves - 0.5) * 0.16 + (edge - 0.5) * 0.1;
+    vec3 color = mix(vec3(0.17, 0.28, 0.25), vec3(0.31, 0.48, 0.26), smoothstep(0.2, 0.55, t));
+    color = mix(color, vec3(0.6, 0.75, 0.38), smoothstep(0.55, 0.88, t));
+    color = mix(color, vec3(0.86, 0.9, 0.58), smoothstep(0.88, 1.0, t) * 0.5);
     // Skylight on the shaded rims.
     color += vec3(0.04, 0.07, 0.1) * rim / weights;
     f.color = mix(color, HAZE, haze);
@@ -491,7 +493,7 @@ void main() {
   // The bush on the lawn stands in front of everything else.
   Foliage f = Foliage(-1e9, vec3(0.0), 0.0);
   vec2 bush = bushAt();
-  tree(f, bush + vec2(0.0, 0.026), 0.045, 41.0, 0.0, 0.0, false);
+  tree(f, bush + vec2(0.0, 0.026), 0.045, 41.0, 0.0, 0.03, false);
   behind(acc, f.color, f.cover);
 
   if (acc.a < 0.999) {
@@ -506,12 +508,12 @@ void main() {
     // The trees behind the railing, with a big one on the right and
     // another at the left edge.
     f = Foliage(-1e9, vec3(0.0), 0.0);
-    treeRow(f, 0.085, 0.052, 0.0, 3.0, 0.0);
-    treeRow(f, 0.05, 0.034, -0.02, 13.0, 0.0);
+    treeRow(f, 0.085, 0.052, 0.0, 3.0, 0.07);
+    treeRow(f, 0.05, 0.034, -0.02, 13.0, 0.09);
     float bigX = max(halfWidth - 0.13, 0.3);
-    tree(f, vec2(bigX, railBase(bigX) + 0.25), 0.14, 77.0, 0.6, 0.0, true);
+    tree(f, vec2(bigX, railBase(bigX) + 0.25), 0.14, 77.0, 0.6, 0.05, true);
     float leftX = -halfWidth + 0.04;
-    tree(f, vec2(leftX, railBase(leftX) + 0.17), 0.1, 91.0, 0.6, 0.0, true);
+    tree(f, vec2(leftX, railBase(leftX) + 0.17), 0.1, 91.0, 0.6, 0.05, true);
     behind(acc, f.color, f.cover);
   }
   if (acc.a < 0.999) {
@@ -522,7 +524,7 @@ void main() {
       float i = cell + float(k);
       float x = (i + 0.5 + 0.6 * (rand(i, 5.0) - 0.5)) * 0.03;
       float s = 0.022 * mix(0.8, 1.4, rand(i, 6.0));
-      tree(f, vec2(x, -0.232 + 0.01 * x + s * 0.3), s, i * 3.1 + 50.0, -1.0, 0.1, false);
+      tree(f, vec2(x, -0.232 + 0.01 * x + s * 0.3), s, i * 3.1 + 50.0, -1.0, 0.16, false);
     }
     behind(acc, f.color, f.cover);
   }
@@ -531,9 +533,9 @@ void main() {
     float leaves = grain2(p * vec2(90.0, 120.0) + 8.0);
     float clumps = grain2(p * vec2(30.0, 45.0) + 9.0);
     float t = clumps * 0.7 + leaves * 0.3;
-    vec3 c = mix(vec3(0.09, 0.2, 0.15), vec3(0.24, 0.41, 0.18), smoothstep(0.35, 0.7, t));
-    c = mix(c, vec3(0.5, 0.66, 0.28), smoothstep(0.68, 0.85, t) * 0.7);
-    behind(acc, mix(c, HAZE, 0.08), 1.0);
+    vec3 c = mix(vec3(0.17, 0.28, 0.25), vec3(0.31, 0.47, 0.26), smoothstep(0.35, 0.7, t));
+    c = mix(c, vec3(0.55, 0.69, 0.4), smoothstep(0.68, 0.85, t) * 0.6);
+    behind(acc, mix(c, HAZE, 0.16), 1.0);
   }
 
   // The city, nearest row first, with the needle standing among the
