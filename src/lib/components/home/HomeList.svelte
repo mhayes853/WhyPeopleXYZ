@@ -1,16 +1,24 @@
 <!--
   @component
   A titled list on the home page. On wide screens the title and description sit
-  in a left column beside the list.
+  in a left column beside the list. The title is a capsule, with `count`, how
+  many pieces the list holds, at its end.
 -->
 <script lang="ts">
   import type { Snippet } from "svelte";
+  import Gauge from "../Gauge.svelte";
 
   let {
     title,
     description,
+    count,
     children,
-  }: { title: string; description?: string; children: Snippet } = $props();
+  }: {
+    title: string;
+    description?: string;
+    count?: number;
+    children: Snippet;
+  } = $props();
 </script>
 
 <section
@@ -21,24 +29,11 @@
     aria-hidden="true"
   ></div>
   <div>
-    <h2
-      class="m-0 flex items-center gap-2.5 font-label text-[0.7em] font-normal tracking-[0.2em] text-accent-soft uppercase"
-    >
-      <!-- A small four-pointed star. -->
-      <svg
-        class="size-3.5 shrink-0 text-accent drop-shadow-[0_0_6px_rgb(255_47_79/0.9)]"
-        viewBox="0 0 16 16"
-        aria-hidden="true"
-      >
-        <path
-          fill="currentColor"
-          d="M8 0 C8.6 5.2 10.8 7.4 16 8 C10.8 8.6 8.6 10.8 8 16 C7.4 10.8 5.2 8.6 0 8 C5.2 7.4 7.4 5.2 8 0 Z"
-        />
-      </svg>
-      {title}
+    <h2 class="m-0 text-base leading-none">
+      <Gauge label={title} {count} />
     </h2>
     {#if description}
-      <p class="mt-2 mb-0 text-[0.92em] leading-normal text-ink-muted">
+      <p class="mt-3 mb-0 text-[0.92em] leading-normal text-ink-muted">
         {description}
       </p>
     {/if}

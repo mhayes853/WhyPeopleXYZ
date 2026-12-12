@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount, tick } from "svelte";
+  import Gauge from "#lib/components/Gauge.svelte";
   import PageHead from "#lib/components/PageHead.svelte";
   import SiteHeader from "#lib/components/SiteHeader.svelte";
   import GlobalNoteSection from "#lib/components/global-notes/GlobalNoteSection.svelte";
@@ -46,7 +47,10 @@
 <article>
   <h1 id="global-notes" class="title">Global Notes</h1>
   <p class="article-reading-time">
-    Total Reading Time for all Notes: {data.totalReadingMinutes} Minutes
+    <Gauge
+      label="Total Reading Time for all Notes"
+      count="{data.totalReadingMinutes} min"
+    />
   </p>
   <p>
     I have lots of ideas as all INTPs seemingly do, but not enough time to write

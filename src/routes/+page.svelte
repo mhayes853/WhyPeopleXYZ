@@ -8,6 +8,7 @@
   import SiteHeader from "#lib/components/SiteHeader.svelte";
   import PlanetBackdrop from "#lib/components/effects/PlanetBackdrop.svelte";
   import ArticleCard from "#lib/components/home/ArticleCard.svelte";
+  import Gauge from "#lib/components/Gauge.svelte";
   import ContactLink from "#lib/components/home/ContactLink.svelte";
   import HeroVisual from "#lib/components/home/HeroVisual.svelte";
   import HomeList from "#lib/components/home/HomeList.svelte";
@@ -88,13 +89,10 @@
       class="mt-10 animate-rise [animation-delay:440ms]"
       aria-labelledby="contact"
     >
-      <h2
-        id="contact"
-        class="m-0 font-label text-[0.68em] font-normal tracking-[0.2em] text-accent-soft uppercase"
-      >
-        Contact
+      <h2 id="contact" class="m-0 text-base leading-none">
+        <Gauge label="Contact" />
       </h2>
-      <p class="mt-1.5 mb-3.5 text-[0.85em] text-ink-faint">
+      <p class="mt-2.5 mb-3.5 text-[0.85em] text-ink-faint">
         Email and Twitter preferred, LinkedIn only if you really insist.
       </p>
       <ul class="m-0 flex list-none flex-wrap gap-2 p-0">
@@ -125,7 +123,11 @@
 
 <div class="relative z-10 flex w-full flex-col gap-y-16">
   {#each data.sections as section (section.title)}
-    <HomeList title={section.title} description={section.description}>
+    <HomeList
+      title={section.title}
+      description={section.description}
+      count={section.cards.length}
+    >
       {#each section.cards as card (card.slug)}
         <ArticleCard
           href="/{card.slug}"
@@ -150,10 +152,8 @@
       <div
         class="mt-3 flex flex-col gap-1 rounded-2xl border border-line bg-surface/60 px-5 py-4 shadow-[inset_0_1px_0_rgb(200_210_255/0.06)] backdrop-blur-md"
       >
-        <p
-          class="mt-0 mb-1 font-label text-[0.68em] tracking-[0.18em] text-ink-faint uppercase"
-        >
-          Recent Global Notes
+        <p class="mt-0 mb-2">
+          <Gauge label="Recent Global Notes" />
         </p>
         {#each data.recentGlobalNotes as note (note.slug)}
           <a
@@ -165,7 +165,7 @@
               >{note.title}</span
             >
             <span
-              class="shrink-0 font-label text-[0.7em] whitespace-nowrap text-ink-faint"
+              class="shrink-0 text-[0.8em] whitespace-nowrap text-ink-faint tabular-nums"
               >{note.date}</span
             >
           </a>

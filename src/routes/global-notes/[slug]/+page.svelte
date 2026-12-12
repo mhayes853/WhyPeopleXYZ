@@ -1,6 +1,5 @@
 <script lang="ts">
   import PageHead from "#lib/components/PageHead.svelte";
-  import ProgressBar from "#lib/components/ProgressBar.svelte";
   import ReadingTime from "#lib/components/ReadingTime.svelte";
   import SiteHeader from "#lib/components/SiteHeader.svelte";
   import PlanetBackdrop from "#lib/components/effects/PlanetBackdrop.svelte";
@@ -19,8 +18,6 @@
   description={data.note.excerpt}
   path="/global-notes/{data.note.slug}"
 />
-
-<ProgressBar />
 
 {#if theme.current === "dark"}
   <PlanetBackdrop layout="article" />
