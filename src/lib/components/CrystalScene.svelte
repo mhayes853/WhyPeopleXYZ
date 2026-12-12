@@ -37,13 +37,8 @@
     prepareFullscreenShader,
     type FullscreenShader,
   } from "./effects/gl.ts";
-  import {
-    paintRock,
-    random,
-    spriteSizes,
-    type Lighting,
-  } from "./effects/rocks.ts";
-  import { alone, enqueue, hurry, type Step } from "./effects/startup.ts";
+  import { random, spriteSteps, type Lighting } from "./effects/rocks.ts";
+  import { alone, enqueue, hurry } from "./effects/startup.ts";
   import NOISE from "./effects/shaders/tiled-noise.frag.glsl?raw";
   import FRAGMENT from "./effects/shaders/crystal-smoke.frag.glsl?raw";
 
@@ -118,11 +113,7 @@
 
   /** Sizes the smoke's canvas for a scene `width` x `height`. */
   const fitSmoke = (width: number, height: number) =>
-    fit(
-      smokeCanvas,
-      Math.max(1, Math.round(width * SMOKE_SCALE)),
-      Math.max(1, Math.round(height * SMOKE_SCALE)),
-    );
+    fit(smokeCanvas, width * SMOKE_SCALE, height * SMOKE_SCALE);
 
   onMount(() => {
     fitSmoke(scene.clientWidth, scene.clientHeight);
@@ -130,24 +121,21 @@
       smokeCanvas,
       FRAGMENT,
       { alpha: false },
-      [NOISE],
+      { extras: [NOISE] },
     );
     const bakeNoise = alone(() => {
-      const shader = prepared.shader;
-      if (!shader) return "fail";
-      const { gl, uniform, bake } = shader;
+      const { gl, uniform, bake } = prepared.shader!;
       const noise = bake(NOISE, NOISE_SIZE, NOISE_SIZE, { tile: true });
       if (!noise) return "fail";
       gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D, noise);
       gl.uniform1i(uniform("uNoise"), 0);
     });
-    const sprites: HTMLCanvasElement[][] = [];
-    const paintSprites: Step[] = Array.from(
-      { length: ROCK_SPRITES },
-      (_, i) => () => {
-        sprites[i] = spriteSizes(paintRock(96, 4001 + i * 7919, CRYSTAL_LIGHT));
-      },
+    const { sprites, steps: paintSprites } = spriteSteps(
+      ROCK_SPRITES,
+      96,
+      4001,
+      CRYSTAL_LIGHT,
     );
 
     const setup = new AbortController();

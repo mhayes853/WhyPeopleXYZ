@@ -26,39 +26,28 @@ import { holdUntil } from "./settle.ts";
  */
 export type StepResult = "done" | "wait" | "fail";
 export type Step = (() => StepResult | void) & {
-  /**
-   * Runs alone in its frame, since it's known to take a while, and not
-   * while another effect waits on the browser.
-   */
+  /** Runs first in its frame, and not while another effect is waiting. */
   alone?: boolean;
-  /**
-   * Starts work in the GPU process, such as creating a context. Steps like
-   * this run before any other effect's steps, so every effect has its
-   * context before the GPU process gets busy preparing shaders.
-   */
+  /** Creates a WebGL context, before any other effect's steps run. */
   opens?: boolean;
 };
 
 /**
- * Marks a step as one that runs alone in its frame, and waits while
- * another effect is waiting on the browser. Creating a WebGL context waits
- * for the GPU process, which may be busy preparing another effect's
- * shaders, so it would hold up the page for as long as that takes.
+ * Marks a step that takes a while, like a large bake: it runs first in its
+ * frame, and not while another effect waits on the browser, since anything
+ * that waits for the GPU process would wait for it to finish preparing that
+ * effect's shaders.
  */
 export const alone = (step: () => StepResult | void): Step =>
   Object.assign(step, { alone: true });
 
 /**
- * Marks a step that creates a WebGL context: it runs alone, waits while
- * another effect waits on the browser, and runs before other effects'
- * steps.
+ * Marks a step that creates a WebGL context. It runs like an `alone` step,
+ * and before any other effect's steps, so every effect has its context before the GPU
+ * process gets busy preparing shaders, which creating one would wait for.
  */
 export const opening = (step: () => StepResult | void): Step =>
   Object.assign(step, { alone: true, opens: true });
-
-/** Marks a step that starts other work in the GPU process, like a worker's. */
-export const opens = (step: () => StepResult | void): Step =>
-  Object.assign(step, { opens: true });
 
 /**
  * On screen, the backdrop behind the page, or not shown yet. Effects of the
@@ -100,21 +89,19 @@ const run = () => {
   const start = performance.now();
   let worked = false;
   // While any effect has yet to open its context, only that runs, besides
-  // checking on shaders already being prepared. Contexts open first, then
-  // other work in the GPU process starts.
-  const opening = tasks.some((task) => task.steps[task.next].opens);
-  const context = (task: Task) =>
-    opening && task.steps[task.next].alone ? 0 : 1;
+  // checking on shaders already being prepared.
+  const opens = (task: Task) => (task.steps[task.next].opens ? 0 : 1);
+  const contextsPending = tasks.some((task) => opens(task) === 0);
   const order = [...tasks].sort(
-    (a, b) => context(a) - context(b) || a.rank - b.rank || a.order - b.order,
+    (a, b) => opens(a) - opens(b) || a.rank - b.rank || a.order - b.order,
   );
   frame: for (const task of order) {
-    while (tasks.includes(task)) {
+    for (;;) {
       const step = task.steps[task.next];
       if (worked && (step.alone || performance.now() - start > BUDGET)) {
         break frame;
       }
-      if (opening && !step.opens && !task.waiting) break;
+      if (contextsPending && !step.opens && !task.waiting) break;
       if (step.alone && tasks.some((other) => other.waiting)) break;
       let result: StepResult;
       try {
@@ -128,8 +115,11 @@ const run = () => {
       worked = true;
       if (result === "fail") {
         remove(task, false);
-      } else if (++task.next === task.steps.length) {
+        break;
+      }
+      if (++task.next === task.steps.length) {
         remove(task, true);
+        break;
       }
     }
   }
@@ -155,10 +145,6 @@ export const enqueue = (
 ): Promise<boolean> => {
   let finish!: (finished: boolean) => void;
   const done = new Promise<boolean>((resolve) => (finish = resolve));
-  if (signal.aborted || steps.length === 0) {
-    finish(!signal.aborted);
-    return done;
-  }
   const task: Task = {
     rank: RANKS[priority],
     order: queued++,

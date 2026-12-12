@@ -55,11 +55,7 @@
     // Sized before its context is created; see `fit`.
     const box = backdrop.getBoundingClientRect();
     const scale = Math.min(window.devicePixelRatio || 1, PLANET_MAX_SCALE);
-    fit(
-      planetCanvas,
-      Math.round(box.width * scale),
-      Math.round(box.height * scale),
-    );
+    fit(planetCanvas, box.width * scale, box.height * scale);
     const prepared = preparePlanet(planetCanvas);
     const setup = new AbortController();
     let stop = () => {};
@@ -67,9 +63,8 @@
       enqueue("visible", prepared.steps, setup.signal),
       enqueue("visible", belt.steps, setup.signal),
     ]).then(([planetReady, beltReady]) => {
-      if (setup.signal.aborted) return;
-      if (planetReady && beltReady && prepared.renderer) {
-        stop = start(target, prepared.renderer, belt);
+      if (planetReady && beltReady) {
+        stop = start(target, prepared.renderer!, belt);
       }
     });
     return () => {
@@ -146,11 +141,7 @@
         const dpr = window.devicePixelRatio || 1;
         planetScale = Math.min(dpr, PLANET_MAX_SCALE);
         rockScale = Math.min(dpr, 2);
-        fit(
-          planetCanvas,
-          Math.round(width * planetScale),
-          Math.round(height * planetScale),
-        );
+        fit(planetCanvas, width * planetScale, height * planetScale);
         rockCanvas.width = Math.round(width * rockScale);
         rockCanvas.height = Math.round(height * rockScale);
         belt.layout(width);

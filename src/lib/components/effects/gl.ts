@@ -54,6 +54,16 @@ export type Pass = {
 /** A fragment shader and the program it's linked into. */
 type Linking = { program: WebGLProgram; fragment: WebGLShader };
 
+/** What one context needs to compile fragment shaders. */
+type Compiler = {
+  gl: WebGLRenderingContext;
+  vertex: WebGLShader;
+  /** The precision and noise functions, prepended to each fragment shader. */
+  header: string;
+  /** Shaders started ahead, by source, until they're used. */
+  started: Map<string, Linking | null>;
+};
+
 const contextFor = (
   canvas: HTMLCanvasElement | OffscreenCanvas,
   attributes: WebGLContextAttributes,
@@ -66,26 +76,32 @@ const contextFor = (
     ...attributes,
   }) as WebGLRenderingContext | null;
 
-/**
- * Starts compiling and linking a fragment shader with the shared vertex
- * shader, without waiting for either. The noise functions are prepended,
- * since GLSL has no includes.
- */
-const startLinking = (
-  gl: WebGLRenderingContext,
-  vertex: WebGLShader,
-  source: string,
-): Linking | null => {
+/** Starts compiling the shared vertex shader, without waiting for it. */
+const compilerFor = (gl: WebGLRenderingContext): Compiler | null => {
+  const vertex = gl.createShader(gl.VERTEX_SHADER);
+  if (!vertex) return null;
+  gl.shaderSource(vertex, VERTEX_SHADER);
+  gl.compileShader(vertex);
   const highp =
     (gl.getShaderPrecisionFormat(gl.FRAGMENT_SHADER, gl.HIGH_FLOAT)
       ?.precision ?? 0) > 0;
+  // GLSL has no includes, so the noise functions are prepended.
+  const header = `precision ${highp ? "highp" : "mediump"} float;\n${NOISE}\n`;
+  return { gl, vertex, header, started: new Map() };
+};
+
+/**
+ * Starts compiling and linking a fragment shader with the shared vertex
+ * shader, without waiting for either.
+ */
+const startLinking = (
+  { gl, vertex, header }: Compiler,
+  source: string,
+): Linking | null => {
   const fragment = gl.createShader(gl.FRAGMENT_SHADER);
   const program = gl.createProgram();
   if (!fragment || !program) return null;
-  gl.shaderSource(
-    fragment,
-    `precision ${highp ? "highp" : "mediump"} float;\n${NOISE}\n${source}`,
-  );
+  gl.shaderSource(fragment, header + source);
   gl.compileShader(fragment);
   gl.attachShader(program, vertex);
   gl.attachShader(program, fragment);
@@ -93,24 +109,37 @@ const startLinking = (
   return { program, fragment };
 };
 
-/** The linked program, waiting for it if it isn't ready, or `null`. */
-const finishLinking = (gl: WebGLRenderingContext, linking: Linking) => {
+const deleteLinking = (gl: WebGLRenderingContext, linking: Linking) => {
+  gl.deleteProgram(linking.program);
+  gl.deleteShader(linking.fragment);
+};
+
+/** Deletes the shaders that were started but never used. */
+const discardStarted = ({ gl, started }: Compiler) => {
+  for (const linking of started.values()) {
+    if (linking) deleteLinking(gl, linking);
+  }
+  started.clear();
+};
+
+/**
+ * Links a fragment shader, using the one started ahead if there is one,
+ * and waits for it. Returns `null` if it doesn't link.
+ */
+const link = (compiler: Compiler, source: string) => {
+  const { gl, started } = compiler;
+  const linking = started.has(source)
+    ? started.get(source)
+    : startLinking(compiler, source);
+  started.delete(source);
+  if (!linking) return null;
   if (gl.getProgramParameter(linking.program, gl.LINK_STATUS)) return linking;
   console.warn(
     gl.getShaderInfoLog(linking.fragment) ||
       gl.getProgramInfoLog(linking.program),
   );
-  gl.deleteProgram(linking.program);
-  gl.deleteShader(linking.fragment);
+  deleteLinking(gl, linking);
   return null;
-};
-
-const startVertex = (gl: WebGLRenderingContext) => {
-  const vertex = gl.createShader(gl.VERTEX_SHADER);
-  if (!vertex) return null;
-  gl.shaderSource(vertex, VERTEX_SHADER);
-  gl.compileShader(vertex);
-  return vertex;
 };
 
 /**
@@ -128,22 +157,24 @@ export const createFullscreenShader = (
   attributes: WebGLContextAttributes,
 ): FullscreenShader | null => {
   const gl = contextFor(canvas, attributes);
-  if (!gl) return null;
-  const vertex = startVertex(gl);
-  return vertex && build(gl, vertex, fragmentSource, new Map());
+  const compiler = gl && compilerFor(gl);
+  return compiler && build(compiler, fragmentSource);
 };
 
 /**
- * Sizes a canvas, unless it's already that size. Setting a WebGL canvas's
- * size, even to the same size, makes a new drawing buffer, which waits for
- * the GPU process; so WebGL canvases are sized before their context is
- * created, and only resized when the size changes.
+ * Sizes a canvas, in whole pixels and at least one, unless it's already
+ * that size. Setting a WebGL canvas's size, even to the same size, makes a
+ * new drawing buffer, which waits for the GPU process; so WebGL canvases
+ * are sized before their context is created, and only resized when the
+ * size changes.
  */
 export const fit = (
   canvas: HTMLCanvasElement,
   width: number,
   height: number,
 ) => {
+  width = Math.max(1, Math.round(width));
+  height = Math.max(1, Math.round(height));
   if (canvas.width !== width) canvas.width = width;
   if (canvas.height !== height) canvas.height = height;
 };
@@ -163,54 +194,51 @@ export type PreparedShader = {
  * its frame; starting the shaders; waiting for the browser to prepare them;
  * and finishing. Where the browser supports `KHR_parallel_shader_compile`,
  * it prepares them in the background and the waiting step only checks;
- * elsewhere the waiting happens when finishing, as before, but in a frame
- * of its own. `extras` are the shaders the effect will `bake` or `pass`
- * with, prepared alongside the main one.
+ * elsewhere the waiting happens when finishing, as before.
+ *
+ * `extras` are the shaders the effect will `bake` or `pass` with, prepared
+ * alongside the main one. `size` sizes the canvas (see `fit`) right before
+ * its context is created.
  */
 export const prepareFullscreenShader = (
   canvas: HTMLCanvasElement | OffscreenCanvas,
   fragmentSource: string,
   attributes: WebGLContextAttributes,
-  extras: string[] = [],
+  { extras = [], size }: { extras?: string[]; size?: () => void } = {},
 ): PreparedShader => {
   let gl: WebGLRenderingContext | null = null;
   let parallel: { COMPLETION_STATUS_KHR: number } | null = null;
-  let vertex: WebGLShader | null = null;
-  const started = new Map<string, Linking | null>();
+  let compiler: Compiler | null = null;
+  // The programs the browser is still preparing.
+  let preparing: Linking[] = [];
   let shader: FullscreenShader | null = null;
-  let disposed = false;
 
+  // Each step runs only once the one before it has succeeded.
   const steps: Step[] = [
     opening(() => {
+      size?.();
       gl = contextFor(canvas, attributes);
-      if (!gl) return "fail";
-      parallel = gl.getExtension("KHR_parallel_shader_compile");
+      compiler = gl && compilerFor(gl);
+      if (!compiler) return "fail";
+      parallel = compiler.gl.getExtension("KHR_parallel_shader_compile");
     }),
     () => {
-      if (!gl) return "fail";
-      vertex = startVertex(gl);
-      if (!vertex) return "fail";
       for (const source of [fragmentSource, ...extras]) {
-        started.set(source, startLinking(gl, vertex, source));
+        const linking = startLinking(compiler!, source);
+        compiler!.started.set(source, linking);
+        if (linking) preparing.push(linking);
       }
     },
     () => {
-      if (!gl || !parallel) return "done";
-      for (const linking of started.values()) {
-        const ready =
-          !linking ||
-          gl.getProgramParameter(
-            linking.program,
-            parallel.COMPLETION_STATUS_KHR,
-          );
-        if (!ready) {
-          return "wait";
-        }
-      }
+      if (!parallel) return;
+      preparing = preparing.filter(
+        ({ program }) =>
+          !gl!.getProgramParameter(program, parallel!.COMPLETION_STATUS_KHR),
+      );
+      return preparing.length > 0 ? "wait" : "done";
     },
     () => {
-      if (!gl || !vertex) return "fail";
-      shader = build(gl, vertex, fragmentSource, started);
+      shader = build(compiler!, fragmentSource);
       return shader ? "done" : "fail";
     },
   ];
@@ -221,53 +249,31 @@ export const prepareFullscreenShader = (
       return shader;
     },
     dispose: () => {
-      if (disposed) return;
-      disposed = true;
       if (shader) {
         shader.dispose();
         return;
       }
-      for (const linking of started.values()) {
-        if (!linking) continue;
-        gl?.deleteProgram(linking.program);
-        gl?.deleteShader(linking.fragment);
+      if (compiler) {
+        discardStarted(compiler);
+        compiler.gl.deleteShader(compiler.vertex);
       }
-      if (vertex) gl?.deleteShader(vertex);
       gl?.getExtension("WEBGL_lose_context")?.loseContext();
     },
   };
 };
 
 /**
- * Builds the shader from its context and vertex shader, finishing the
- * programs in `started` as they're needed and linking any others.
+ * Builds the shader, finishing the programs started ahead as they're
+ * needed and linking any others.
  */
 const build = (
-  gl: WebGLRenderingContext,
-  vertex: WebGLShader,
+  compiler: Compiler,
   fragmentSource: string,
-  started: Map<string, Linking | null>,
 ): FullscreenShader | null => {
-  const link = (source: string) => {
-    const linking = started.has(source)
-      ? started.get(source)
-      : startLinking(gl, vertex, source);
-    started.delete(source);
-    return linking ? finishLinking(gl, linking) : null;
-  };
-  // Shaders that were started but are never used.
-  const unused = () => {
-    for (const linking of started.values()) {
-      if (!linking) continue;
-      gl.deleteProgram(linking.program);
-      gl.deleteShader(linking.fragment);
-    }
-    started.clear();
-  };
-
-  const main = link(fragmentSource);
+  const { gl, vertex } = compiler;
+  const main = link(compiler, fragmentSource);
   if (!main) {
-    unused();
+    discardStarted(compiler);
     gl.deleteShader(vertex);
     return null;
   }
@@ -301,11 +307,11 @@ const build = (
     if (gl.getParameter(gl.MAX_TEXTURE_SIZE) < Math.max(width, height)) {
       return null;
     }
-    const baker = link(source);
+    const baker = link(compiler, source);
     const texture = gl.createTexture();
     const framebuffer = gl.createFramebuffer();
     if (!baker || !texture || !framebuffer) {
-      if (baker) gl.deleteProgram(baker.program);
+      if (baker) deleteLinking(gl, baker);
       gl.deleteTexture(texture);
       gl.deleteFramebuffer(framebuffer);
       return null;
@@ -355,21 +361,20 @@ const build = (
     gl.deleteFramebuffer(framebuffer);
     gl.useProgram(program);
     usePosition(program);
-    gl.deleteProgram(baker.program);
-    gl.deleteShader(baker.fragment);
+    deleteLinking(gl, baker);
     textures.push(texture);
     return texture;
   };
 
-  const programs: { program: WebGLProgram; fragment: WebGLShader }[] = [];
+  const programs: Linking[] = [];
   const framebuffers: WebGLFramebuffer[] = [];
 
   const pass: FullscreenShader["pass"] = (source) => {
-    const linked = link(source);
+    const linked = link(compiler, source);
     const texture = gl.createTexture();
     const framebuffer = gl.createFramebuffer();
     if (!linked || !texture || !framebuffer) {
-      if (linked) gl.deleteProgram(linked.program);
+      if (linked) deleteLinking(gl, linked);
       gl.deleteTexture(texture);
       gl.deleteFramebuffer(framebuffer);
       return null;
@@ -459,13 +464,10 @@ const build = (
     bake,
     pass,
     dispose: () => {
-      unused();
+      discardStarted(compiler);
       for (const texture of textures) gl.deleteTexture(texture);
       for (const framebuffer of framebuffers) gl.deleteFramebuffer(framebuffer);
-      for (const linked of programs) {
-        gl.deleteProgram(linked.program);
-        gl.deleteShader(linked.fragment);
-      }
+      for (const linked of programs) deleteLinking(gl, linked);
       gl.deleteBuffer(buffer);
       gl.deleteProgram(program);
       gl.deleteShader(vertex);

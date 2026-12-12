@@ -7,8 +7,8 @@
  * Each is set up in steps for the startup queue (`startup.ts`).
  */
 import { prepareFullscreenShader } from "./gl.ts";
-import { paintRock, random, spriteSizes, type Lighting } from "./rocks.ts";
-import { alone, type Step } from "./startup.ts";
+import { random, spriteSteps, type Lighting } from "./rocks.ts";
+import { alone } from "./startup.ts";
 import PLANET_FRAGMENT from "./shaders/planet.frag.glsl?raw";
 import SURFACE_FRAGMENT from "./shaders/planet-surface.frag.glsl?raw";
 
@@ -89,16 +89,15 @@ export const preparePlanet = (canvas: HTMLCanvasElement) => {
     canvas,
     PLANET_FRAGMENT,
     { alpha: true, premultipliedAlpha: true },
-    [SURFACE_FRAGMENT],
+    { extras: [SURFACE_FRAGMENT] },
   );
   let renderer: PlanetRenderer | null = null;
 
   // The cloud noise turns with the planet but never changes, so it's
   // worked out once here rather than for every pixel of every frame. It's
-  // a large texture, so it's baked in a frame of its own.
+  // a large texture, so it's baked as an `alone` step.
   const bakeSurface = alone(() => {
-    const shader = prepared.shader;
-    if (!shader) return "fail";
+    const shader = prepared.shader!;
     const { gl, uniform, draw } = shader;
     const surface = shader.bake(
       SURFACE_FRAGMENT,
@@ -174,12 +173,12 @@ export const createAsteroidBelt = (canvas: HTMLCanvasElement) => {
   const ctx = canvas.getContext("2d");
   if (!ctx) return null;
 
-  const sprites: HTMLCanvasElement[][] = [];
-  const steps: Step[] = Array.from({ length: SPRITE_COUNT }, (_, i) => () => {
-    sprites[i] = spriteSizes(
-      paintRock(SPRITE_SIZE, 1000 + i * 7919, ROCK_LIGHTING),
-    );
-  });
+  const { sprites, steps } = spriteSteps(
+    SPRITE_COUNT,
+    SPRITE_SIZE,
+    1000,
+    ROCK_LIGHTING,
+  );
 
   // Kept sorted far to near. The rocks move so little between frames that
   // re-sorting the nearly sorted list is quick.

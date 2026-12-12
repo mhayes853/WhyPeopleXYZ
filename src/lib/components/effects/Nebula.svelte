@@ -47,8 +47,8 @@
   const fitCanvas = () =>
     fit(
       canvas,
-      Math.max(1, Math.round(window.innerWidth * SCALE)),
-      Math.max(1, Math.round((window.innerHeight + MARGIN * 2) * SCALE)),
+      window.innerWidth * SCALE,
+      (window.innerHeight + MARGIN * 2) * SCALE,
     );
 
   onMount(() => {
@@ -59,9 +59,7 @@
     const setup = new AbortController();
     let stop = () => {};
     enqueue("backdrop", prepared.steps, setup.signal).then((done) => {
-      if (done && !setup.signal.aborted && prepared.shader) {
-        stop = start(prepared.shader);
-      }
+      if (done) stop = start(prepared.shader!);
     });
     return () => {
       setup.abort();
@@ -97,7 +95,6 @@
       draw();
       canvas.style.transform = "";
     };
-
 
     fitCanvas();
     render(40);
