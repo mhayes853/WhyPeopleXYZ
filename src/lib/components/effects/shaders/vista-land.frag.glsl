@@ -371,110 +371,156 @@ vec3 fog(vec3 color, float z) {
   return mix(color, HAZE, f);
 }
 
+// The first surface along the view ray (p.x * z, CAMERA + p.y * z, z).
+// A building can have two nested volumes, with the smaller one rising
+// through the roof of the larger one. Shade only the nearest visible face.
+struct Face {
+  float depth;
+  float kind; // 0 front, 1 sunlit side, 2 shaded side, 3 roof
+  vec2 at;    // across and up a wall, or across and back on the roof
+  vec2 size;
+};
+
+void volume(inout Face face, vec2 lo, vec2 hi, float height, float slope) {
+  // Enter the footprint through the front or the side facing the camera.
+  float side = p.x > 0.0 ? lo.x : hi.x;
+  float z = abs(p.x) < 1e-6 ? lo.y : max(lo.y, side / p.x);
+  if (z >= face.depth || z > hi.y) return;
+  float kind = z == lo.y ? 0.0 : (p.x > 0.0 ? 1.0 : 2.0);
+  // For a sloping roof, height is measured at the center of the lot.
+  float intercept = height - slope * (lo.x + hi.x) * 0.5;
+  float rise = p.y - slope * p.x;
+  if (CAMERA + rise * z > intercept) {
+    if (rise >= 0.0) return;
+    z = (intercept - CAMERA) / rise;
+    if (z >= face.depth || z > hi.y) return;
+    kind = 3.0;
+  }
+  float x = p.x * z;
+  float y = CAMERA + p.y * z;
+  if (y < 0.0 || x < lo.x - 1e-5 || x > hi.x + 1e-5) return;
+  vec2 span = hi - lo;
+  vec2 local = vec2(x, z) - lo;
+  if (kind == 3.0) {
+    face = Face(z, kind, local, span);
+  } else {
+    float across = kind == 0.0 ? local.x : local.y;
+    float width = kind == 0.0 ? span.x : span.y;
+    face = Face(z, kind, vec2(across, y), vec2(width, intercept + slope * x));
+  }
+}
+
 // The nearest block face in this row at the pixel, as color and coverage.
 vec4 blocks(float z, float dz, float row) {
   float spacing = 0.27 * (1.0 + z / 35.0);
-  float cell = floor(p.x * z / spacing);
-  float best = 1e9;
-  vec3 color = vec3(0.0);
-  float alpha = 0.0;
+  float cell = floor(p.x * (z + dz * 0.5) / spacing);
+  Face face = Face(1e9, 0.0, vec2(0.0), vec2(0.0));
+  float lot = 0.0;
+  bool glass = false;
+  float m = 0.0;
 
   for (int k = -1; k <= 1; k++) {
     float i = cell + float(k);
     if (rand(i, row + 8.0) < 0.05) continue;
-    float w = spacing * mix(0.62, 0.92, rand(i, row + 1.0));
+    float w = spacing * mix(0.48, 0.94, rand(i, row + 1.0));
     float x0 = i * spacing + (spacing - w) * rand(i, row + 2.0);
     float x1 = x0 + w;
     float zf = z + dz * 0.12 * rand(i, row + 4.0);
     float zb = zf + dz * mix(0.4, 0.82, rand(i, row + 3.0));
-    if (zf > coast(x0)) continue;
+    // Skip lots the ray misses before evaluating the district noise.
+    if (max(p.x * zf, p.x * zb) < x0 || min(p.x * zf, p.x * zb) > x1) continue;
+    if (zf >= face.depth || zf > coast(x0)) continue;
     float built = downtown(vec2(x0, zf));
     float tall = pow(rand(i, row + 6.0), 2.0);
-    float h = CAMERA * mix(0.03, 0.12, rand(i, row + 5.0));
-    // Towers stand all over, most of all downtown.
+    float h = mix(0.045, 0.18, rand(i, row + 5.0));
     if (rand(i, row + 7.0) < 0.06 + 0.45 * min(built, 1.0)) {
-      h = min(HIGHEST, CAMERA * mix(0.22, 0.75, rand(i, row + 11.0)) * (0.6 + 0.9 * built * tall + 0.3 * tall));
+      h = min(HIGHEST, mix(0.27, 1.02, rand(i, row + 11.0)) * (0.72 + built * tall + 0.54 * tall));
     }
+    if (CAMERA + min(p.y * zf, p.y * zb) > h) continue;
 
-    float face = 0.0;
-    float depth = 1e9;
-    float hit = 0.0;
-    // 0 front, 1 sunlit side, 2 shaded side, 3 roof.
-    float kind = 0.0;
-    vec2 at = vec2(0.0);
-
-    // Front face.
-    float yb = -CAMERA / zf;
-    float yt = (h - CAMERA) / zf;
-    hit = cover(p.x, x0 / zf, x1 / zf) * cover(p.y, yb, yt);
-    if (hit > 0.0) {
-      face = hit; depth = zf; kind = 0.0;
-      at = vec2(p.x * zf - x0, p.y * zf + CAMERA);
-    }
-    // Roof, if the camera is above it.
-    if (h < CAMERA && face < 1.0) {
-      float zz = (h - CAMERA) / min(p.y, -1e-5);
-      hit = cover(p.y, yt, (h - CAMERA) / zb) * cover(p.x, x0 / zz, x1 / zz);
-      if (hit > 0.0 && zz < depth) {
-        face = max(face, hit); depth = zz; kind = 3.0;
-        at = vec2(p.x * zz - x0, zz - zf);
-      }
-    }
-    // The side facing the middle of the screen.
-    float side = x1 < 0.0 ? x1 : (x0 > 0.0 ? x0 : 0.0);
-    if (side != 0.0 && face < 1.0) {
-      float zz = side / p.x;
-      if (zz > 0.0) {
-        hit = cover(p.x, min(side / zf, side / zb), max(side / zf, side / zb))
-          * cover(p.y, -CAMERA / zz, (h - CAMERA) / zz);
-        if (hit > 0.0 && zz < depth) {
-          face = max(face, hit); depth = zz;
-          kind = side > 0.0 ? 1.0 : 2.0;
-          at = vec2(zz - zf, p.y * zz + CAMERA);
-        }
-      }
-    }
-    if (face <= 0.0 || depth >= best) continue;
-    best = depth;
-    alpha = face;
-
-    // White and cream concrete, grey stone, and blue or teal glass; the
-    // tallest towers are mostly glass.
-    float m = rand(i, row + 9.0);
-    bool glass = m > 0.62 - 0.4 * tall * built;
-    vec3 base = m < 0.3 ? vec3(0.93, 0.91, 0.86)
-      : m < 0.5 ? vec3(0.8, 0.82, 0.84)
-      : vec3(0.7, 0.72, 0.74);
-    if (glass) base = mix(vec3(0.25, 0.36, 0.59), vec3(0.32, 0.53, 0.64), rand(i, row + 10.0));
-
-    float light = kind == 0.0 ? 0.82 : kind == 1.0 ? 1.06 : kind == 2.0 ? 0.56 : 1.1;
-    // Warm direct light on sun-facing walls, blue sky in the shadows.
-    vec3 c = base * light * (kind == 1.0 ? vec3(1.08, 0.97, 0.86) : vec3(0.83, 0.9, 1.0));
-    if (kind == 3.0) {
-      // Flat roofs, with a little equipment.
-      c = vec3(0.78, 0.79, 0.78) * (0.92 + 0.12 * noise(vec3(at * 30.0, row)));
+    vec2 lo = vec2(x0, zf);
+    vec2 hi = vec2(x1, zb);
+    float previous = face.depth;
+    float style = rand(i, row + 12.0);
+    if (style < 0.52 && w / zf > 5.0 * px) {
+      // Offset penthouses on low roofs, deeper setbacks on tall towers.
+      float setback = h > 0.3 ? mix(0.12, 0.36, style * 2.0) : 0.28;
+      float shift = rand(i, row + 13.0) * 0.25;
+      volume(face, lo, hi, h * (1.0 - setback), 0.0);
+      volume(face, mix(lo, hi, vec2(0.08 + shift, 0.16)),
+        mix(lo, hi, vec2(0.66 + shift, 0.84)), h, 0.0);
     } else {
-      // Floors and windows, where they're big enough to see.
-      float floorHeight = 0.034;
-      float detail = smoothstep(2.0, 5.0, floorHeight / depth / px);
-      float floors = step(0.5, fract(at.y / floorHeight));
-      float mullions = step(0.62, fract(at.x / 0.05));
-      if (glass) {
-        // Glass reflects the sky, paler toward the top.
-        c = mix(c, c + vec3(0.38, 0.32, 0.29), smoothstep(0.0, h, at.y) * 0.7);
-        // A few panes catch the sun together, broken up by the frames.
-        float reflection = smoothstep(0.8, 1.0, m) * smoothstep(0.38, 0.88, at.y / h);
-        if (kind == 1.0) c += vec3(0.56, 0.37, 0.21) * reflection;
-        c *= 1.0 - detail * (0.12 * (1.0 - floors) * 0.5 + 0.1 * mullions);
-      } else {
-        c *= 1.0 - detail * 0.22 * floors * (1.0 - mullions);
-      }
-      // A little darker near the street.
-      c *= mix(0.78, 1.0, smoothstep(0.0, 0.08, at.y));
+      // Some towers have a diagonal crown, with the highest point at h.
+      float drop = style > 0.7 || h > 0.8 ? min(w * 0.68, h * 0.35) : 0.0;
+      float slope = (style > 0.89 ? 1.0 : -1.0) * drop / w;
+      volume(face, lo, hi, h - drop * 0.5, slope);
     }
-    color = fog(c, depth);
+    if (face.depth < previous) {
+      lot = i;
+      m = rand(i, row + 9.0);
+      glass = m > 0.62 - 0.4 * tall * built;
+    }
   }
-  return vec4(color, alpha);
+  if (face.depth > 1e8) return vec4(0.0);
+
+  vec2 at = face.at;
+  vec2 size = face.size;
+  float kind = face.kind;
+  float pixel = px * face.depth;
+  vec3 c;
+  if (kind == 3.0) {
+    // Warm parapets, with a narrow shadow just inside the rim.
+    vec2 edge = min(at, size - at);
+    float inset = min(edge.x, edge.y);
+    c = mix(vec3(0.78, 0.8, 0.84), vec3(0.99, 0.92, 0.81), m);
+    c *= 0.87 + 0.13 * noise(vec3(at * 30.0, row));
+    c += 0.14 * (1.0 - smoothstep(0.0, 0.014, inset));
+    c -= 0.12 * (1.0 - smoothstep(0.0, 0.012, abs(inset - 0.02)));
+  } else {
+    vec3 base = m < 0.3 ? vec3(0.93, 0.91, 0.86)
+      : m < 0.5 ? vec3(0.8, 0.82, 0.84) : vec3(0.7, 0.72, 0.74);
+    if (glass) base = mix(vec3(0.2, 0.32, 0.54), vec3(0.29, 0.5, 0.61), rand(lot, row + 10.0));
+    vec3 light = kind == 1.0 ? vec3(1.15, 1.03, 0.91)
+      : kind == 2.0 ? vec3(0.46, 0.51, 0.6) : vec3(0.68, 0.74, 0.82);
+    c = base * light;
+    float up = at.y / size.y;
+    if (glass) {
+      c += vec3(0.36, 0.32, 0.3) * smoothstep(0.08, 1.0, up);
+      if (kind == 1.0) c += vec3(0.42, 0.29, 0.17) * smoothstep(0.72, 1.0, m) * up;
+    }
+
+    // Fit whole bays to the wall. Fade the window grid before the floors
+    // become too small to distinguish, leaving the distant skyline quiet.
+    float floorHeight = mix(0.032, 0.046, rand(lot, row + 14.0));
+    float detail = smoothstep(2.0, 5.0, floorHeight / pixel);
+    if (detail > 0.0) {
+      float bays = max(1.0, floor(size.x / (glass ? 0.036 : 0.05) + 0.5));
+      vec2 grid = at * vec2(bays / size.x, 1.0 / floorHeight);
+      vec2 pane = fract(grid);
+      float blinds = hash(vec3(floor(grid), lot + row));
+      // Alternate ribbon windows and narrower bays between piers.
+      float ribbon = step(0.5, rand(lot, row + 15.0));
+      vec2 edge = min(pane, 1.0 - pane);
+      float window = smoothstep(0.0, 0.12, edge.x - 0.1 + ribbon * 0.18)
+        * smoothstep(0.08, 0.22, edge.y);
+      if (glass) {
+        // Reflective panels separated by vertical fins and floor plates.
+        float fin = smoothstep(0.68, 0.92, pane.x) * (1.0 - ribbon);
+        float plate = (1.0 - smoothstep(0.12, 0.32, pane.y)) * (0.08 + 0.11 * ribbon);
+        c += detail * (0.14 * (blinds - 0.5) + 0.17 * fin - plate);
+        // A deeper spandrel every few floors breaks up long runs of glass.
+        c *= 1.0 - 0.21 * detail * step(4.5, mod(grid.y, 5.0));
+      } else {
+        c *= 1.0 - detail * window * (0.26 + 0.36 * blinds);
+      }
+      // Sunlit coping above a darker strip under the roof.
+      float below = (size.y - at.y) / floorHeight;
+      c *= 1.0 - 0.28 * detail * (1.0 - smoothstep(0.48, 0.8, below));
+      c = mix(c, vec3(1.0, 0.94, 0.83), detail * 0.78 * (1.0 - smoothstep(0.18, 0.48, below)));
+    }
+    c *= mix(0.78, 1.0, smoothstep(0.0, 0.08, at.y));
+  }
+  return vec4(fog(c, face.depth), 1.0);
 }
 
 // The ground between a row's blocks: streets, plazas and trees.
