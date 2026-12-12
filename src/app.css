@@ -148,7 +148,12 @@
   }
 
   [data-theme="light"] body {
-    background-image: linear-gradient(180deg, #8fb8e6, #d5e3f2 55%, #e9f0f8);
+    background-image: radial-gradient(
+        42rem 28rem at 5% 12rem,
+        rgb(255 229 210 / 0.56),
+        transparent 75%
+      ),
+      linear-gradient(180deg, #afc0e5, #f7edeb 46vh, #e9f0f8 90vh);
   }
 
   @media (max-width: 720px) {

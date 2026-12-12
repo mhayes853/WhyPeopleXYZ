@@ -4,7 +4,8 @@
   sunny lawn on a hilltop with an iron railing running off to the right
   and leafy trees behind it, looking down over a city of towers that fades
   into blue haze out to the sea, where a space needle rises into the sky
-  with rings orbiting its mast.
+  with rings orbiting its mast. The same planet as at night hangs beyond
+  the moving clouds, fading into the haze at the horizon.
   A soft haze, like sun glare, lifts the scene behind the column of
   writing, most of all low down where the trees and railing are dark, so
   the writing reads straight over it without a backing, while the scene
@@ -49,6 +50,11 @@
     type FullscreenShader,
     type Pass,
   } from "./gl.ts";
+  import {
+    bindPlanetSurface,
+    PLANET_COLOR,
+    SURFACE_FRAGMENT,
+  } from "./planet.ts";
   import { holdUntil } from "./settle.ts";
   import { alone, enqueue } from "./startup.ts";
   import LAND from "./shaders/vista-land.frag.glsl?raw";
@@ -61,11 +67,10 @@
 
   // How far down the screen the horizon is.
   const HORIZON = 0.46;
-  // Where the needle stands, across the screen, and on narrow screens,
-  // where the writing spans the whole width anyway, so the needle stands
-  // further in, with its deck and rings clear of the right edge.
-  const TOWER_X = 0.8;
-  const NARROW_TOWER_X = 0.75;
+  // Keep the needle to the left of the planet, between the navigation
+  // and the logo on narrow screens.
+  const TOWER_X = 0.55;
+  const NARROW_TOWER_X = 0.24;
   const NARROW = 720;
   // The sky is drawn at this fraction of the CSS resolution.
   const SKY_SCALE = 0.5;
@@ -75,10 +80,10 @@
   // The sky is drawn down to this far below the horizon, as a fraction of
   // the screen's height; the ground hides it below there.
   const SKY_BELOW_HORIZON = 0.01;
-  // The heaps of cumulus reach no higher than this above the horizon, in
-  // screen heights, matching HEAPS_TOP in vista-sky.frag.glsl. They drift
+  // Three stacked domes reach at most 0.21 above the horizon, in
+  // screen heights. Allow a margin, matching vista-sky.frag.glsl. They drift
   // and change slowly, so they're redrawn only this often, in seconds.
-  const HEAPS_TOP = 0.42;
+  const HEAPS_TOP = 0.25;
   const HEAPS_EVERY = 0.2;
   // How wide the canvas for the needle's rings is, and how far above the
   // horizon it ends, in screen heights. It reaches down from the top of
@@ -102,13 +107,20 @@
     let rings: FullscreenShader | null = null;
     const preparedSky = prepareFullscreenShader(
       skyCanvas,
-      SKY,
+      PLANET_COLOR + SKY,
       { alpha: false },
-      { extras: [NOISE, HEAPS] },
+      { extras: [NOISE, HEAPS, SURFACE_FRAGMENT] },
     );
     const preparedRings = prepareFullscreenShader(ringsCanvas, RINGS, {
       alpha: true,
       premultipliedAlpha: true,
+    });
+    // A smaller map suffices for the half-resolution sky. Leave units 0
+    // and 1 for the clouds and restore the active unit before baking noise.
+    const bakePlanet = alone(() => {
+      const shader = preparedSky.shader!;
+      if (!bindPlanetSurface(shader, 512, 2)) return "fail";
+      shader.gl.activeTexture(shader.gl.TEXTURE0);
     });
     // The sky's noise and the heaps' texture, as an `alone` step.
     const skyTextures = alone(() => {
@@ -343,7 +355,7 @@
     };
     enqueue(
       "visible",
-      [openSky, startLand, ...prepareSky, skyTextures],
+      [openSky, startLand, ...prepareSky, bakePlanet, skyTextures],
       setup.signal,
     ).then((done) => {
       if (!done) {
@@ -425,7 +437,7 @@
     .edge-top {
       top: 0;
       height: 3rem;
-      background-color: rgb(197 218 244);
+      background-color: rgb(189 200 227);
       mask-image: linear-gradient(#000, transparent);
       -webkit-mask-image: linear-gradient(#000, transparent);
     }
@@ -433,7 +445,7 @@
     .edge-bottom {
       bottom: 0;
       height: 5rem;
-      background-color: rgb(230 235 226);
+      background-color: rgb(224 231 227);
       mask-image: linear-gradient(transparent, #000);
       -webkit-mask-image: linear-gradient(transparent, #000);
     }
@@ -443,20 +455,21 @@
      low on the screen, where the scene is darkest, and thinning gradually
      toward the sides and the sky, so it has no edge. */
   .haze {
-    background-color: rgb(242 246 251);
+    background-color: rgb(247 246 251);
     --across: linear-gradient(
       90deg,
-      rgb(0 0 0 / 0.3),
-      rgb(0 0 0 / 0.7) calc(50% - 36rem),
+      rgb(0 0 0 / 0.14),
+      rgb(0 0 0 / 0.62) calc(50% - 36rem),
       #000 calc(50% - 24rem),
       #000 calc(50% + 24rem),
-      rgb(0 0 0 / 0.7) calc(50% + 36rem),
-      rgb(0 0 0 / 0.3)
+      rgb(0 0 0 / 0.62) calc(50% + 36rem),
+      rgb(0 0 0 / 0.14)
     );
     --down: linear-gradient(
       180deg,
-      rgb(0 0 0 / 0.3),
-      rgb(0 0 0 / 0.42) 40%,
+      rgb(0 0 0 / 0.5),
+      rgb(0 0 0 / 0.36) 32%,
+      rgb(0 0 0 / 0.65) 46%,
       rgb(0 0 0 / 0.84) 56%,
       rgb(0 0 0 / 0.86)
     );

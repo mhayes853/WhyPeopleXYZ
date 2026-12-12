@@ -14,7 +14,7 @@ uniform float uHorizon;
 uniform float uTowerX;
 
 // The sky's color at the horizon, which distant things fade into.
-const vec3 HAZE = vec3(0.87, 0.92, 0.97);
+const vec3 HAZE = vec3(0.98, 0.93, 0.91);
 
 // Sunlight comes from the upper left and a little in front.
 const vec3 SUN = vec3(-0.55, 0.62, 0.56);
@@ -143,7 +143,7 @@ void tree(inout Foliage f, vec2 c, float s, float seed, float depth, float haze,
     vec2 offset = vec2(cos(angle) * 0.9, sin(angle) * 0.78 + 0.1) * reach * s;
     float radius = s * mix(0.32, 0.5, rand(seed, fj + 40.0)) * (j == 0 ? 1.4 : 1.0);
     vec2 q = rel - offset;
-    float r = radius * (0.84 + 0.32 * edge);
+    float r = radius * (0.78 + 0.34 * edge + 0.1 * leaves);
     float inside = smoothstep(px, -px, length(q) - r);
     if (inside <= 0.0) continue;
 
@@ -166,10 +166,10 @@ void tree(inout Foliage f, vec2 c, float s, float seed, float depth, float haze,
   if (cover > 0.0 && (f.cover <= 0.0 || depth + nearest > f.depth)) {
     // Soft shading with gentle leafy texture, in muted greens whose shade
     // leans blue, so the trees sit in the same hazy light as the city.
-    float t = tone / weights + (leaves - 0.5) * 0.16 + (edge - 0.5) * 0.1;
-    vec3 color = mix(vec3(0.17, 0.28, 0.25), vec3(0.31, 0.48, 0.26), smoothstep(0.2, 0.55, t));
-    color = mix(color, vec3(0.6, 0.75, 0.38), smoothstep(0.55, 0.88, t));
-    color = mix(color, vec3(0.86, 0.9, 0.58), smoothstep(0.88, 1.0, t) * 0.5);
+    float t = tone / weights + (leaves - 0.5) * 0.26 + (edge - 0.5) * 0.19;
+    vec3 color = mix(vec3(0.10, 0.17, 0.26), vec3(0.16, 0.36, 0.37), smoothstep(0.2, 0.55, t));
+    color = mix(color, vec3(0.51, 0.66, 0.48), smoothstep(0.55, 0.88, t));
+    color = mix(color, vec3(1.0, 0.85, 0.54), smoothstep(0.88, 1.0, t) * 0.5);
     // Skylight on the shaded rims.
     color += vec3(0.04, 0.07, 0.1) * rim / weights;
     f.color = mix(color, HAZE, haze);
@@ -229,15 +229,15 @@ vec4 lawn() {
   float close = grain(p * vec2(220.0, 100.0) + 7.0) * 0.6 + grain(p * vec2(560.0, 220.0) + 2.0) * 0.4;
   float strokes = mix(far, close, near);
 
-  vec3 sunlit = vec3(0.72, 0.76, 0.31);
-  vec3 mid = vec3(0.52, 0.61, 0.22);
-  vec3 shade = vec3(0.3, 0.42, 0.17);
+  vec3 sunlit = vec3(0.74, 0.73, 0.47);
+  vec3 mid = vec3(0.34, 0.52, 0.41);
+  vec3 shade = vec3(0.12, 0.24, 0.31);
   vec3 color = mix(mid, sunlit, smoothstep(0.35, 0.65, patches + (strokes - 0.5) * 0.15));
   color *= 0.94 + 0.12 * strokes;
 
   // Shadow from the trees along the railing, dappled.
   float dapple = grain2(p * 22.0 + 3.0);
-  float shadow = smoothstep(0.045, 0.0, below - 0.02 * dapple)
+  float shadow = smoothstep(0.085, 0.0, below - 0.048 * dapple)
     * (0.6 + 0.4 * dapple);
   // A broad pool of shade under the big tree on the right.
   vec2 pool = (p - vec2(halfWidth - 0.13, railBase(halfWidth - 0.13) - 0.045)) / vec2(0.2, 0.04);
@@ -366,7 +366,7 @@ float coast(float x) {
 
 vec3 fog(vec3 color, float z) {
   float f = 1.0 - exp(-z * 0.026);
-  color = mix(color, vec3(0.55, 0.69, 0.9), f * (1.0 - f) * 0.9);
+  color = mix(color, vec3(0.46, 0.57, 0.82), f * (1.0 - f) * 0.9);
   return mix(color, HAZE, f);
 }
 
@@ -444,10 +444,11 @@ vec4 blocks(float z, float dz, float row) {
     vec3 base = m < 0.3 ? vec3(0.93, 0.91, 0.86)
       : m < 0.5 ? vec3(0.8, 0.82, 0.84)
       : vec3(0.7, 0.72, 0.74);
-    if (glass) base = mix(vec3(0.3, 0.48, 0.72), vec3(0.36, 0.6, 0.68), rand(i, row + 10.0));
+    if (glass) base = mix(vec3(0.25, 0.36, 0.59), vec3(0.32, 0.53, 0.64), rand(i, row + 10.0));
 
     float light = kind == 0.0 ? 0.82 : kind == 1.0 ? 1.06 : kind == 2.0 ? 0.56 : 1.1;
-    vec3 c = base * light;
+    // Warm direct light on sun-facing walls, blue sky in the shadows.
+    vec3 c = base * light * (kind == 1.0 ? vec3(1.08, 0.97, 0.86) : vec3(0.83, 0.9, 1.0));
     if (kind == 3.0) {
       // Flat roofs, with a little equipment.
       c = vec3(0.78, 0.79, 0.78) * (0.92 + 0.12 * noise(vec3(at * 30.0, row)));
@@ -459,7 +460,10 @@ vec4 blocks(float z, float dz, float row) {
       float mullions = step(0.62, fract(at.x / 0.05));
       if (glass) {
         // Glass reflects the sky, paler toward the top.
-        c = mix(c, c + vec3(0.25, 0.25, 0.22), smoothstep(0.0, h, at.y) * 0.7);
+        c = mix(c, c + vec3(0.38, 0.32, 0.29), smoothstep(0.0, h, at.y) * 0.7);
+        // A few panes catch the sun together, broken up by the frames.
+        float reflection = smoothstep(0.8, 1.0, m) * smoothstep(0.38, 0.88, at.y / h);
+        if (kind == 1.0) c += vec3(0.56, 0.37, 0.21) * reflection;
         c *= 1.0 - detail * (0.12 * (1.0 - floors) * 0.5 + 0.1 * mullions);
       } else {
         c *= 1.0 - detail * 0.22 * floors * (1.0 - mullions);
@@ -533,7 +537,7 @@ void main() {
     float leaves = grain2(p * vec2(90.0, 120.0) + 8.0);
     float clumps = grain2(p * vec2(30.0, 45.0) + 9.0);
     float t = clumps * 0.7 + leaves * 0.3;
-    vec3 c = mix(vec3(0.17, 0.28, 0.25), vec3(0.31, 0.47, 0.26), smoothstep(0.35, 0.7, t));
+    vec3 c = mix(vec3(0.10, 0.17, 0.26), vec3(0.31, 0.47, 0.26), smoothstep(0.35, 0.7, t));
     c = mix(c, vec3(0.55, 0.69, 0.4), smoothstep(0.68, 0.85, t) * 0.6);
     behind(acc, mix(c, HAZE, 0.16), 1.0);
   }
@@ -562,6 +566,19 @@ void main() {
       behind(acc, streets(row), 1.0);
     }
     z += dz;
+  }
+  // Distant ridges across the water. Only shade the narrow strip left
+  // visible behind the roofs, once when the landscape is drawn.
+  if (acc.a < 0.999 && p.y >= 0.0 && p.y < 0.12) {
+    float crags = grain2(vec2(p.x * 88.0, 1.8)) * 0.008;
+    float foothills = grain2(vec2(p.x * 8.0, 6.4)) * 0.048 + crags;
+    float ridge = grain2(vec2(p.x * 4.0, 3.2)) * 0.078
+      + grain2(vec2(p.x * 22.0, 1.7)) * 0.03 + crags;
+    float clear = smoothstep(0.0, 0.076, p.y);
+    vec3 hills = mix(vec3(0.88, 0.84, 0.87), vec3(0.35, 0.45, 0.66), clear);
+    behind(acc, hills, 1.0 - smoothstep(foothills - px, foothills + px, p.y));
+    vec3 rock = mix(HAZE, vec3(0.64, 0.65, 0.8), clear);
+    behind(acc, rock, 1.0 - smoothstep(ridge - px, ridge + px, p.y));
   }
   // The sea, out to the horizon.
   if (acc.a < 0.999 && p.y < 0.0) {

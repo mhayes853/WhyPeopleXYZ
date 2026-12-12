@@ -13,7 +13,7 @@ uniform float uHeight;
 
 // Matching the needle in vista-land.frag.glsl.
 const float SCALE = 1.45;
-const vec3 HAZE = vec3(0.87, 0.92, 0.97);
+const vec3 HAZE = vec3(0.98, 0.93, 0.91);
 const vec3 SUN = vec3(-0.55, 0.62, 0.56);
 const float TAU = 6.2831853;
 // How far above the rings the view is, in radians: a little, as for the
