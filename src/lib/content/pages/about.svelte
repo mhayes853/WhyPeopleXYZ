@@ -8,6 +8,8 @@
     description: "",
     nav: ["home", "about", "globalNotes"],
     progressBar: false,
+    // The crystal's scene is this page's night sky.
+    planet: false,
   };
 </script>
 

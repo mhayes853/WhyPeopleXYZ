@@ -6,9 +6,9 @@
   import xLogo from "#lib/assets/x-logo.svg";
   import PageHead from "#lib/components/PageHead.svelte";
   import SiteHeader from "#lib/components/SiteHeader.svelte";
+  import PlanetBackdrop from "#lib/components/effects/PlanetBackdrop.svelte";
   import ArticleCard from "#lib/components/home/ArticleCard.svelte";
   import ContactLink from "#lib/components/home/ContactLink.svelte";
-  import HeroBackdrop from "#lib/components/home/HeroBackdrop.svelte";
   import HeroVisual from "#lib/components/home/HeroVisual.svelte";
   import HomeList from "#lib/components/home/HomeList.svelte";
   import { navLinks } from "#lib/components/nav.ts";
@@ -55,7 +55,7 @@
 
 <!-- The planet is part of space, so it only rises by night. -->
 {#if theme.current === "dark"}
-  <HeroBackdrop />
+  <PlanetBackdrop />
 {/if}
 
 <div class="relative z-10">

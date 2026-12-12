@@ -14,6 +14,8 @@ export type PageMetadata = {
   nav: NavLinkName[];
   /** Whether to show the scroll progress bar. Defaults to `true`. */
   progressBar?: boolean;
+  /** Whether the planet rises beside the page by night. Defaults to `true`. */
+  planet?: boolean;
 };
 
 export type PageModule = { default: Component; metadata: PageMetadata };
