@@ -85,8 +85,10 @@
       they are polished. For more frequent and less polished stuff, see
       <a href="/global-notes">global notes</a>.
     </p>
+    <!-- Release the animation's filter when it finishes so the dock can
+         blur the scene behind this section. -->
     <section
-      class="mt-10 animate-rise [animation-delay:440ms]"
+      class="mt-10 animate-rise [animation-delay:440ms] [animation-fill-mode:backwards]"
       aria-labelledby="contact"
     >
       <h2
