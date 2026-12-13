@@ -195,6 +195,33 @@ it("still ticks on time if it mistakes the display's rhythm", () => {
   expect(clock.awake).toBe(false);
 });
 
+it("checks the rhythm on its first tick, then only now and then", () => {
+  const clock = start();
+  clock.frame(at(0));
+  clock.frame(at(1));
+  // For the first tick it's awake before the tick is due, in case the
+  // rhythm is wrong.
+  clock.wait(at(4) + 4);
+  expect(clock.awake).toBe(true);
+  clock.frame(at(5));
+  // That one kept to the rhythm, so it sleeps until half a frame before
+  // each of the next.
+  for (let tick = 2; tick <= 21; tick++) {
+    clock.wait(at(tick * 5 - 1) + 4);
+    expect(clock.awake).toBe(false);
+    clock.wait(at(tick * 5 - 1) + 5);
+    expect(clock.awake).toBe(true);
+    clock.frame(at(tick * 5));
+  }
+  expect(clock.frames).toHaveLength(22);
+  // Then it checks again.
+  clock.wait(at(109) + 4);
+  expect(clock.awake).toBe(true);
+  clock.frame(at(110));
+  clock.wait(at(114) + 4);
+  expect(clock.awake).toBe(false);
+});
+
 it("stays awake while an effect draws on every frame", () => {
   let every = false;
   const clock = start(() => (every ? 0 : 1));

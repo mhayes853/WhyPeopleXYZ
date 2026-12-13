@@ -24,9 +24,10 @@ const JITTER = 4;
 // How far a frame's timestamp can be from where the display's rhythm puts
 // it and still be taken as keeping to that rhythm, in milliseconds.
 const SLACK = 1.5;
-// The loop is always awake by this long before a tick is due, in
-// milliseconds, whatever it takes the display's rhythm to be.
+// To check the rhythm, the loop is awake this long before a tick is due,
+// in milliseconds, and it checks on one tick in this many.
 const MARGIN = 2;
+const CHECK_EVERY = 20;
 
 type Subscriber = {
   draw: (now: number) => void;
@@ -54,6 +55,10 @@ let askedAt = 0;
 // The timestamp the next tick's frame should carry, while the display's
 // rhythm is known; 0 otherwise.
 let expected = 0;
+// Whether the loop will have been awake since before the next tick was
+// due, and how many ticks have passed since one it was.
+let watching = false;
+let unwatched = 0;
 
 /**
  * Time in seconds for looping scenery. Advance by one step per delivered
@@ -74,6 +79,8 @@ const loop = (now: number) => {
   // one; see `rest`.)
   const gap = now - last;
   if (askedAt > 0 && gap > 3 && gap < 40 && askedAt - last < gap / 2) {
+    // A rhythm that's new is checked on the next tick.
+    if (Math.abs(gap - period) >= SLACK) unwatched = CHECK_EVERY;
     period = gap;
   }
   last = now;
@@ -86,6 +93,7 @@ const loop = (now: number) => {
     tick++;
     // The rhythm is trusted only while ticks land where it says.
     if (expected > 0 && Math.abs(now - expected) >= SLACK) period = 0;
+    unwatched = watching ? 0 : unwatched + 1;
     // A queued frame can carry a timestamp from before a stall. Rebase
     // on delivery in that case so the next frame can't tick again at once.
     const delivered = performance.now();
@@ -121,16 +129,22 @@ const rest = () => {
   const now = performance.now();
   let wakeAt = now;
   expected = 0;
+  watching = true;
   if (period > 0) {
     // The tick lands on the first frame stamped late enough. Frames keep
     // the display's beat, so that frame's time is known; waking half a
-    // frame before it leaves a late timer the most room. But never later
-    // than just before the tick is due, which is before its frame on any
-    // display: if the rhythm was mistaken, the loop is only awake too
-    // soon, finds the tick's frame off the beat, and watches again.
+    // frame before it leaves a late timer the most room.
     const due = nextTick - JITTER;
     expected = last + Math.max(1, Math.ceil((due - last) / period)) * period;
-    wakeAt = Math.min(expected - period / 2, due - MARGIN);
+    wakeAt = expected - period / 2;
+    // If the rhythm is mistaken, though, that can be after the frame the
+    // tick belongs on. So now and then, and the first time for a new
+    // rhythm, the loop wakes just before the tick is due instead, which
+    // is before its frame on any display, and sees whether that frame is
+    // on the beat. Not every time: waking that early often brings a
+    // frame or two from before the tick's.
+    if (unwatched >= CHECK_EVERY) wakeAt = Math.min(wakeAt, due - MARGIN);
+    watching = everyFrame || wakeAt <= due - MARGIN;
   }
   if (everyFrame || now >= wakeAt) {
     askedAt = now;
@@ -161,6 +175,8 @@ const start = () => {
   period = 0;
   expected = 0;
   askedAt = 0;
+  watching = false;
+  unwatched = 0;
   frame = requestAnimationFrame(loop);
 };
 
