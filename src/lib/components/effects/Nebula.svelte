@@ -14,7 +14,7 @@
 -->
 <script lang="ts">
   import { onMount } from "svelte";
-  import { onFrame } from "./frame-clock.ts";
+  import { onFrame, sceneClock } from "./frame-clock.ts";
   import {
     fit,
     prepareFullscreenShader,
@@ -89,19 +89,19 @@
       "(prefers-reduced-motion: reduce)",
     ).matches;
     // A fixed starting point, so the sky has the same character each visit.
-    const epoch = performance.now() / 1000 - 40;
+    const seconds = sceneClock(40, reducedMotion);
     let drawnScroll = 0;
     // How far the sky has slid since it was drawn, in CSS pixels.
     const slide = () => (window.scrollY - drawnScroll) * PARALLAX;
 
-    const render = (seconds: number) => {
+    const render = () => {
       gl.uniform2f(
         uniform("uResolution"),
         gl.drawingBufferWidth,
         gl.drawingBufferHeight,
       );
       gl.uniform1f(uniform("uScale"), SCALE);
-      gl.uniform1f(uniform("uTime"), seconds);
+      gl.uniform1f(uniform("uTime"), seconds());
       drawnScroll = window.scrollY;
       gl.uniform1f(uniform("uOffset"), drawnScroll * PARALLAX - MARGIN);
       gl.uniform1f(uniform("uIntensity"), intensity);
@@ -110,15 +110,12 @@
     };
 
     fitCanvas();
-    render(40);
+    render();
     // Redraw on the next frame once the sky has slid through half its
     // margin, so a fast scroll doesn't reach the edge.
     const stop = reducedMotion
       ? undefined
-      : onFrame(
-          (now) => render(now / 1000 - epoch),
-          () => (Math.abs(slide()) > MARGIN / 2 ? 0 : CADENCE),
-        );
+      : onFrame(render, () => (Math.abs(slide()) > MARGIN / 2 ? 0 : CADENCE));
 
     // Slide the drawn sky with the page. The compositor moves it, so it
     // keeps pace with scrolling without redrawing.
@@ -129,7 +126,7 @@
 
     const onResize = () => {
       fitCanvas();
-      render(reducedMotion ? 40 : performance.now() / 1000 - epoch);
+      render();
     };
     window.addEventListener("resize", onResize);
     if (!reducedMotion) {

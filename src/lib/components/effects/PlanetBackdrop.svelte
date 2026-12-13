@@ -17,7 +17,7 @@
 -->
 <script lang="ts">
   import { onMount } from "svelte";
-  import { onFrame } from "./frame-clock.ts";
+  import { onFrame, sceneClock } from "./frame-clock.ts";
   import { fit } from "./gl.ts";
   import {
     createAsteroidBelt,
@@ -92,15 +92,12 @@
     const reducedMotion = window.matchMedia(
       "(prefers-reduced-motion: reduce)",
     ).matches;
-    const epoch = performance.now() / 1000;
+    const seconds = sceneClock(START, reducedMotion);
     let geometry: PlanetGeometry = { x: 0, y: 0, radius: 1 };
     let width = 0;
     let height = 0;
     let planetScale = 1;
     let rockScale = 1;
-
-    const seconds = () =>
-      START + (reducedMotion ? 0 : performance.now() / 1000 - epoch);
 
     const renderAll = () => {
       const t = seconds();
@@ -187,7 +184,9 @@
         height = outer.height;
         const dpr = window.devicePixelRatio || 1;
         planetScale = Math.min(dpr, PLANET_MAX_SCALE);
-        rockScale = Math.min(dpr, 2);
+        // On phones keep the full-screen sprite layer at the same scale
+        // as the planet. The soft rocks don't need a denser backing store.
+        rockScale = width <= 860 ? planetScale : Math.min(dpr, 2);
         fit(planetCanvas, width * planetScale, height * planetScale);
         rockCanvas.width = Math.round(width * rockScale);
         rockCanvas.height = Math.round(height * rockScale);

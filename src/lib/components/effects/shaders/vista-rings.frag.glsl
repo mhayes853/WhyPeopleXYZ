@@ -4,7 +4,6 @@
 // around it between gaps in the band. Where a ring passes behind the mast,
 // the mast hides it.
 
-uniform vec2 uResolution;
 uniform float uTime;
 // Where the needle's foot is on this canvas, in its pixels.
 uniform vec2 uFoot;

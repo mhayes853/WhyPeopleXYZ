@@ -42,7 +42,7 @@
 
 <script lang="ts">
   import { onMount } from "svelte";
-  import { onFrame } from "./frame-clock.ts";
+  import { onFrame, sceneClock } from "./frame-clock.ts";
   import {
     createFullscreenShader,
     fit,
@@ -151,7 +151,7 @@
       "(prefers-reduced-motion: reduce)",
     ).matches;
     // A fixed starting point, so the clouds have the same shapes each visit.
-    const epoch = performance.now() / 1000 - 60;
+    const seconds = sceneClock(60, reducedMotion);
 
     // The whole screen's size in the sky's pixels, of which the canvas
     // covers the top.
@@ -188,18 +188,14 @@
 
     // Where the needle's foot is on the rings' canvas, and how many of its
     // pixels make a screen height.
+    let ringHeight = 1;
     let foot = { x: 0, y: 0 };
     const renderRings = (seconds: number) => {
       if (!rings) return;
       const { gl, uniform, draw } = rings;
-      gl.uniform2f(
-        uniform("uResolution"),
-        gl.drawingBufferWidth,
-        gl.drawingBufferHeight,
-      );
       gl.uniform1f(uniform("uTime"), seconds);
       gl.uniform2f(uniform("uFoot"), foot.x, foot.y);
-      gl.uniform1f(uniform("uHeight"), wanted.height);
+      gl.uniform1f(uniform("uHeight"), ringHeight);
       draw();
     };
 
@@ -324,30 +320,34 @@
         height: Math.max(1, Math.round(height * dpr)),
       };
       towerX = width < NARROW ? NARROW_TOWER_X : TOWER_X;
-      // The rings' canvas lines up with the ground's pixels, so the mast
-      // hides the rings' backs exactly where it's drawn.
-      const ratio = wanted.width / width;
+      // Keep the static mast sharp, but redraw fewer pixels on phones.
+      // Project its position into the rings' own coordinate system.
+      const ratio = width < NARROW ? Math.min(dpr, 1.5) : dpr;
+      ringHeight = height * ratio;
       const left = Math.round(towerX * width - (RINGS_WIDTH * height) / 2);
       fit(
         ringsCanvas,
-        RINGS_WIDTH * height * ratio,
-        (HORIZON - RINGS_ABOVE_HORIZON) * height * ratio,
+        RINGS_WIDTH * ringHeight,
+        (HORIZON - RINGS_ABOVE_HORIZON) * ringHeight,
       );
       ringsCanvas.style.left = `${left}px`;
       ringsCanvas.style.width = `${ringsCanvas.width / ratio}px`;
       ringsCanvas.style.height = `${ringsCanvas.height / ratio}px`;
       foot = {
-        x: towerX * wanted.width - left * ratio,
-        y: ringsCanvas.height - HORIZON * wanted.height,
+        x: (towerX * width - left) * ratio,
+        y: ringsCanvas.height - HORIZON * ringHeight,
       };
       return true;
+    };
+    const renderMotion = () => {
+      const t = seconds();
+      renderSky(t);
+      renderRings(t);
     };
     const resize = () => {
       if (!size()) return;
       renderLand();
-      const seconds = performance.now() / 1000 - epoch;
-      renderSky(seconds);
-      renderRings(seconds);
+      renderMotion();
     };
     // Sized before their contexts are created; see `fit`.
     size();
@@ -376,19 +376,14 @@
         landShown();
         return;
       }
-      renderSky(performance.now() / 1000 - epoch);
+      renderSky(seconds());
       ready = true;
-      if (!reducedMotion) {
-        stop = onFrame((now) => {
-          renderSky(now / 1000 - epoch);
-          renderRings(now / 1000 - epoch);
-        }, 1);
-      }
+      if (!reducedMotion) stop = onFrame(renderMotion, 1);
     });
     enqueue("visible", preparedRings.steps, setup.signal).then((done) => {
       if (!done) return;
       rings = preparedRings.shader;
-      renderRings(performance.now() / 1000 - epoch);
+      renderRings(seconds());
     });
 
     return () => {
