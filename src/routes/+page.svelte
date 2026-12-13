@@ -164,7 +164,7 @@
         </p>
         {#each data.recentGlobalNotes as note (note.slug)}
           <a
-            class="group flex items-baseline justify-between gap-4 py-1.5 text-ink hover:text-link-hover"
+            class="group flex items-center justify-between gap-4 py-1.5 text-ink hover:text-link-hover"
             href="/global-notes/{note.slug}"
           >
             <span
