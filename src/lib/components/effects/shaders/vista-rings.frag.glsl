@@ -13,7 +13,9 @@ uniform float uHeight;
 
 // Matching the needle in vista-land.frag.glsl.
 const float SCALE = 1.45;
-const vec3 HAZE = vec3(0.98, 0.93, 0.91);
+// Half-widths in needle units. The light spills just past the housings.
+const float RAIL = 0.00265;
+const float HALO = 0.006;
 const vec3 SUN = vec3(-0.55, 0.62, 0.56);
 const float TAU = 6.2831853;
 // How far above the rings the view is, in radians: a little, as for the
@@ -64,7 +66,7 @@ void ring(inout vec4 acc, vec2 d, float pixel, float height, float radius,
   // However it's turned, the ring stays within its radius of the mast, and
   // rises and falls by no more than its radius times the sine of its tilt
   // and the view's, plus its bobbing.
-  float rim = 0.0019 + 2.0 * pixel;
+  float rim = HALO;
   if (abs(d.x) > radius + rim
       || abs(d.y - height) > radius * sin(tilt + ELEVATION) + 0.006 + rim) return;
   float turn = uTime * wobble + seed * TAU;
@@ -84,12 +86,9 @@ void ring(inout vec4 acc, vec2 d, float pixel, float height, float radius,
   vec2 q = vec2(dot(d - c, u), dot(d - c, w));
   // Quick way out for points far from the ring.
   if (abs(q.x) > axes.x + rim || abs(q.y) > axes.y + rim) return;
-  // A rough distance to the ellipse first, to leave out most of what's
-  // inside it before the careful search below. It's generous, since it's
-  // rough near the ends of a ring seen edge on.
-  vec2 e = q / axes;
-  float rough = (length(e) - 1.0) / max(length(e / axes), 1e-4) * length(e);
-  if (abs(rough) > rim + 0.004) return;
+  // Scaling a unit circle by the shorter axis gives a lower bound on
+  // distance. This keeps the middle of nearly edge-on rings intact.
+  if (abs(length(q / axes) - 1.0) * axes.y > rim) return;
 
   // The half of the ring nearer to us, then the far half, which the mast
   // hides where it stands in front.
@@ -97,30 +96,48 @@ void ring(inout vec4 acc, vec2 d, float pixel, float height, float radius,
     bool front = h == 0;
     float side = (front ? 1.0 : -1.0) * (v.z >= 0.0 ? 1.0 : -1.0);
     vec2 hit = nearest(q, axes, side);
-    const float THICK = 0.0019;
-    // Feather the moving rings to match the softened mast behind them.
-    float band = 1.0 - smoothstep(THICK - 1.8 * pixel, THICK + 1.8 * pixel, hit.y);
-    if (band <= 0.0) continue;
+    if (hit.y >= HALO) continue;
     if (!front && abs(d.x) < mastWidth(d.y)) continue;
     float theta = hit.x;
     vec3 point = cos(theta) * vec3(u, 0.0) + sin(theta) * v;
 
-    // Gaps in the band, turning with the lights.
-    float segment = fract((theta + uTime * spin) / TAU * 5.0);
-    band *= smoothstep(0.0, 0.025, segment) * smoothstep(0.9, 0.875, segment);
-    // A light at one end of each arc.
-    float light = exp(-pow((segment - 0.86) * 30.0, 2.0)) * 0.9;
+    // Five ceramic arcs, each ending in a raised titanium coupling. The
+    // trim and the light channel travel with the arc, even as it tilts.
+    float orbit = (theta + uTime * spin) / TAU;
+    float segment = fract(orbit * 5.0);
+    float arc = smoothstep(0.0, 0.04, segment) * (1.0 - smoothstep(0.88, 0.92, segment));
+    float joint = 1.0 - smoothstep(0.045, 0.095, abs(segment - 0.8));
+    float width = RAIL + joint * 0.001;
+    float band = arc * (1.0 - smoothstep(width - 1.6 * pixel, width + 1.6 * pixel, hit.y));
 
-    // Shaded as a thin hoop, lit from the upper left.
+    // Round the rim toward the sun. The back arcs pick up more blue sky.
     float lit = dot(normalize(point + n * 0.4), normalize(SUN)) * 0.5 + 0.5;
-    vec3 color = mix(vec3(0.5, 0.59, 0.75), vec3(1.0, 0.99, 0.97), smoothstep(0.2, 0.85, lit));
-    color = mix(color, vec3(0.85, 0.97, 1.0), light);
-    // The far half is in the shade of the mast, and everything is a
-    // little veiled by haze, like the needle.
-    if (!front) color = mix(color, vec3(0.6, 0.68, 0.82), 0.25);
-    color = mix(color, HAZE, 0.12 + 0.2 * smoothstep(0.0, 0.7, d.y));
-    float alpha = band * (front ? 0.96 : 0.85);
-    acc.rgb += (1.0 - acc.a) * color * alpha;
+    float bevel = dot(d - c - radius * point.xy, SUN.xy) / width;
+    vec3 metal = mix(vec3(0.28, 0.39, 0.6), vec3(1.0, 0.99, 0.96),
+      smoothstep(0.1, 0.86, lit + bevel * 0.5));
+    metal = mix(metal, vec3(0.19, 0.29, 0.51) + 0.26 * lit, joint);
+
+    // A white-blue pulse sweeps through the recessed strip. Each coupling
+    // has a small warm marker, distinct from the light running through it.
+    float pulse = 0.5 + 0.5 * cos(TAU * (orbit * 2.0 + seed) - uTime * 1.4);
+    pulse *= pulse;
+    float strip = smoothstep(0.05, 0.12, segment) * (1.0 - smoothstep(0.64, 0.73, segment));
+    float marker = 1.0 - smoothstep(0.012, 0.05, abs(segment - 0.8));
+    float channel = 1.0 - smoothstep(0.00055, 0.0017 + 0.5 * pixel, hit.y);
+    vec3 blue = mix(vec3(0.06, 0.38, 0.86), vec3(0.55, 1.0, 1.0), pulse);
+    vec3 amber = vec3(1.0, 0.66, 0.29);
+    vec3 color = mix(metal, blue, channel * strip);
+    color = mix(color, amber, channel * marker);
+    if (!front) color = mix(color, vec3(0.46, 0.58, 0.8), 0.42);
+
+    // Composite the halo over the metal, then the sky. Keep RGB within
+    // the combined alpha even where two glowing arcs meet edge on.
+    float glow = (1.0 - smoothstep(0.0, HALO, hit.y)) * (strip * pulse + marker);
+    glow *= front ? 0.55 : 0.18;
+    vec3 light = mix(vec3(0.68, 1.0, 1.0), vec3(1.0, 0.88, 0.6), marker);
+    float metalAlpha = band * (front ? 0.96 : 0.72) * (1.0 - glow);
+    float alpha = metalAlpha + glow;
+    acc.rgb += (1.0 - acc.a) * (color * metalAlpha + light * glow);
     acc.a += (1.0 - acc.a) * alpha;
   }
 }
@@ -131,7 +148,7 @@ void main() {
   float pixel = 1.0 / (uHeight * SCALE);
   vec4 acc = vec4(0.0);
   // Most of the canvas is clear of every ring.
-  if (abs(d.x) > 0.058 || d.y < 0.08) {
+  if (abs(d.x) > 0.052 + HALO || d.y < 0.079) {
     gl_FragColor = acc;
     return;
   }
