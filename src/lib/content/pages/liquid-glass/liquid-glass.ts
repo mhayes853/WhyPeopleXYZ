@@ -155,8 +155,10 @@ export const startLiquidGlass = (
   const visibility =
     typeof IntersectionObserver === "undefined"
       ? undefined
-      : new IntersectionObserver(([entry]) => {
-          onScreen = entry.isIntersecting;
+      : new IntersectionObserver((entries) => {
+          // A quick scroll past can bring several changes at once; the
+          // last is where the canvas is now.
+          onScreen = entries[entries.length - 1].isIntersecting;
           if (onScreen) wake();
           else {
             cancelAnimationFrame(frame);
