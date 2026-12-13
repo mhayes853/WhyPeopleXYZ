@@ -24,6 +24,9 @@ const JITTER = 4;
 // How far a frame's timestamp can be from where the display's rhythm puts
 // it and still be taken as keeping to that rhythm, in milliseconds.
 const SLACK = 1.5;
+// The loop is always awake by this long before a tick is due, in
+// milliseconds, whatever it takes the display's rhythm to be.
+const MARGIN = 2;
 
 type Subscriber = {
   draw: (now: number) => void;
@@ -65,9 +68,10 @@ export const sceneClock = (startSeconds: number, reducedMotion: boolean) => {
 
 const loop = (now: number) => {
   frame = 0;
-  // Two frames are a frame apart for certain only if the second was asked
-  // for within half their gap of the first: a frame skipped in between
-  // would have had to come before the asking.
+  // Two frames are taken to be a frame apart only if the second was asked
+  // for within half their gap of the first: a frame missed in between
+  // would have had to come before the asking. (The browser can still drop
+  // one; see `rest`.)
   const gap = now - last;
   if (askedAt > 0 && gap > 3 && gap < 40 && askedAt - last < gap / 2) {
     period = gap;
@@ -120,10 +124,13 @@ const rest = () => {
   if (period > 0) {
     // The tick lands on the first frame stamped late enough. Frames keep
     // the display's beat, so that frame's time is known; waking half a
-    // frame before it leaves a late timer the most room either side.
+    // frame before it leaves a late timer the most room. But never later
+    // than just before the tick is due, which is before its frame on any
+    // display: if the rhythm was mistaken, the loop is only awake too
+    // soon, finds the tick's frame off the beat, and watches again.
     const due = nextTick - JITTER;
     expected = last + Math.max(1, Math.ceil((due - last) / period)) * period;
-    wakeAt = expected - period / 2;
+    wakeAt = Math.min(expected - period / 2, due - MARGIN);
   }
   if (everyFrame || now >= wakeAt) {
     askedAt = now;

@@ -104,10 +104,10 @@ it("sleeps between ticks once it knows the display's rhythm", () => {
   clock.frame(at(2));
   clock.frame(at(3));
   expect(clock.frames).toHaveLength(1);
-  // It wakes half a frame before the one its next tick lands on.
-  clock.wait(at(4.5) - 1);
+  // It wakes shortly before the one its next tick lands on.
+  clock.wait(at(4) + 3);
   expect(clock.awake).toBe(false);
-  clock.wait(at(4.5) + 1);
+  clock.wait(at(4) + 5);
   expect(clock.awake).toBe(true);
   clock.frame(at(5));
   expect(clock.frames).toHaveLength(2);
@@ -175,6 +175,24 @@ it("doesn't take two frames for neighbors when one between was missed", () => {
   expect(clock.awake).toBe(false);
   clock.wait(at(5.5) + 1);
   expect(clock.awake).toBe(true);
+});
+
+it("still ticks on time if it mistakes the display's rhythm", () => {
+  const clock = start();
+  clock.frame(at(0));
+  // The browser dropped a frame, so the display looks half as fast as it
+  // is, and the tick's frame looks further off than it is.
+  clock.frame(at(2));
+  expect(clock.awake).toBe(false);
+  clock.frame(at(5));
+  expect(clock.frames).toHaveLength(2);
+  // Finding that frame off the beat, it watches for the rhythm again.
+  expect(clock.awake).toBe(true);
+  clock.frame(at(6));
+  expect(clock.awake).toBe(false);
+  clock.frame(at(10));
+  expect(clock.frames).toHaveLength(3);
+  expect(clock.awake).toBe(false);
 });
 
 it("stays awake while an effect draws on every frame", () => {
