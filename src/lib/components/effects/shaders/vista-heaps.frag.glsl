@@ -54,8 +54,8 @@ vec2 heaps(vec2 p, float time) {
       vec2 c = vec2(x + (hash(vec3(i, fj, 5.0)) - 0.5) * 0.6 * WIDTH, min(stack, tall) + r * 0.15);
       stack += r * 0.8;
       vec2 q = p - c;
-      float edge = length(q * vec2(0.9, 1.05)) - r * (1.0 + 0.3 * billow);
-      float inside = smoothstep(0.003, -0.003, edge);
+      float edge = length(q * vec2(0.9, 1.05)) - r * (1.0 + 0.47 * billow);
+      float inside = 1.0 - smoothstep(-0.003, 0.003, edge);
       if (inside <= 0.0) continue;
       float h = sqrt(max(0.0, r * r - dot(q, q)));
       // Lower domes stand in front of the ones heaped on them.
@@ -78,5 +78,5 @@ void main() {
   vec2 p = vec2(gl_FragCoord.x - 0.5 * uResolution.x, gl_FragCoord.y) / height;
   // Far off, so drifting slowly.
   vec2 heap = heaps(vec2(p.x - uTime * 0.004, p.y), uTime);
-  gl_FragColor = vec4(heap.x, smoothstep(0.38, 0.7, heap.y), 0.0, 1.0);
+  gl_FragColor = vec4(heap.x, smoothstep(0.33, 0.82, heap.y), 0.0, 1.0);
 }

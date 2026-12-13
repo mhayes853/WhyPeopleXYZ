@@ -22,3 +22,17 @@ export const estimateReadingTime = (text: string): number => {
 
   return Math.max(1, Math.ceil(words / WORDS_PER_MINUTE));
 };
+
+/** Progress from the top of the page until the end of the article is visible.
+ * Both bottom edges are measured relative to the viewport, in CSS pixels. */
+export function readingProgress(
+  scrollY: number,
+  articleBottom: number,
+  viewportBottom: number,
+): number {
+  if (scrollY <= 0) return 0;
+  const remaining = articleBottom - viewportBottom;
+  // A fractional scroll position can leave a subpixel difference at the end.
+  if (remaining <= 1) return 1;
+  return scrollY / (scrollY + remaining);
+}

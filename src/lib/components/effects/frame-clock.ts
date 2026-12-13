@@ -25,14 +25,27 @@ let frame = 0;
 let tick = 0;
 let nextTick = 0;
 
+/**
+ * Time in seconds for looping scenery. Advance by one step per delivered
+ * tick, even after a long frame or a hidden tab. Reading the same clock
+ * during a resize keeps the drawing at its current position.
+ */
+export const sceneClock = (startSeconds: number, reducedMotion: boolean) => {
+  const origin = tick;
+  return () =>
+    startSeconds + (reducedMotion ? 0 : ((tick - origin) * TICK) / 1000);
+};
+
 const loop = (now: number) => {
   frame = requestAnimationFrame(loop);
   const ticked = now >= nextTick - JITTER;
   if (ticked) {
     tick++;
+    // A queued frame can carry a timestamp from before a stall. Rebase
+    // on delivery in that case so the next frame can't tick again at once.
+    const delivered = performance.now();
+    if (delivered - nextTick > TICK / 2) nextTick = delivered;
     nextTick += TICK;
-    // After a stall, start counting again from now instead of catching up.
-    if (nextTick < now) nextTick = now + TICK;
   }
   for (const subscriber of subscribers) {
     const cadence = subscriber.cadence();

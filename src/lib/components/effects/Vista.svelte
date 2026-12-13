@@ -4,7 +4,8 @@
   sunny lawn on a hilltop with an iron railing running off to the right
   and leafy trees behind it, looking down over a city of towers that fades
   into blue haze out to the sea, where a space needle rises into the sky
-  with rings orbiting its mast.
+  with rings orbiting its mast. The same planet as at night hangs beyond
+  the moving clouds, fading into the haze at the horizon.
   A soft haze, like sun glare, lifts the scene behind the column of
   writing, most of all low down where the trees and railing are dark, so
   the writing reads straight over it without a backing, while the scene
@@ -41,7 +42,7 @@
 
 <script lang="ts">
   import { onMount } from "svelte";
-  import { onFrame } from "./frame-clock.ts";
+  import { onFrame, sceneClock } from "./frame-clock.ts";
   import {
     createFullscreenShader,
     fit,
@@ -49,6 +50,11 @@
     type FullscreenShader,
     type Pass,
   } from "./gl.ts";
+  import {
+    bindPlanetSurface,
+    PLANET_COLOR,
+    SURFACE_FRAGMENT,
+  } from "./planet.ts";
   import { holdUntil } from "./settle.ts";
   import { alone, enqueue } from "./startup.ts";
   import LAND from "./shaders/vista-land.frag.glsl?raw";
@@ -61,24 +67,25 @@
 
   // How far down the screen the horizon is.
   const HORIZON = 0.46;
-  // Where the needle stands, across the screen, and on narrow screens,
-  // where the writing spans the whole width anyway, so the needle stands
-  // further in, with its deck and rings clear of the right edge.
-  const TOWER_X = 0.8;
-  const NARROW_TOWER_X = 0.75;
+  // Keep the needle to the left of the planet, between the navigation
+  // and the logo on narrow screens.
+  const TOWER_X = 0.55;
+  const NARROW_TOWER_X = 0.24;
   const NARROW = 720;
   // The sky is drawn at this fraction of the CSS resolution.
   const SKY_SCALE = 0.5;
   // The ground is drawn at up to this many device pixels per CSS pixel.
   const MAX_DPR = 2;
+  // A little atmospheric softness on the still landscape, in CSS pixels.
+  const LAND_BLUR = 0.95;
   const NOISE_SIZE = 512;
   // The sky is drawn down to this far below the horizon, as a fraction of
   // the screen's height; the ground hides it below there.
   const SKY_BELOW_HORIZON = 0.01;
-  // The heaps of cumulus reach no higher than this above the horizon, in
-  // screen heights, matching HEAPS_TOP in vista-sky.frag.glsl. They drift
+  // Three stacked domes reach at most 0.21 above the horizon, in
+  // screen heights. Allow a margin, matching vista-sky.frag.glsl. They drift
   // and change slowly, so they're redrawn only this often, in seconds.
-  const HEAPS_TOP = 0.42;
+  const HEAPS_TOP = 0.25;
   const HEAPS_EVERY = 0.2;
   // How wide the canvas for the needle's rings is, and how far above the
   // horizon it ends, in screen heights. It reaches down from the top of
@@ -102,13 +109,20 @@
     let rings: FullscreenShader | null = null;
     const preparedSky = prepareFullscreenShader(
       skyCanvas,
-      SKY,
+      PLANET_COLOR + SKY,
       { alpha: false },
-      { extras: [NOISE, HEAPS] },
+      { extras: [NOISE, HEAPS, SURFACE_FRAGMENT] },
     );
     const preparedRings = prepareFullscreenShader(ringsCanvas, RINGS, {
       alpha: true,
       premultipliedAlpha: true,
+    });
+    // A smaller map suffices for the half-resolution sky. Leave units 0
+    // and 1 for the clouds and restore the active unit before baking noise.
+    const bakePlanet = alone(() => {
+      const shader = preparedSky.shader!;
+      if (!bindPlanetSurface(shader, 512, 2)) return "fail";
+      shader.gl.activeTexture(shader.gl.TEXTURE0);
     });
     // The sky's noise and the heaps' texture, as an `alone` step.
     const skyTextures = alone(() => {
@@ -137,7 +151,7 @@
       "(prefers-reduced-motion: reduce)",
     ).matches;
     // A fixed starting point, so the clouds have the same shapes each visit.
-    const epoch = performance.now() / 1000 - 60;
+    const seconds = sceneClock(60, reducedMotion);
 
     // The whole screen's size in the sky's pixels, of which the canvas
     // covers the top.
@@ -174,18 +188,14 @@
 
     // Where the needle's foot is on the rings' canvas, and how many of its
     // pixels make a screen height.
+    let ringHeight = 1;
     let foot = { x: 0, y: 0 };
     const renderRings = (seconds: number) => {
       if (!rings) return;
       const { gl, uniform, draw } = rings;
-      gl.uniform2f(
-        uniform("uResolution"),
-        gl.drawingBufferWidth,
-        gl.drawingBufferHeight,
-      );
       gl.uniform1f(uniform("uTime"), seconds);
       gl.uniform2f(uniform("uFoot"), foot.x, foot.y);
-      gl.uniform1f(uniform("uHeight"), wanted.height);
+      gl.uniform1f(uniform("uHeight"), ringHeight);
       draw();
     };
 
@@ -202,6 +212,13 @@
     ) => {
       landCanvas.width = picture.width;
       landCanvas.height = picture.height;
+      // Soften the still image once, leaving the sky and writing alone.
+      // Older browsers without canvas filters can soften this layer in CSS.
+      if ("filter" in landContext) {
+        landContext.filter = `blur(${LAND_BLUR * (picture.width / width)}px)`;
+      } else {
+        landCanvas.style.filter = `blur(${LAND_BLUR}px)`;
+      }
       landContext.drawImage(picture, 0, 0);
       landReady = true;
       landShown();
@@ -232,8 +249,10 @@
       gl.uniform1f(uniform("uTowerX"), towerX);
       draw();
       show(scratch);
+      // Cache the original just as the worker does, so revisiting the
+      // scene never applies the blur twice.
+      createImageBitmap(scratch).then(keep, () => {});
       land.dispose();
-      createImageBitmap(landCanvas).then(keep, () => {});
     };
 
     let worker: Worker | null | undefined;
@@ -301,30 +320,34 @@
         height: Math.max(1, Math.round(height * dpr)),
       };
       towerX = width < NARROW ? NARROW_TOWER_X : TOWER_X;
-      // The rings' canvas lines up with the ground's pixels, so the mast
-      // hides the rings' backs exactly where it's drawn.
-      const ratio = wanted.width / width;
+      // Keep the static mast sharp, but redraw fewer pixels on phones.
+      // Project its position into the rings' own coordinate system.
+      const ratio = width < NARROW ? Math.min(dpr, 1.5) : dpr;
+      ringHeight = height * ratio;
       const left = Math.round(towerX * width - (RINGS_WIDTH * height) / 2);
       fit(
         ringsCanvas,
-        RINGS_WIDTH * height * ratio,
-        (HORIZON - RINGS_ABOVE_HORIZON) * height * ratio,
+        RINGS_WIDTH * ringHeight,
+        (HORIZON - RINGS_ABOVE_HORIZON) * ringHeight,
       );
       ringsCanvas.style.left = `${left}px`;
       ringsCanvas.style.width = `${ringsCanvas.width / ratio}px`;
       ringsCanvas.style.height = `${ringsCanvas.height / ratio}px`;
       foot = {
-        x: towerX * wanted.width - left * ratio,
-        y: ringsCanvas.height - HORIZON * wanted.height,
+        x: (towerX * width - left) * ratio,
+        y: ringsCanvas.height - HORIZON * ringHeight,
       };
       return true;
+    };
+    const renderMotion = () => {
+      const t = seconds();
+      renderSky(t);
+      renderRings(t);
     };
     const resize = () => {
       if (!size()) return;
       renderLand();
-      const seconds = performance.now() / 1000 - epoch;
-      renderSky(seconds);
-      renderRings(seconds);
+      renderMotion();
     };
     // Sized before their contexts are created; see `fit`.
     size();
@@ -343,7 +366,7 @@
     };
     enqueue(
       "visible",
-      [openSky, startLand, ...prepareSky, skyTextures],
+      [openSky, startLand, ...prepareSky, bakePlanet, skyTextures],
       setup.signal,
     ).then((done) => {
       if (!done) {
@@ -353,19 +376,14 @@
         landShown();
         return;
       }
-      renderSky(performance.now() / 1000 - epoch);
+      renderSky(seconds());
       ready = true;
-      if (!reducedMotion) {
-        stop = onFrame((now) => {
-          renderSky(now / 1000 - epoch);
-          renderRings(now / 1000 - epoch);
-        }, 1);
-      }
+      if (!reducedMotion) stop = onFrame(renderMotion, 1);
     });
     enqueue("visible", preparedRings.steps, setup.signal).then((done) => {
       if (!done) return;
       rings = preparedRings.shader;
-      renderRings(performance.now() / 1000 - epoch);
+      renderRings(seconds());
     });
 
     return () => {
@@ -399,43 +417,26 @@
   <div class="haze absolute inset-0"></div>
 </div>
 
-<!-- Safari on iPhones doesn't draw fixed elements under its status bar and
-     toolbar. It fills those areas with the flat background color of a
-     full-width fixed element at that edge, or else shows the page's own
-     background there. These strips give it the colors of the view's top
-     and bottom edges, and fade the view into them, so the bars read as
-     part of the scene. -->
-<div class="edge edge-top" aria-hidden="true"></div>
-<div class="edge edge-bottom" aria-hidden="true"></div>
+<!-- Blend the sky into the iOS status bar. The bottom edge is shared
+     by both themes in the root layout. -->
+<div class="edge-top" aria-hidden="true"></div>
 
 <style>
-  .edge {
+  .edge-top {
     display: none;
   }
-  /* Only Safari on iPhones and iPads understands this. */
   @supports (-webkit-touch-callout: none) {
-    .edge {
+    .edge-top {
       display: block;
       position: fixed;
       inset-inline: 0;
+      top: 0;
       z-index: 0;
       pointer-events: none;
-    }
-    /* The sky at the top of the screen, through the haze. */
-    .edge-top {
-      top: 0;
       height: 3rem;
-      background-color: rgb(197 218 244);
+      background-color: var(--sky-edge);
       mask-image: linear-gradient(#000, transparent);
       -webkit-mask-image: linear-gradient(#000, transparent);
-    }
-    /* The lawn at the bottom, under the haze. */
-    .edge-bottom {
-      bottom: 0;
-      height: 5rem;
-      background-color: rgb(230 235 226);
-      mask-image: linear-gradient(transparent, #000);
-      -webkit-mask-image: linear-gradient(transparent, #000);
     }
   }
 
@@ -443,20 +444,21 @@
      low on the screen, where the scene is darkest, and thinning gradually
      toward the sides and the sky, so it has no edge. */
   .haze {
-    background-color: rgb(242 246 251);
+    background-color: rgb(247 246 251);
     --across: linear-gradient(
       90deg,
-      rgb(0 0 0 / 0.3),
-      rgb(0 0 0 / 0.7) calc(50% - 36rem),
+      rgb(0 0 0 / 0.14),
+      rgb(0 0 0 / 0.62) calc(50% - 36rem),
       #000 calc(50% - 24rem),
       #000 calc(50% + 24rem),
-      rgb(0 0 0 / 0.7) calc(50% + 36rem),
-      rgb(0 0 0 / 0.3)
+      rgb(0 0 0 / 0.62) calc(50% + 36rem),
+      rgb(0 0 0 / 0.14)
     );
     --down: linear-gradient(
       180deg,
-      rgb(0 0 0 / 0.3),
-      rgb(0 0 0 / 0.42) 40%,
+      rgb(0 0 0 / 0.5),
+      rgb(0 0 0 / 0.36) 32%,
+      rgb(0 0 0 / 0.65) 46%,
       rgb(0 0 0 / 0.84) 56%,
       rgb(0 0 0 / 0.86)
     );

@@ -6,10 +6,11 @@
  * Both share one geometry, in the CSS pixels of the backdrop they fill.
  * Each is set up in steps for the startup queue (`startup.ts`).
  */
-import { prepareFullscreenShader } from "./gl.ts";
+import { prepareFullscreenShader, type FullscreenShader } from "./gl.ts";
 import { random, spriteSteps, type Lighting } from "./rocks.ts";
 import { alone } from "./startup.ts";
 import PLANET_FRAGMENT from "./shaders/planet.frag.glsl?raw";
+import PLANET_COLOR from "./shaders/planet-color.glsl?raw";
 import SURFACE_FRAGMENT from "./shaders/planet-surface.frag.glsl?raw";
 
 type Vec3 = [number, number, number];
@@ -33,12 +34,30 @@ const ROCK_LIGHTING: Lighting = {
 const BELT_ELEVATION = (13 * Math.PI) / 180;
 const BELT_ROLL = (-16 * Math.PI) / 180;
 /**
- * The size of the baked map of the planet's cloud noise. Rows are spaced
+ * The size of the baked map of the planet's surface. Rows are spaced
  * evenly down the planet's face, so 1024 of them give about one per pixel
  * across a planet 1000 pixels tall.
  */
 const SURFACE_WIDTH = 2048;
-const SURFACE_HEIGHT = 1024;
+
+export { PLANET_COLOR, SURFACE_FRAGMENT };
+
+/** Both skies use the same map and tilt. The daytime disc is much smaller. */
+export function bindPlanetSurface(
+  shader: FullscreenShader,
+  width = SURFACE_WIDTH,
+  unit = 0,
+) {
+  const { gl, uniform } = shader;
+  gl.activeTexture(gl.TEXTURE0 + unit);
+  const surface = shader.bake(SURFACE_FRAGMENT, width, width / 2);
+  if (!surface) return false;
+  gl.bindTexture(gl.TEXTURE_2D, surface);
+  gl.uniform1i(uniform("uSurface"), unit);
+  gl.uniformMatrix3fv(uniform("uBelt"), false, BELT.flat());
+  return true;
+}
+
 /** The belt's inner and outer edges, in planet radii. */
 const BELT_INNER = 1.35;
 const BELT_OUTER = 2.75;
@@ -87,29 +106,18 @@ export type PlanetRenderer = {
 export const preparePlanet = (canvas: HTMLCanvasElement) => {
   const prepared = prepareFullscreenShader(
     canvas,
-    PLANET_FRAGMENT,
+    PLANET_COLOR + PLANET_FRAGMENT,
     { alpha: true, premultipliedAlpha: true },
     { extras: [SURFACE_FRAGMENT] },
   );
   let renderer: PlanetRenderer | null = null;
 
-  // The cloud noise turns with the planet but never changes, so it's
-  // worked out once here rather than for every pixel of every frame. It's
-  // a large texture, so it's baked as an `alone` step.
+  // Bake the large surface map on its own frame.
   const bakeSurface = alone(() => {
     const shader = prepared.shader!;
+    if (!bindPlanetSurface(shader)) return "fail";
     const { gl, uniform, draw } = shader;
-    const surface = shader.bake(
-      SURFACE_FRAGMENT,
-      SURFACE_WIDTH,
-      SURFACE_HEIGHT,
-    );
-    if (!surface) return "fail";
-    gl.activeTexture(gl.TEXTURE0);
-    gl.bindTexture(gl.TEXTURE_2D, surface);
-    gl.uniform1i(uniform("uSurface"), 0);
     gl.uniform3f(uniform("uLight"), ...LIGHT);
-    gl.uniformMatrix3fv(uniform("uBelt"), false, BELT.flat());
     gl.uniform2f(uniform("uBeltRadii"), BELT_INNER, BELT_OUTER);
     renderer = {
       render: (planet, scale, seconds) => {
@@ -273,7 +281,7 @@ export const createAsteroidBelt = (canvas: HTMLCanvasElement) => {
       }
       // Far rocks are fainter; rocks in the planet's shadow nearly vanish.
       ctx.globalAlpha =
-        (0.55 + 0.45 * Math.min(1, (rock.z + 2.75) / 4.5)) *
+        (0.43 + 0.44 * Math.min(1, (rock.z + 2.75) / 4.5)) *
         (rock.shadow ? 0.12 : 1);
       ctx.drawImage(sizes[level], rock.x - s / 2, rock.y - s / 2, s, s);
     };

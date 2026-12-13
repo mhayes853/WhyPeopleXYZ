@@ -59,5 +59,41 @@
   {@render children()}
 </div>
 
+<div class="toolbar-edge" aria-hidden="true"></div>
 <ImageViewer />
 <Radiance bind:this={radiance} />
+
+<style>
+  .toolbar-edge {
+    display: none;
+  }
+
+  @supports (-webkit-touch-callout: none) {
+    /* Safari clips the fixed scenes at its bottom toolbar. Give it a
+       solid edge above the page content, matching the root even when
+       the toolbar collapses. Keep the fade off the solid strip itself. */
+    .toolbar-edge {
+      display: block;
+      position: fixed;
+      inset-inline: 0;
+      bottom: 0;
+      z-index: 1;
+      height: 12px;
+      background-color: var(--color-bg);
+      pointer-events: none;
+    }
+
+    .toolbar-edge::before {
+      content: "";
+      position: absolute;
+      inset-inline: 0;
+      bottom: 100%;
+      height: 2.5rem;
+      background: linear-gradient(transparent, var(--color-bg));
+    }
+
+    :global(html) {
+      scroll-padding-bottom: calc(2.5rem + 12px);
+    }
+  }
+</style>

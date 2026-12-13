@@ -27,7 +27,7 @@
       icon: emailIcon,
     },
     {
-      label: "X",
+      label: "Twitter",
       title: "@whypeopledev on X (Twitter)",
       href: "https://x.com/whypeopledev",
       icon: xLogo,
@@ -64,7 +64,7 @@
 </div>
 
 <section
-  class="relative z-10 mt-14 mb-36 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-20 text-left max-[860px]:mt-14 max-[860px]:mb-24 max-[860px]:grid-cols-1 max-[860px]:gap-y-20"
+  class="relative z-10 mt-14 mb-36 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-20 text-left max-[860px]:mt-14 max-[860px]:mb-20 max-[860px]:grid-cols-1 max-[860px]:gap-y-20"
 >
   <div class="max-w-[34rem] max-[860px]:order-2">
     <h1
@@ -85,26 +85,33 @@
       they are polished. For more frequent and less polished stuff, see
       <a href="/global-notes">global notes</a>.
     </p>
+    <!-- Release the animation's filter when it finishes so the dock can
+         blur the scene behind this section. -->
     <section
-      class="mt-10 animate-rise [animation-delay:440ms]"
+      class="mt-10 animate-rise [animation-delay:440ms] [animation-fill-mode:backwards]"
       aria-labelledby="contact"
     >
-      <h2 id="contact" class="m-0 text-base leading-none">
-        <Gauge label="Contact" />
+      <h2
+        id="contact"
+        class="m-0 text-[1.3125rem] leading-[1.43] font-[560] tracking-[-0.025em]"
+      >
+        Contact
       </h2>
-      <p class="mt-2.5 mb-3.5 text-[0.85em] text-ink-faint">
+      <p class="mt-2 mb-5 text-[0.85em] leading-relaxed text-ink/95">
         Email and Twitter preferred, LinkedIn only if you really insist.
       </p>
-      <ul class="m-0 flex list-none flex-wrap gap-2 p-0">
+      <ul
+        class="smoked-glass m-0 grid max-w-[26rem] list-none grid-cols-4 rounded-[1.3125rem] px-1 py-px backdrop-blur-[17px] backdrop-saturate-[0.85]"
+      >
         {#each contacts as contact (contact.label)}
-          <li>
+          <li class="relative mb-0">
             <a
-              class="flex items-center gap-2 rounded-full border border-line bg-surface/50 py-1.5 pr-3.5 pl-3 text-[0.85em] font-medium text-ink backdrop-blur-md transition-colors hover:border-accent/50 hover:text-link-hover"
+              class="flex min-h-[4.75rem] flex-col items-center justify-center gap-2 rounded-2xl text-[0.85rem] leading-tight font-[480] text-ink transition-colors hover:bg-ink/5 hover:text-link-hover focus-visible:text-link-hover"
               href={contact.href}
               title={contact.title}
             >
               <span
-                class="size-3.5 shrink-0 bg-current"
+                class="size-[1.1875rem] shrink-0 bg-current opacity-90"
                 style:mask={mask(contact.icon)}
                 style:-webkit-mask={mask(contact.icon)}
                 aria-hidden="true"
@@ -157,7 +164,7 @@
         </p>
         {#each data.recentGlobalNotes as note (note.slug)}
           <a
-            class="group flex items-baseline justify-between gap-4 py-1.5 text-ink hover:text-link-hover"
+            class="group flex items-center justify-between gap-4 py-1.5 text-ink hover:text-link-hover"
             href="/global-notes/{note.slug}"
           >
             <span
@@ -180,6 +187,15 @@
 </div>
 
 <style>
+  .smoked-glass li + li::before {
+    content: "";
+    position: absolute;
+    inset: 27% auto 27% 0;
+    width: 1px;
+    background: var(--glass-line);
+    pointer-events: none;
+  }
+
   .hero-name {
     /* The gradient fill only covers the element's box, and the tight leading
        would clip the tail of the "y", so pad the bottom to make room. */
