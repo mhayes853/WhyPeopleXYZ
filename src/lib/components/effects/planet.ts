@@ -7,7 +7,7 @@
  * Each is set up in steps for the startup queue (`startup.ts`).
  */
 import { prepareFullscreenShader, type FullscreenShader } from "./gl.ts";
-import { random, spriteSteps, type Lighting } from "./rocks.ts";
+import { drawSprite, random, spriteSteps, type Lighting } from "./rocks.ts";
 import { alone } from "./startup.ts";
 import PLANET_FRAGMENT from "./shaders/planet.frag.glsl?raw";
 import PLANET_COLOR from "./shaders/planet-color.glsl?raw";
@@ -220,7 +220,7 @@ export const createAsteroidBelt = (canvas: HTMLCanvasElement) => {
   const ctx = canvas.getContext("2d");
   if (!ctx) return null;
 
-  const { sprites, steps } = spriteSteps(
+  const { sheet, steps } = spriteSteps(
     SPRITE_COUNT,
     SPRITE_SIZE,
     1000,
@@ -312,28 +312,46 @@ export const createAsteroidBelt = (canvas: HTMLCanvasElement) => {
       ) {
         return;
       }
-      // The smallest copy of the sprite at least as wide as the rock.
-      const sizes = sprites[rock.sprite];
-      let level = 0;
-      while (level < sizes.length - 1 && sizes[level].width < s * scale) {
-        level++;
-      }
       // Far rocks are fainter; rocks in the planet's shadow nearly vanish.
       ctx.globalAlpha =
         (0.43 + 0.44 * Math.min(1, (rock.z + 2.75) / 4.5)) *
         (rock.shadow ? 0.12 : 1);
-      ctx.drawImage(sizes[level], rock.x - s / 2, rock.y - s / 2, s, s);
+      drawSprite(ctx, sheet, rock.sprite, rock.x - s / 2, rock.y - s / 2, s, scale);
     };
 
-    // Rocks behind the planet are hidden where it covers them.
+    // Rocks behind the planet are hidden where it covers them. Cutting the
+    // planet's disc out of the drawing does that, but everything drawn
+    // while a shape is cut out is slow for the browser, and it was most of
+    // what the belt cost. Few rocks need it: one wholly behind the disc
+    // isn't drawn at all, and one wholly clear of it is drawn as usual.
+    // Only a rock across the planet's edge is drawn with the disc cut out.
+    // The rocks stay in order, far to near, so they overlap as before.
+    let cut = false;
+    const cutOut = (wanted: boolean) => {
+      if (wanted === cut) return;
+      cut = wanted;
+      if (!wanted) {
+        ctx.restore();
+        return;
+      }
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(0, 0, width, height);
+      ctx.arc(planet.x, planet.y, planet.radius, 0, Math.PI * 2);
+      ctx.clip("evenodd");
+    };
     let i = 0;
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(0, 0, width, height);
-    ctx.arc(planet.x, planet.y, planet.radius, 0, Math.PI * 2);
-    ctx.clip("evenodd");
-    for (; i < rocks.length && rocks[i].z < 0; i++) drawRock(rocks[i]);
-    ctx.restore();
+    for (; i < rocks.length && rocks[i].z < 0; i++) {
+      const rock = rocks[i];
+      const distance = Math.hypot(rock.x - planet.x, rock.y - planet.y);
+      // As far as the sprite's corners reach, and a pixel for the soft
+      // edge of the cut.
+      const reach = rock.width * Math.SQRT1_2 + 1;
+      if (distance + reach <= planet.radius) continue;
+      cutOut(distance - reach < planet.radius);
+      drawRock(rock);
+    }
+    cutOut(false);
     for (; i < rocks.length; i++) drawRock(rocks[i]);
     ctx.globalAlpha = 1;
   };
