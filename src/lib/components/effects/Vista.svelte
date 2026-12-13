@@ -417,43 +417,26 @@
   <div class="haze absolute inset-0"></div>
 </div>
 
-<!-- Safari on iPhones doesn't draw fixed elements under its status bar and
-     toolbar. It fills those areas with the flat background color of a
-     full-width fixed element at that edge, or else shows the page's own
-     background there. These strips give it the colors of the view's top
-     and bottom edges, and fade the view into them, so the bars read as
-     part of the scene. -->
-<div class="edge edge-top" aria-hidden="true"></div>
-<div class="edge edge-bottom" aria-hidden="true"></div>
+<!-- Blend the sky into the iOS status bar. The bottom edge is shared
+     by both themes in the root layout. -->
+<div class="edge-top" aria-hidden="true"></div>
 
 <style>
-  .edge {
+  .edge-top {
     display: none;
   }
-  /* Only Safari on iPhones and iPads understands this. */
   @supports (-webkit-touch-callout: none) {
-    .edge {
+    .edge-top {
       display: block;
       position: fixed;
       inset-inline: 0;
+      top: 0;
       z-index: 0;
       pointer-events: none;
-    }
-    /* The sky at the top of the screen, through the haze. */
-    .edge-top {
-      top: 0;
       height: 3rem;
       background-color: rgb(189 200 227);
       mask-image: linear-gradient(#000, transparent);
       -webkit-mask-image: linear-gradient(#000, transparent);
-    }
-    /* The lawn at the bottom, under the haze. */
-    .edge-bottom {
-      bottom: 0;
-      height: 5rem;
-      background-color: rgb(224 231 227);
-      mask-image: linear-gradient(transparent, #000);
-      -webkit-mask-image: linear-gradient(transparent, #000);
     }
   }
 
