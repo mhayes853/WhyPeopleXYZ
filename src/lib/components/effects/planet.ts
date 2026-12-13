@@ -100,6 +100,14 @@ export type PlanetRenderer = {
 };
 
 /**
+ * How far the atmosphere's glow reaches past the planet's edge before it's
+ * too faint to change a pixel, in planet radii. Its wider part falls off as
+ * 0.11 * exp(-12 * height), which drops below half a step of an 8-bit
+ * color at 0.336.
+ */
+const GLOW_REACH = 0.34;
+
+/**
  * Sets up the planet and its belt's dust: `steps` for the startup queue,
  * then `renderer` once they're done.
  */
@@ -119,20 +127,51 @@ export const preparePlanet = (canvas: HTMLCanvasElement) => {
     const { gl, uniform, draw } = shader;
     gl.uniform3f(uniform("uLight"), ...LIGHT);
     gl.uniform2f(uniform("uBeltRadii"), BELT_INNER, BELT_OUTER);
+    // The planet's glow is a circle, and the belt an ellipse: a circle in
+    // its own plane, seen at an angle. Everything outside the box around
+    // both is clear, so the shader is run only inside it. On a phone,
+    // where the planet beside an article is a crescent in the corner,
+    // that's well under half the screen. This is how far the box reaches
+    // from the planet's center, in planet radii.
+    const [[ax, ay], , [cx, cy]] = BELT;
+    const reach = {
+      x: Math.max(1 + GLOW_REACH, BELT_OUTER * Math.hypot(ax, cx)),
+      y: Math.max(1 + GLOW_REACH, BELT_OUTER * Math.hypot(ay, cy)),
+    };
     renderer = {
       render: (planet, scale, seconds) => {
-        gl.uniform2f(
-          uniform("uResolution"),
-          gl.drawingBufferWidth,
-          gl.drawingBufferHeight,
-        );
+        const width = gl.drawingBufferWidth;
+        const height = gl.drawingBufferHeight;
+        gl.uniform2f(uniform("uResolution"), width, height);
         gl.uniform1f(uniform("uScale"), scale);
         gl.uniform2f(uniform("uCenter"), planet.x, planet.y);
         gl.uniform1f(uniform("uRadius"), planet.radius);
         gl.uniform1f(uniform("uTime"), seconds);
         gl.clearColor(0, 0, 0, 0);
         gl.clear(gl.COLOR_BUFFER_BIT);
+        // The box in the canvas's pixels, counted from its bottom-left,
+        // with a pixel to spare, and cut off at the canvas's edges.
+        const left = Math.max(
+          0,
+          Math.floor((planet.x - reach.x * planet.radius) * scale) - 1,
+        );
+        const right = Math.min(
+          width,
+          Math.ceil((planet.x + reach.x * planet.radius) * scale) + 1,
+        );
+        const bottom = Math.max(
+          0,
+          Math.floor(height - (planet.y + reach.y * planet.radius) * scale) - 1,
+        );
+        const top = Math.min(
+          height,
+          Math.ceil(height - (planet.y - reach.y * planet.radius) * scale) + 1,
+        );
+        if (right <= left || top <= bottom) return;
+        gl.enable(gl.SCISSOR_TEST);
+        gl.scissor(left, bottom, right - left, top - bottom);
         draw();
+        gl.disable(gl.SCISSOR_TEST);
       },
     };
   });
