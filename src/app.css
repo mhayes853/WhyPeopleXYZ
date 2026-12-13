@@ -97,6 +97,7 @@
      reads on light backgrounds. */
   [data-theme="light"] {
     --color-bg: #e9f0f8;
+    --sky-edge: rgb(189 200 227);
     --color-surface: #ffffff;
     --color-surface-raised: #f4f7fb;
     --color-line: rgb(30 45 90 / 0.16);
@@ -435,13 +436,29 @@
     margin: 1.1em 0 2.25em;
   }
 
-  /* Pinned to the top of the screen once scrolled past, as it shows how far
-     through the page the reader is. */
   .article-reading-time.tracking {
     position: sticky;
-    top: 0.75rem;
+    top: 0;
     z-index: 20;
-    width: fit-content;
+    padding-top: 0.75rem;
+    margin-top: calc(1.1em - 0.75rem);
+    pointer-events: none;
+  }
+
+  /* Fade lines out across the whole column as they scroll under the ring. */
+  .article-reading-time.pinned::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: -1px calc(50% - 50vw) -1.25rem;
+    background: linear-gradient(
+      var(--sky-edge, var(--color-bg)) calc(100% - 1.25rem),
+      transparent
+    );
+  }
+
+  html:has(.article-reading-time.tracking) {
+    scroll-padding-top: 4.5rem;
   }
 
   .footnote-ref {

@@ -434,7 +434,7 @@
       z-index: 0;
       pointer-events: none;
       height: 3rem;
-      background-color: rgb(189 200 227);
+      background-color: var(--sky-edge);
       mask-image: linear-gradient(#000, transparent);
       -webkit-mask-image: linear-gradient(#000, transparent);
     }

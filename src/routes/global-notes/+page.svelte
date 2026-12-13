@@ -49,7 +49,7 @@
   <p class="article-reading-time">
     <Gauge
       label="Total Reading Time for all Notes"
-      count="{data.totalReadingMinutes} min"
+      detail="{data.totalReadingMinutes} min"
     />
   </p>
   <p>
