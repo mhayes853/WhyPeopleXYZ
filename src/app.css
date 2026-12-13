@@ -65,6 +65,33 @@
   }
 }
 
+@layer components {
+  /* One tinted surface for the whole dock or capsule. Only the dock needs
+     to blur the moving scene behind it. */
+  .smoked-glass {
+    --glass-tint: rgb(16 20 33 / 0.62);
+    --glass-edge: rgb(255 255 255 / 0.06);
+    --glass-rim: rgb(255 255 255 / 0.13);
+    --glass-shadow: rgb(7 9 27 / 0.2);
+    --glass-line: rgb(219 224 255 / 0.17);
+    box-sizing: border-box;
+    background: linear-gradient(165deg, var(--glass-edge), transparent 55%),
+      var(--glass-tint);
+    border: 1px solid var(--glass-edge);
+    border-top-color: var(--glass-rim);
+    box-shadow: 0 3px 10px -3px var(--glass-shadow),
+      inset 0 0.5px var(--glass-edge);
+  }
+
+  [data-theme="light"] .smoked-glass {
+    --glass-tint: rgb(222 228 240 / 0.62);
+    --glass-edge: rgb(255 255 255 / 0.2);
+    --glass-rim: rgb(255 255 255 / 0.55);
+    --glass-shadow: rgb(33 51 99 / 0.08);
+    --glass-line: rgb(52 57 91 / 0.19);
+  }
+}
+
 @layer base {
   /* By day: dark ink on a pale sky, with the logo's red deepened so it
      reads on light backgrounds. */

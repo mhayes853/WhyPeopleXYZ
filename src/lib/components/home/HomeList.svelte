@@ -1,8 +1,8 @@
 <!--
   @component
   A titled list on the home page. On wide screens the title and description sit
-  in a left column beside the list. `count`, how many pieces the list holds,
-  sits in a bubble after the title.
+  in a left column beside the list. The divider shows the essay count when
+  the list is a collection of essays.
 -->
 <script lang="ts">
   import type { Snippet } from "svelte";
@@ -20,32 +20,47 @@
   } = $props();
 </script>
 
-<section
-  class="relative grid w-full grid-cols-[16rem_minmax(0,1fr)] gap-x-12 gap-y-4 pt-10 text-left max-[860px]:grid-cols-1"
->
-  <div
-    class="absolute inset-x-0 top-0 h-px bg-[linear-gradient(90deg,rgb(255_74_99/0.55),rgb(255_74_99/0.12)_70%,transparent)]"
-    aria-hidden="true"
-  ></div>
-  <div>
-    <h2
-      class="m-0 font-display text-[1.85rem] leading-[1.1] font-semibold tracking-[-0.02em] text-ink-strong"
-    >
-      {title}
-      {#if count !== undefined}
-        <span
-          class="relative -top-[0.15em] ml-1 inline-grid h-[1.35rem] min-w-[1.35rem] place-items-center rounded-full border border-line bg-surface/70 px-1.5 align-middle font-sans text-[0.75rem] font-semibold tracking-normal text-accent-soft backdrop-blur-md light:bg-white/70"
-          >{count}</span
-        >
-      {/if}
-    </h2>
-    {#if description}
-      <p class="mt-3 mb-0 text-[0.92em] leading-normal text-ink-muted">
-        {description}
-      </p>
+<section class="w-full text-left">
+  <div class="mb-8 flex items-center gap-3 text-sm font-[450] text-ink/95">
+    <span class="crystal" aria-hidden="true"></span>
+    <span
+      class="h-px grow bg-linear-to-r from-ink/40 to-ink/15"
+      aria-hidden="true"
+    ></span>
+    {#if count !== undefined}
+      <span>{count} {count === 1 ? "essay" : "essays"}</span>
     {/if}
   </div>
-  <div class="flex w-full flex-col justify-start gap-y-1">
-    {@render children()}
+  <div
+    class="grid grid-cols-[16rem_minmax(0,1fr)] gap-x-12 gap-y-4 max-[860px]:grid-cols-1"
+  >
+    <div>
+      <h2
+        class="m-0 max-w-[16rem] text-[2.0625rem] leading-[1.09] font-[560] tracking-[-0.037em]"
+      >
+        {title}
+      </h2>
+      {#if description}
+        <p class="mt-3.5 mb-0 text-[0.92em] leading-relaxed text-ink/95">
+          {description}
+        </p>
+      {/if}
+    </div>
+    <div class="flex min-w-0 flex-col gap-y-1">
+      {@render children()}
+    </div>
   </div>
 </section>
+
+<style>
+  /* A small, flat silhouette of the crystal in the site header. */
+  .crystal {
+    width: 0.6875rem;
+    height: 1.0625rem;
+    background: linear-gradient(155deg, #ffabb3, #e0637a 75%);
+    clip-path: polygon(
+      25% 0, 50% 5%, 75% 0, 75% 29%, 100% 50%, 75% 71%,
+      75% 100%, 25% 100%, 25% 71%, 0 50%, 25% 29%
+    );
+  }
+</style>
