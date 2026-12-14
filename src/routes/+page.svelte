@@ -8,7 +8,6 @@
   import SiteHeader from "#lib/components/SiteHeader.svelte";
   import PlanetBackdrop from "#lib/components/effects/PlanetBackdrop.svelte";
   import ArticleCard from "#lib/components/home/ArticleCard.svelte";
-  import Gauge from "#lib/components/Gauge.svelte";
   import ContactLink from "#lib/components/home/ContactLink.svelte";
   import HeroVisual from "#lib/components/home/HeroVisual.svelte";
   import HomeList from "#lib/components/home/HomeList.svelte";
@@ -157,18 +156,18 @@
     />
     {#if data.recentGlobalNotes.length > 0}
       <div
-        class="mt-3 flex flex-col gap-1 rounded-2xl border border-line bg-surface/60 px-5 py-4 shadow-[inset_0_1px_0_rgb(200_210_255/0.06)] backdrop-blur-md"
+        class="@container mt-3 flex flex-col gap-1 rounded-2xl border border-line bg-surface/60 px-5 py-4 shadow-[inset_0_1px_0_rgb(200_210_255/0.06)] backdrop-blur-md"
       >
-        <p class="mt-0 mb-2">
-          <Gauge label="Recent Global Notes" />
-        </p>
+        <h3 class="mt-0 mb-2 font-display text-lg leading-snug font-semibold tracking-tight text-ink-strong">
+          Recent Global Notes
+        </h3>
         {#each data.recentGlobalNotes as note (note.slug)}
           <a
-            class="group flex items-center justify-between gap-4 py-1.5 text-ink hover:text-link-hover"
+            class="group flex flex-col gap-1 py-1.5 @sm:flex-row @sm:items-baseline @sm:justify-between @sm:gap-4 text-ink hover:text-link-hover"
             href="/global-notes/{note.slug}"
           >
             <span
-              class="text-[0.95em] underline decoration-accent/25 decoration-1 underline-offset-4 transition-colors group-hover:decoration-current"
+              class="text-[0.95em] leading-snug text-balance wrap-anywhere underline decoration-accent/25 decoration-1 underline-offset-4 transition-colors group-hover:decoration-current"
               >{note.title}</span
             >
             <span
