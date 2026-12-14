@@ -1,5 +1,5 @@
 /**
- * Pre-shaded rock sprites, painted once on 2D canvases and then drawn as
+ * Pre-shaded rock sprites, painted once onto a 2D canvas and then drawn as
  * images: the home page's asteroid belt and the rocks around the crystal.
  */
 
@@ -174,9 +174,28 @@ export const spriteSizes = (sprite: HTMLCanvasElement) => {
   return sizes;
 };
 
+/** Where one size of a sprite is on its sheet: a square, in pixels. */
+export type SpriteCell = { x: number; y: number; size: number };
+
+/**
+ * Every sprite in every size, on one canvas. A scene draws hundreds of
+ * rocks a frame, and the browser can draw a run of images from the same
+ * canvas in one go, where each image from a canvas of its own is a
+ * separate piece of work for the GPU.
+ */
+export type SpriteSheet = {
+  canvas: HTMLCanvasElement;
+  /** Each sprite's sizes, smallest first. */
+  sprites: SpriteCell[][];
+};
+
+// Clear pixels between the sprites on a sheet, so none shows at the edge
+// of its neighbor when it's drawn smaller.
+const SHEET_GAP = 2;
+
 /**
  * Steps for the startup queue that paint `count` rock sprites, one each,
- * into the returned `sprites`, each in all its sizes.
+ * onto the returned `sheet`, each in all its sizes.
  */
 export const spriteSteps = (
   count: number,
@@ -184,9 +203,67 @@ export const spriteSteps = (
   seed: number,
   lighting: Lighting,
 ) => {
-  const sprites: HTMLCanvasElement[][] = [];
+  // A sprite's sizes sit side by side in a strip, smallest first, and the
+  // strips are stacked in columns that make the sheet roughly square.
+  const sizes: number[] = [];
+  for (let s = size; s >= SMALLEST_SPRITE; s /= 2) sizes.unshift(s);
+  const stripWidth = sizes.reduce((sum, s) => sum + s + SHEET_GAP, 0);
+  const stripHeight = size + SHEET_GAP;
+  const columns = Math.max(
+    1,
+    Math.round(Math.sqrt((count * stripHeight) / stripWidth)),
+  );
+  const canvas = document.createElement("canvas");
+  canvas.width = columns * stripWidth;
+  canvas.height = Math.ceil(count / columns) * stripHeight;
+  const ctx = canvas.getContext("2d")!;
+
+  const sprites: SpriteCell[][] = [];
   const steps: Step[] = Array.from({ length: count }, (_, i) => () => {
-    sprites[i] = spriteSizes(paintRock(size, seed + i * 7919, lighting));
+    let x = (i % columns) * stripWidth;
+    const y = Math.floor(i / columns) * stripHeight;
+    sprites[i] = spriteSizes(paintRock(size, seed + i * 7919, lighting)).map(
+      (copy) => {
+        ctx.drawImage(copy, x, y);
+        const cell = { x, y, size: copy.width };
+        x += copy.width + SHEET_GAP;
+        return cell;
+      },
+    );
   });
-  return { sprites, steps };
+  const sheet: SpriteSheet = { canvas, sprites };
+  return { sheet, steps };
+};
+
+/**
+ * Draws a sprite `width` CSS pixels wide with its top-left at (`x`, `y`),
+ * from the smallest of its sizes at least as wide as it is on the canvas,
+ * where `scale` is the canvas's pixels per CSS pixel.
+ */
+export const drawSprite = (
+  ctx: CanvasRenderingContext2D,
+  sheet: SpriteSheet,
+  sprite: number,
+  x: number,
+  y: number,
+  width: number,
+  scale: number,
+) => {
+  const sizes = sheet.sprites[sprite];
+  let level = 0;
+  while (level < sizes.length - 1 && sizes[level].size < width * scale) {
+    level++;
+  }
+  const cell = sizes[level];
+  ctx.drawImage(
+    sheet.canvas,
+    cell.x,
+    cell.y,
+    cell.size,
+    cell.size,
+    x,
+    y,
+    width,
+    width,
+  );
 };

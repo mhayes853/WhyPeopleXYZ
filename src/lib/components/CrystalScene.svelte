@@ -37,7 +37,13 @@
     prepareFullscreenShader,
     type FullscreenShader,
   } from "./effects/gl.ts";
-  import { random, spriteSteps, type Lighting } from "./effects/rocks.ts";
+  import {
+    drawSprite,
+    random,
+    spriteSteps,
+    type Lighting,
+    type SpriteSheet,
+  } from "./effects/rocks.ts";
   import { alone, enqueue, hurry } from "./effects/startup.ts";
   import NOISE from "./effects/shaders/tiled-noise.frag.glsl?raw";
   import FRAGMENT from "./effects/shaders/crystal-smoke.frag.glsl?raw";
@@ -131,7 +137,7 @@
       gl.bindTexture(gl.TEXTURE_2D, noise);
       gl.uniform1i(uniform("uNoise"), 0);
     });
-    const { sprites, steps: paintSprites } = spriteSteps(
+    const { sheet, steps: paintSprites } = spriteSteps(
       ROCK_SPRITES,
       96,
       4001,
@@ -154,7 +160,7 @@
     Promise.all([smokeSetup, spritesSetup]).then(([smokeDone, spritesDone]) => {
       onScreen.disconnect();
       if (setup.signal.aborted || !spritesDone) return;
-      stop = start(smokeDone ? prepared.shader : null, sprites);
+      stop = start(smokeDone ? prepared.shader : null, sheet);
     });
     return () => {
       setup.abort();
@@ -171,7 +177,7 @@
    */
   const start = (
     shader: FullscreenShader | null,
-    sprites: HTMLCanvasElement[][],
+    sheet: SpriteSheet,
   ) => {
     const reducedMotion = window.matchMedia(
       "(prefers-reduced-motion: reduce)",
@@ -338,11 +344,6 @@
         const y =
           cy + (depth * rock.orbit * 0.2 + rock.lift) * height - dx * 0.12;
         const size = rock.size * unit * (1 + depth * 0.25);
-        const sizes = sprites[rock.sprite];
-        let level = 0;
-        while (level < sizes.length - 1 && sizes[level].width < size * dpr) {
-          level++;
-        }
         // Rocks further back are hazier in the smoke.
         ctx.globalAlpha = 0.78 + depth * 0.22;
         // Turned to face the crystal: the sprite's x axis points at it.
@@ -350,7 +351,7 @@
         const cos = ((cx - x) / distance) * dpr;
         const sin = ((cy - y) / distance) * dpr;
         ctx.setTransform(cos, sin, -sin, cos, x * dpr, y * dpr);
-        ctx.drawImage(sizes[level], -size / 2, -size / 2, size, size);
+        drawSprite(ctx, sheet, rock.sprite, -size / 2, -size / 2, size, dpr);
       }
       ctx.globalAlpha = 1;
 
