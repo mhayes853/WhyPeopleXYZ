@@ -2,7 +2,9 @@
   @component
   A titled list on the home page. On wide screens the title and description sit
   in a left column beside the list. The divider shows the essay count when
-  the list is a collection of essays.
+  the list is a collection of essays. At night a soft, dark backing sits
+  behind the whole list, so it stays readable where it passes over the
+  planet.
 -->
 <script lang="ts">
   import type { Snippet } from "svelte";
@@ -20,7 +22,7 @@
   } = $props();
 </script>
 
-<section class="w-full text-left">
+<section class="backing relative isolate w-full text-left">
   <div class="mb-8 flex items-center gap-3 text-sm font-[450] text-ink/95">
     <span class="crystal" aria-hidden="true"></span>
     <span
@@ -53,6 +55,39 @@
 </section>
 
 <style>
+  /* Darkens whatever the scene puts behind the list (most of all the
+     planet's pale bands) enough for the muted text to read, and fades out
+     at the edges so the backing itself doesn't show as a box. */
+  .backing::before {
+    content: "";
+    position: absolute;
+    inset: -2rem -2.5rem;
+    z-index: -1;
+    pointer-events: none;
+    background: rgb(from var(--color-bg) r g b / 0.62);
+    mask-image:
+      linear-gradient(
+        180deg,
+        transparent,
+        #000 2rem,
+        #000 calc(100% - 2rem),
+        transparent
+      ),
+      linear-gradient(
+        90deg,
+        transparent,
+        #000 2.5rem,
+        #000 calc(100% - 2.5rem),
+        transparent
+      );
+    mask-composite: intersect;
+  }
+
+  /* The daytime sky is pale, and dark ink already reads on it. */
+  :global([data-theme="light"]) .backing::before {
+    display: none;
+  }
+
   /* A small, flat silhouette of the crystal in the site header. */
   .crystal {
     width: 0.6875rem;
