@@ -57,11 +57,24 @@
 <style>
   /* Darkens whatever the scene puts behind the list (most of all the
      planet's pale bands) enough for the muted text to read, and fades out
-     at the edges so the backing itself doesn't show as a box. */
+     at the edges so the backing itself doesn't show as a box. It reaches
+     past the list's sides only as far as the layout's gutter (its padding,
+     plus the margin once the column is centered), since anything wider
+     lets Safari scroll the page sideways. */
+  .backing {
+    --bleed: min(2.5rem, 1.5rem + max(0px, (100vw - 64rem) / 2));
+  }
+
+  @media (max-width: 720px) {
+    .backing {
+      --bleed: 1.25rem;
+    }
+  }
+
   .backing::before {
     content: "";
     position: absolute;
-    inset: -2rem -2.5rem;
+    inset: -2rem calc(-1 * var(--bleed));
     z-index: -1;
     pointer-events: none;
     background: rgb(from var(--color-bg) r g b / 0.62);
@@ -76,8 +89,8 @@
       linear-gradient(
         90deg,
         transparent,
-        #000 2.5rem,
-        #000 calc(100% - 2.5rem),
+        #000 var(--bleed),
+        #000 calc(100% - var(--bleed)),
         transparent
       );
     mask-composite: intersect;
