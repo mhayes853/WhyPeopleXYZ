@@ -1,6 +1,6 @@
 <!--
   @component
-  A smoked-glass label. The optional detail sits after a fine divider.
+  A frosted glass capsule label. The optional detail sits after a fine divider.
   A fill from 0 to 1 adds a reading progress ring.
 -->
 <script lang="ts">
@@ -17,7 +17,7 @@
 
 <span
   class={[
-    "smoked-glass inline-flex max-w-full items-center gap-2.5 rounded-full px-3.5 py-1.5 align-middle font-sans text-sm leading-snug font-[520] tracking-normal text-ink-strong normal-case tabular-nums",
+    "glass-capsule inline-flex max-w-full items-center gap-2.5 rounded-full px-3.5 py-1.5 align-middle font-sans text-sm leading-snug font-[520] tracking-normal text-ink-strong normal-case tabular-nums",
     fill !== undefined && "min-h-[2.375rem] pl-2.5",
   ]}
 >
