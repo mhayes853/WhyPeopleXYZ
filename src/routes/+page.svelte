@@ -72,24 +72,19 @@
       Matthew Hayes
     </h1>
     <p
-      class="mt-0 mb-6 animate-rise font-display text-[1.3em] leading-snug font-normal text-ink-strong [animation-delay:120ms]"
+      class="mt-0 mb-6 font-display text-[1.3em] leading-snug font-normal text-ink-strong"
     >
       Writings about software, systems, and mediums.
     </p>
-    <p class="mt-0 mb-4 animate-rise text-ink-muted [animation-delay:240ms]">
+    <p class="mt-0 mb-4 text-ink-muted">
       See <a href="/about">about</a> for more information about me.
     </p>
-    <p class="m-0 animate-rise text-ink-muted [animation-delay:340ms]">
+    <p class="m-0 text-ink-muted">
       Writings displayed prominently on this page come infrequently because
       they are polished. For more frequent and less polished stuff, see
       <a href="/global-notes">global notes</a>.
     </p>
-    <!-- Release the animation's filter when it finishes so the dock can
-         blur the scene behind this section. -->
-    <section
-      class="mt-10 animate-rise [animation-delay:440ms] [animation-fill-mode:backwards]"
-      aria-labelledby="contact"
-    >
+    <section class="mt-10" aria-labelledby="contact">
       <h2
         id="contact"
         class="m-0 text-[1.3125rem] leading-[1.43] font-[560] tracking-[-0.025em]"
@@ -224,22 +219,7 @@
     background-clip: text;
     -webkit-background-clip: text;
     filter: drop-shadow(0 0 30px rgb(140 130 255 / 0.35));
-    animation:
-      name-in 1s cubic-bezier(0.2, 0.7, 0.1, 1) both,
-      shimmer 7s ease-in-out 1.2s infinite;
-  }
-
-  @keyframes name-in {
-    from {
-      opacity: 0;
-      transform: translateY(16px);
-      filter: blur(10px) drop-shadow(0 0 30px rgb(140 130 255 / 0));
-    }
-    to {
-      opacity: 1;
-      transform: none;
-      filter: drop-shadow(0 0 30px rgb(140 130 255 / 0.35));
-    }
+    animation: shimmer 7s ease-in-out 1.2s infinite;
   }
 
   @keyframes shimmer {
@@ -275,22 +255,6 @@
         #c8102e 100%
       );
     filter: none;
-    animation:
-      name-in-light 1s cubic-bezier(0.2, 0.7, 0.1, 1) both,
-      shimmer 7s ease-in-out 1.2s infinite;
-  }
-
-  @keyframes name-in-light {
-    from {
-      opacity: 0;
-      transform: translateY(16px);
-      filter: blur(10px);
-    }
-    to {
-      opacity: 1;
-      transform: none;
-      filter: none;
-    }
   }
 
   /* Stacked under the photo, the name sits on one line, where the gradient
@@ -299,12 +263,11 @@
     .hero-name {
       color: var(--color-ink-strong);
       background: none;
-      animation: name-in 1s cubic-bezier(0.2, 0.7, 0.1, 1) both;
+      animation: none;
     }
 
     :global([data-theme="light"]) .hero-name {
       background: none;
-      animation: name-in-light 1s cubic-bezier(0.2, 0.7, 0.1, 1) both;
     }
   }
 
