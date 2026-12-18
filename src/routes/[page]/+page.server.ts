@@ -10,5 +10,5 @@ export const load: PageServerLoad = ({ params }) => {
   if (!page) {
     error(404);
   }
-  return { readingMinutes: page.readingMinutes };
+  return { readingMinutes: page.readingMinutes, date: page.date };
 };

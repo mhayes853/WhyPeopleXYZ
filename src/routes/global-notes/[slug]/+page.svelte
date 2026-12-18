@@ -4,6 +4,7 @@
   import SiteHeader from "#lib/components/SiteHeader.svelte";
   import PlanetBackdrop from "#lib/components/effects/PlanetBackdrop.svelte";
   import { navLinks } from "#lib/components/nav.ts";
+  import { setArticleDate } from "#lib/article-date-context.ts";
   import { setReadingMinutes } from "#lib/reading-time-context.ts";
   import { theme } from "#lib/theme.svelte.ts";
   import type { PageProps } from "./$types";
@@ -11,6 +12,7 @@
   let { data }: PageProps = $props();
 
   setReadingMinutes(() => data.note.readingMinutes);
+  setArticleDate(() => data.note.date);
 </script>
 
 <PageHead

@@ -3,6 +3,7 @@
   import SiteHeader from "#lib/components/SiteHeader.svelte";
   import PlanetBackdrop from "#lib/components/effects/PlanetBackdrop.svelte";
   import { navLinks } from "#lib/components/nav.ts";
+  import { setArticleDate } from "#lib/article-date-context.ts";
   import {
     setReadingMinutes,
     setReadingProgress,
@@ -13,6 +14,7 @@
   let { data }: PageProps = $props();
 
   setReadingMinutes(() => data.readingMinutes);
+  setArticleDate(() => data.date);
   setReadingProgress(() => data.metadata.progressBar !== false);
 </script>
 
