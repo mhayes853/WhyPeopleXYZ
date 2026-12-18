@@ -1,6 +1,8 @@
 # WhyPeopleXYZ
 My personal site for writing mostly.
 
+All article content itself is human written, though agents are now responsible for the site's code itself.
+
 ## Technical Notes
 - SvelteKit + Tailwind, previously Vanilla.
   - The stack is interchangeable, as it is trivially migratable with agents.
