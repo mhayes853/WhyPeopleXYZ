@@ -77,8 +77,11 @@
   }
 
   /* Frosted glass for capsules: a thin tint over a blurred, brightened
-     copy of what's behind, with a lit top rim and a soft sheen. */
-  .glass-capsule {
+     copy of what's behind, with a lit top rim and a soft sheen.
+     `.glass-highlight` gives a card the same glass, fading in behind it
+     on hover or keyboard focus. */
+  .glass-capsule,
+  .glass-highlight::before {
     --glass-tint: rgb(22 27 48 / 0.34);
     --glass-sheen: rgb(255 255 255 / 0.09);
     --glass-edge: rgb(255 255 255 / 0.1);
@@ -99,13 +102,41 @@
     backdrop-filter: blur(14px) saturate(1.7);
   }
 
-  [data-theme="light"] .glass-capsule {
+  [data-theme="light"] .glass-capsule,
+  [data-theme="light"] .glass-highlight::before {
     --glass-tint: rgb(255 255 255 / 0.42);
     --glass-sheen: rgb(255 255 255 / 0.55);
     --glass-edge: rgb(255 255 255 / 0.5);
     --glass-rim: rgb(255 255 255 / 0.9);
     --glass-shadow: rgb(33 51 99 / 0.16);
     --glass-line: rgb(52 57 91 / 0.2);
+  }
+
+  .glass-highlight {
+    position: relative;
+    isolation: isolate;
+  }
+
+  .glass-highlight::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 300ms ease;
+  }
+
+  .glass-highlight:hover::before,
+  .glass-highlight:focus-visible::before {
+    opacity: 1;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .glass-highlight::before {
+      transition: none;
+    }
   }
 }
 
