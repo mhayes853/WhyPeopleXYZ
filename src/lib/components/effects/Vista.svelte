@@ -9,7 +9,9 @@
   A soft haze, like sun glare, lifts the scene behind the column of
   writing, most of all low down where the trees and railing are dark, so
   the writing reads straight over it without a backing, while the scene
-  stays vivid toward the sides.
+  stays vivid toward the sides. The haze gathers a little thicker around
+  the needle, whose bright mast and moving rings stand right behind the
+  writing, so lines that pass over it stay calm to read.
 
   The sky, with heaps of cumulus on the horizon and clouds drifting
   overhead, is drawn by a WebGL shader at half resolution (it's soft),
@@ -98,6 +100,8 @@
   let ringsCanvas: HTMLCanvasElement;
   let ready = $state(false);
   let landReady = $state(false);
+  // Where the needle stands across the screen, for the haze around it.
+  let needleX = $state(TOWER_X);
 
   onMount(() => {
     const landContext = landCanvas.getContext("2d");
@@ -320,6 +324,7 @@
         height: Math.max(1, Math.round(height * dpr)),
       };
       towerX = width < NARROW ? NARROW_TOWER_X : TOWER_X;
+      needleX = towerX;
       // Keep the static mast sharp, but redraw fewer pixels on phones.
       // Project its position into the rings' own coordinate system.
       const ratio = width < NARROW ? Math.min(dpr, 1.5) : dpr;
@@ -415,6 +420,12 @@
     class:opacity-0={!landReady}
   ></canvas>
   <div class="haze absolute inset-0"></div>
+  <div
+    class="needle-haze absolute inset-0 transition-opacity duration-500"
+    class:opacity-0={!landReady}
+    style:--needle-x="{needleX * 100}%"
+    style:--horizon="{HORIZON * 100}%"
+  ></div>
 </div>
 
 <!-- Blend the sky into the iOS status bar. The bottom edge is shared
@@ -466,5 +477,23 @@
     mask-composite: intersect;
     -webkit-mask-image: var(--across), var(--down);
     -webkit-mask-composite: source-in;
+  }
+
+  /* More of the same haze around the needle, from the top of the screen
+     down to its deck at the horizon: thickest over the mast and rings,
+     and feathered out well past them so it has no edge. It's sized by the
+     screen's height, as the needle is. */
+  .needle-haze {
+    --haze: 247 246 251;
+    background: radial-gradient(
+      20lvh calc(var(--horizon) * 0.88) at var(--needle-x)
+        calc(var(--horizon) * 0.48),
+      rgb(var(--haze) / 0.46),
+      rgb(var(--haze) / 0.42) 30%,
+      rgb(var(--haze) / 0.3) 52%,
+      rgb(var(--haze) / 0.14) 74%,
+      rgb(var(--haze) / 0.04) 90%,
+      transparent
+    );
   }
 </style>
