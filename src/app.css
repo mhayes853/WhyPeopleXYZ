@@ -356,6 +356,20 @@
     overflow-wrap: break-word;
   }
 
+  /* By day the writing passes over the city and the space needle. A faint
+     halo of the haze's color around each letter keeps the lines clear of
+     the busy detail behind them; over the pale sky it can't be seen. Code
+     blocks and anything kept dark go without it. */
+  [data-theme="light"] :where(article, .backing) {
+    text-shadow:
+      0 0 0.15em rgb(247 246 251 / 0.85),
+      0 0 0.6em rgb(247 246 251 / 0.6);
+  }
+
+  [data-theme="light"] :where(.code-block-shell, .theme-dark) {
+    text-shadow: none;
+  }
+
   article p {
     margin: 0 0 1.25em;
   }
