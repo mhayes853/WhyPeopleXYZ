@@ -13,7 +13,7 @@
 </script>
 
 <a
-  class="group relative -mx-4 flex flex-col gap-1 rounded-xl px-4 py-3.5 text-ink transition-[background-color,box-shadow] duration-300 hover:bg-[linear-gradient(100deg,rgb(140_160_255/0.1),rgb(157_125_255/0.05)_60%,transparent)] hover:text-ink hover:shadow-[inset_0_0_0_1px_rgb(170_190_255/0.18),0_10px_40px_-16px_rgb(120_100_255/0.45)]"
+  class="glass-highlight group -mx-4 flex flex-col gap-1 rounded-2xl px-4 py-3.5 text-ink hover:text-ink"
   {href}
 >
   <div class="flex w-full items-baseline gap-4">

@@ -20,7 +20,7 @@
 </script>
 
 <a
-  class="group -mx-4 flex flex-row items-center gap-x-4 rounded-xl px-4 py-3 text-ink transition-colors duration-200 hover:bg-[linear-gradient(100deg,rgb(140_160_255/0.1),transparent)] hover:text-link-hover"
+  class="glass-highlight group -mx-4 flex flex-row items-center gap-x-4 rounded-2xl px-4 py-3 text-ink transition-colors duration-200 hover:text-link-hover"
   {href}
 >
   <span
