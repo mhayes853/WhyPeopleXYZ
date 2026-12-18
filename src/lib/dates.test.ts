@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { findDateLineInHtml, hasTimeOfDay, parseDateText } from "./dates";
+import {
+  calendarDate,
+  findDateLineInHtml,
+  hasTimeOfDay,
+  parseDateText,
+} from "./dates";
 
 describe("findDateLineInHtml", () => {
   it("finds the last date line even if text follows it", () => {
@@ -56,5 +61,23 @@ describe("parseDateText", () => {
 
   it("returns null for invalid input", () => {
     expect(parseDateText("not a date")).toBeNull();
+  });
+});
+
+describe("calendarDate", () => {
+  it("spells out a date line", () => {
+    expect(calendarDate("— 1/18/26")).toEqual({
+      iso: "2026-01-18",
+      long: "January 18, 2026",
+      short: "Jan 18, 2026",
+    });
+  });
+
+  it("ignores the time of day", () => {
+    expect(calendarDate("2/26/26 (4:26 AM)")?.iso).toBe("2026-02-26");
+  });
+
+  it("returns null for text that isn't a date", () => {
+    expect(calendarDate("— soon")).toBeNull();
   });
 });

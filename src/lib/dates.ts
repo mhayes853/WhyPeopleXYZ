@@ -73,3 +73,50 @@ export const findDateLineInHtml = (html: string): string | null => {
   }
   return result;
 };
+
+/** A date line's calendar date, ready to show and to put in a `<time>`. */
+export type CalendarDate = {
+  /** e.g. "2026-01-18", for the `datetime` attribute. */
+  iso: string;
+  /** e.g. "January 18, 2026". */
+  long: string;
+  /** e.g. "Jan 18, 2026". */
+  short: string;
+};
+
+const MONTHS = [
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
+];
+
+/**
+ * Spells out a date as written on the site, e.g. "— 1/18/26" -> "January 18,
+ * 2026". The date is read and written in the same time zone, so it never
+ * shifts a day between the build and the reader's browser.
+ */
+export const calendarDate = (dateText: string): CalendarDate | null => {
+  const timestamp = parseDateText(dateText);
+  if (timestamp === null) {
+    return null;
+  }
+  const date = new Date(timestamp);
+  const year = date.getFullYear();
+  const month = date.getMonth();
+  const day = date.getDate();
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return {
+    iso: `${year}-${pad(month + 1)}-${pad(day)}`,
+    long: `${MONTHS[month]} ${day}, ${year}`,
+    short: `${MONTHS[month].slice(0, 3)} ${day}, ${year}`,
+  };
+};

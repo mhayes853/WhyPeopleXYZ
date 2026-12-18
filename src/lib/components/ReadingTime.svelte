@@ -1,10 +1,11 @@
 <!--
   @component
-  Shows how long the page takes to read, in a capsule. The value is
-  computed at build time from the page's text and provided via context.
-  Unless the page turns it off, the ring fills as the page is
-  scrolled, counts down the minutes left, and stays pinned to the top of
-  the screen once it's scrolled past.
+  Shows how long the page takes to read, in a capsule, followed by the
+  date the page was written when it has one. Both are computed at build
+  time from the page's text and provided via context. Unless the page
+  turns it off, the ring fills as the page is scrolled, counts down the
+  minutes left, and stays pinned to the top of the screen once it's
+  scrolled past. The date fades away while the capsule is pinned.
 -->
 <script lang="ts">
   import { readingProgress } from "../reading-time";
@@ -12,6 +13,7 @@
     getReadingMinutes,
     getReadingProgress,
   } from "../reading-time-context";
+  import ArticleDate from "./ArticleDate.svelte";
   import Gauge from "./Gauge.svelte";
 
   const minutes = $derived(getReadingMinutes());
@@ -65,4 +67,5 @@
     detail={remaining ? total : undefined}
     fill={tracking ? progress : undefined}
   />
+  <ArticleDate hidden={pinned} />
 </p>
