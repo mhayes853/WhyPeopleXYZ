@@ -6,7 +6,7 @@
   from there. Clicking the crystal opens it glowing in space, with a quote.
 -->
 <script lang="ts">
-  // Resized from a 1500x2000 photo for 2x and 3x screens; it's displayed in
+  // Resized from a 1086x1448 photo for 2x and 3x screens; it's displayed in
   // a box up to 340px wide.
   import portrait680Avif from "../../assets/portrait-680.avif";
   import portrait1020Avif from "../../assets/portrait-1020.avif";
