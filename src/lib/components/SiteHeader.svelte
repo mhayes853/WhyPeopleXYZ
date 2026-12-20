@@ -6,8 +6,8 @@
 -->
 <script lang="ts">
   import { page } from "$app/state";
-  import { theme, toggleTheme } from "#lib/theme.svelte.ts";
   import CrystalLogo from "./CrystalLogo.svelte";
+  import ThemeSwitch from "./ThemeSwitch.svelte";
   import type { NavLink } from "./nav";
 
   let { links }: { links: NavLink[] } = $props();
@@ -33,56 +33,21 @@
     >
   </a>
   <nav class="flex items-center gap-6 font-sans text-[0.95rem] max-[420px]:gap-4">
+    <!-- The current page gets a solid red bar. Hovering another link grows
+         a dimmer one in from the center, so the two never look alike. -->
     {#each visibleLinks as link (link.href)}
       {@const current = page.url.pathname === link.href}
       <a
         class={[
-          "relative font-semibold whitespace-nowrap transition-colors after:absolute after:inset-x-0 after:-bottom-1.5 after:h-px after:bg-[linear-gradient(90deg,transparent,var(--color-accent),transparent)] after:transition-opacity",
+          "relative font-semibold whitespace-nowrap transition-colors after:absolute after:inset-x-0 after:-bottom-2 after:h-0.5 after:origin-center after:rounded-full after:bg-accent after:shadow-[0_0_0.5rem_rgb(from_var(--color-accent)_r_g_b/0.7)] after:transition-[opacity,scale]",
           current
-            ? "text-ink-strong after:opacity-100"
-            : "text-ink-muted after:opacity-0 hover:text-ink-strong hover:after:opacity-100",
+            ? "text-ink-strong"
+            : "text-ink-muted after:scale-x-0 after:opacity-0 hover:text-ink-strong hover:after:scale-x-100 hover:after:opacity-50",
         ]}
         aria-current={current ? "page" : undefined}
         href={link.href}>{link.label}</a
       >
     {/each}
-    <!-- The icon shows the look you'd switch to. It's chosen in CSS, so it's
-         right before the page has started. -->
-    <button
-      type="button"
-      class="-my-1 inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full border border-line bg-surface/40 p-0 text-ink-muted backdrop-blur-md transition-colors hover:border-accent/50 hover:text-ink-strong"
-      aria-label="Daytime"
-      aria-pressed={theme.current === undefined
-        ? undefined
-        : theme.current === "light"}
-      title="Night or day"
-      onclick={toggleTheme}
-    >
-      <svg
-        class="size-[1.15rem] light:hidden"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="1.8"
-        stroke-linecap="round"
-        aria-hidden="true"
-      >
-        <circle cx="12" cy="12" r="4.2" />
-        <path
-          d="M12 2.5v2.2M12 19.3v2.2M4.6 4.6l1.6 1.6M17.8 17.8l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.6 19.4l1.6-1.6M17.8 6.2l1.6-1.6"
-        />
-      </svg>
-      <svg
-        class="hidden size-[1.1rem] light:block"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="1.8"
-        stroke-linejoin="round"
-        aria-hidden="true"
-      >
-        <path d="M20.5 14.6A8.5 8.5 0 0 1 9.4 3.5a8.5 8.5 0 1 0 11.1 11.1Z" />
-      </svg>
-    </button>
+    <ThemeSwitch />
   </nav>
 </header>
