@@ -198,83 +198,40 @@
     font-weight: 700;
     letter-spacing: -0.045em;
     color: transparent;
-    background-image:
-      linear-gradient(
-        105deg,
-        transparent 40%,
-        rgb(255 255 255 / 0.85) 50%,
-        transparent 60%
-      ),
-      linear-gradient(
-        100deg,
-        #ffffff 20%,
-        #dfe4ff 50%,
-        #e0c8ff 68%,
-        #ff8c9c 100%
-      );
-    background-size:
-      250% 100%,
-      100% 100%;
-    background-repeat: no-repeat;
+    background-image: linear-gradient(
+      100deg,
+      #ffffff 20%,
+      #dfe4ff 50%,
+      #e0c8ff 68%,
+      #ff8c9c 100%
+    );
     background-clip: text;
     -webkit-background-clip: text;
     filter: drop-shadow(0 0 30px rgb(140 130 255 / 0.35));
-    animation: shimmer 7s ease-in-out 1.2s infinite;
   }
 
-  @keyframes shimmer {
-    0%,
-    35% {
-      background-position:
-        160% 0,
-        0 0;
-    }
-    75%,
-    100% {
-      background-position:
-        -60% 0,
-        0 0;
-    }
-  }
-
-  /* By day, the name is deep ink running into the logo's red, and the
-     sweep of light is a pale shine. */
+  /* By day, the name is deep ink running into the logo's red. */
   :global([data-theme="light"]) .hero-name {
-    background-image:
-      linear-gradient(
-        105deg,
-        transparent 40%,
-        rgb(255 255 255 / 0.7) 50%,
-        transparent 60%
-      ),
-      linear-gradient(
-        100deg,
-        #0b0f1d 20%,
-        #26305a 50%,
-        #5b3fd0 72%,
-        #c8102e 100%
-      );
+    background-image: linear-gradient(
+      100deg,
+      #0b0f1d 20%,
+      #26305a 50%,
+      #5b3fd0 72%,
+      #c8102e 100%
+    );
     filter: none;
   }
 
   /* Stacked under the photo, the name sits on one line, where the gradient
-     reads as uneven. It's plain ink there, without the sweep of light. */
+     reads as uneven. It's plain ink there. */
   @media (max-width: 860px) {
     .hero-name {
       color: var(--color-ink-strong);
       background: none;
-      animation: none;
     }
 
     :global([data-theme="light"]) .hero-name {
       background: none;
-    }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .hero-name,
-    :global([data-theme="light"]) .hero-name {
-      animation: none;
     }
   }
 </style>
