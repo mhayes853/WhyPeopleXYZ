@@ -54,7 +54,7 @@
 {/if}
 
 <div
-  class="relative isolate mx-auto box-border flex min-h-screen w-full max-w-[64rem] min-w-0 flex-col justify-start px-6 pb-28 max-[720px]:px-5 max-[720px]:pb-20"
+  class="page relative isolate mx-auto box-border flex min-h-screen w-full max-w-[64rem] min-w-0 flex-col justify-start px-6 pb-28 max-[720px]:px-5 max-[720px]:pb-20"
 >
   {@render children()}
 </div>
@@ -90,6 +90,14 @@
       bottom: 100%;
       height: 2.5rem;
       background: linear-gradient(transparent, var(--color-bg));
+    }
+
+    /* The expanded toolbar floats over the end of the page without making
+       it any taller, and lifts the fade above with it. Leave room for both
+       so the last thing on the page, like the links to other notes, can
+       still be scrolled clear of them. */
+    .page {
+      padding-bottom: calc(5.25rem + 2.5rem + 12px + 1.5rem);
     }
 
     :global(html) {
