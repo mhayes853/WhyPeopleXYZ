@@ -16,7 +16,6 @@
   import missionPeak1024Jpg from "../../assets/mission-peak-1024.jpg";
   import CrystalLogo from "../CrystalLogo.svelte";
   import CrystalScene from "../CrystalScene.svelte";
-  import Gauge from "../Gauge.svelte";
   import Modal from "../Modal.svelte";
 
   let showDetails = $state(false);
@@ -152,8 +151,27 @@
       </div>
     </div>
     <figcaption class="px-7 pt-6 pb-8 max-[720px]:px-5 max-[720px]:pt-5">
-      <p class="mt-0 mb-3">
-        <Gauge label="Mission Peak · Fremont, California" />
+      <!-- A plain line rather than a glass label: glass needs something
+           behind it to read as glass, and on the bare panel it just floats. -->
+      <p
+        class="mt-0 mb-2 flex items-center gap-1.5 font-sans text-sm font-[520] text-ink-muted"
+      >
+        <svg
+          class="size-4 shrink-0"
+          viewBox="0 0 16 16"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.5"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path
+            d="M8 14.5s4.75-4.1 4.75-8a4.75 4.75 0 0 0-9.5 0c0 3.9 4.75 8 4.75 8Z"
+          />
+          <circle cx="8" cy="6.5" r="1.75" />
+        </svg>
+        Mission Peak · Fremont, California
       </p>
       <h2 class="mt-0 mb-3 text-[1.6rem] leading-tight">About this photo</h2>
       <p class="mt-0 mb-4 text-ink-muted">
