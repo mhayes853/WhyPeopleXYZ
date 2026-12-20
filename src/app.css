@@ -507,18 +507,6 @@
     pointer-events: none;
   }
 
-  /* Fade lines out across the whole column as they scroll under the ring. */
-  .article-reading-time.pinned::before {
-    content: "";
-    position: absolute;
-    z-index: -1;
-    inset: -1px calc(50% - 50vw) -1.25rem;
-    background: linear-gradient(
-      var(--sky-edge, var(--color-bg)) calc(100% - 1.25rem),
-      transparent
-    );
-  }
-
   html:has(.article-reading-time.tracking) {
     scroll-padding-top: 4.5rem;
   }
