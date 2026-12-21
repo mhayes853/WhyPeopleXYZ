@@ -95,12 +95,12 @@
         Email and Twitter preferred, LinkedIn only if you really insist.
       </p>
       <ul
-        class="smoked-glass m-0 grid max-w-[26rem] list-none grid-cols-4 rounded-[1.3125rem] px-1 py-px backdrop-blur-[17px] backdrop-saturate-[0.85]"
+        class="smoked-glass m-0 grid max-w-[26rem] list-none grid-cols-4 rounded-[1.3125rem] p-1 backdrop-blur-[17px] backdrop-saturate-[0.85]"
       >
         {#each contacts as contact (contact.label)}
           <li class="relative mb-0">
             <a
-              class="flex min-h-[4.75rem] flex-col items-center justify-center gap-2 rounded-2xl text-[0.85rem] leading-tight font-[480] text-ink transition-colors hover:bg-ink/5 hover:text-link-hover focus-visible:text-link-hover"
+              class="flex min-h-[4.5rem] flex-col items-center justify-center gap-2 rounded-[1.0625rem] text-[0.85rem] leading-tight font-[480] text-ink transition-colors duration-200 hover:bg-ink/[0.055] hover:text-link-hover focus-visible:bg-ink/[0.055] focus-visible:text-link-hover"
               href={contact.href}
               title={contact.title}
             >
@@ -188,6 +188,14 @@
     width: 1px;
     background: var(--glass-line);
     pointer-events: none;
+    transition: opacity 200ms ease;
+  }
+
+  /* The dividers either side of a highlighted link fade out, so the
+     highlight reads as one clean pill rather than a cell between bars. */
+  .smoked-glass li:is(:hover, :focus-within)::before,
+  .smoked-glass li:is(:hover, :focus-within) + li::before {
+    opacity: 0;
   }
 
   .hero-name {
