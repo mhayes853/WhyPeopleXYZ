@@ -33,14 +33,16 @@
   let image: HTMLImageElement;
   let canvas: HTMLCanvasElement;
   let ringsCanvas: HTMLCanvasElement;
-  let ready = $state(false);
+  let status = $state<"loading" | "ready" | "fallback">("loading");
   let needleX = $state(TOWER_X);
   let light = $state(daylight(new Date()));
-  const haze = $derived([
-    247 - 2 * light.morning + 8 * light.evening,
-    246 + light.morning + light.evening,
-    251 + 4 * light.morning - 12 * light.evening,
-  ].join(" "));
+  const haze = $derived(
+    [
+      247 - 2 * light.morning + 8 * light.evening,
+      246 + light.morning + light.evening,
+      251 + 4 * light.morning - 12 * light.evening,
+    ].join(" "),
+  );
 
   onMount(() => {
     const setup = new AbortController();
@@ -65,7 +67,10 @@
       gl.uniform1f(uniform("uHorizon"), HORIZON);
       gl.uniform1f(uniform("uTowerX"), needleX);
       gl.uniform1f(uniform("uTime"), seconds());
-      gl.uniform1f(uniform("uPlanet"), 0.75 - 0.07 * light.morning - 0.18 * light.evening);
+      gl.uniform1f(
+        uniform("uPlanet"),
+        0.75 - 0.07 * light.morning - 0.18 * light.evening,
+      );
       draw();
     };
 
@@ -82,9 +87,11 @@
     const checkTime = () => {
       if (document.hidden) return;
       const next = daylight(new Date());
-      if (next.morning === light.morning && next.evening === light.evening) return;
+      if (next.morning === light.morning && next.evening === light.evening) {
+        return;
+      }
       light = next;
-      if (ready) relight();
+      relight();
     };
 
     let ringHeight = 1;
@@ -121,8 +128,10 @@
         x: (needleX * width - left) * ratio,
         y: ringsCanvas.height - HORIZON * ringHeight,
       };
-      if (ready) drawView();
-      drawRings();
+      if (status === "ready") {
+        drawView();
+        drawRings();
+      }
     };
     resize();
     const observer = new ResizeObserver(resize);
@@ -130,7 +139,10 @@
 
     // Decode alongside shader compilation. The image itself remains the
     // fallback if the browser can't draw the WebGL scene.
-    const decode = image.decode().then(() => true, () => false);
+    const decode = image.decode().then(
+      () => true,
+      () => false,
+    );
     const bakePlanet = alone(() => {
       if (!bindPlanetSurface(view.shader!, 512, 2)) return "fail";
     });
@@ -153,22 +165,28 @@
 
     let stopView: (() => void) | undefined;
     let stopRings: (() => void) | undefined;
+    let timer: number | undefined;
     const start = async () => {
-      const prepared = await enqueue("visible", [...view.steps, bakePlanet], signal);
-      if (!prepared || !(await decode) || signal.aborted) return;
-      if (!(await enqueue("visible", [upload], signal)) || signal.aborted) return;
-      ready = true;
+      const prepared = enqueue("visible", [...view.steps, bakePlanet], signal);
+      const ringsReady = enqueue("visible", rings.steps, signal);
+      const canDraw = (await prepared) && (await decode) && !signal.aborted;
+      const drawn = canDraw && (await enqueue("visible", [upload], signal));
+      if (signal.aborted) return;
+      if (!drawn) {
+        status = "fallback";
+        return;
+      }
+      status = "ready";
+      checkTime();
+      timer = window.setInterval(checkTime, 60_000);
+      document.addEventListener("visibilitychange", checkTime, { signal });
       if (!reducedMotion) stopView = onFrame(drawView, 4);
-    };
-    holdUntil(start());
-    enqueue("visible", rings.steps, signal).then((done) => {
-      if (!done || signal.aborted) return;
+      if (!(await ringsReady) || signal.aborted) return;
       drawRings();
       if (!reducedMotion) stopRings = onFrame(drawRings, 1);
-    });
+    };
+    holdUntil(start());
 
-    const timer = window.setInterval(checkTime, 60_000);
-    document.addEventListener("visibilitychange", checkTime, { signal });
     return () => {
       setup.abort();
       clearInterval(timer);
@@ -182,20 +200,26 @@
 </script>
 
 <div
-  class="pointer-events-none fixed inset-x-0 top-0 z-0 h-lvh overflow-hidden"
+  class="pointer-events-none fixed inset-x-0 top-0 z-0 h-lvh overflow-hidden transition-opacity duration-700 motion-reduce:transition-none"
+  class:opacity-0={status === "loading"}
   style:--haze={haze}
   aria-hidden="true"
 >
-  <img bind:this={image} src={overlook} alt="" class="absolute bottom-0 h-[108%] w-full object-cover" />
+  <img
+    bind:this={image}
+    src={overlook}
+    alt=""
+    class="absolute bottom-0 h-[108%] w-full object-cover"
+    class:hidden={status !== "fallback"}
+  />
   <canvas
     bind:this={canvas}
-    class="absolute inset-0 size-full transition-opacity duration-700"
-    class:opacity-0={!ready}
+    class="absolute inset-0 size-full"
+    class:invisible={status === "fallback"}
   ></canvas>
   <canvas
     bind:this={ringsCanvas}
-    class="absolute top-0 transition-opacity duration-500"
-    class:opacity-0={!ready}
+    class="absolute top-0"
   ></canvas>
   <div class="haze absolute inset-0"></div>
   <div
