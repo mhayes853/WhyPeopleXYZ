@@ -8,7 +8,8 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import overlook from "#lib/assets/overlook.webp";
-  import { daylight } from "./daylight.ts";
+  import { daylight, fixedDaylight } from "./daylight.ts";
+  import { sceneTime } from "./scene-time.svelte.ts";
   import { onFrame, sceneClock } from "./frame-clock.ts";
   import { fit, prepareFullscreenShader, type Pass } from "./gl.ts";
   import {
@@ -35,7 +36,9 @@
   let ringsCanvas: HTMLCanvasElement;
   let status = $state<"loading" | "ready" | "fallback">("loading");
   let needleX = $state(TOWER_X);
-  let light = $state(daylight(new Date()));
+  const light = $derived(
+    sceneTime.automatic ? daylight(sceneTime.now) : fixedDaylight(sceneTime.minutes),
+  );
   const haze = $derived(
     [
       247 - 2 * light.morning + 8 * light.evening,
@@ -44,6 +47,7 @@
     ].join(" "),
   );
 
+  onMount(sceneTime.followClock);
   onMount(() => {
     const setup = new AbortController();
     const { signal } = setup;
@@ -74,25 +78,24 @@
       draw();
     };
 
-    // Use wall time even when motion is reduced. A sleeping or hidden tab
-    // can go directly to the current light without replaying missed minutes.
+    // The slider and clock change the lighting independently of motion.
+    // Skip the expensive pass when the clock holds the same lighting.
+    let painted: typeof light | undefined;
     const relight = () => {
+      if (painted?.morning === light.morning && painted.evening === light.evening) {
+        return;
+      }
       const { gl } = view.shader!;
       lighting!.render(image.naturalWidth, image.naturalHeight, (uniform) => {
         gl.uniform1i(uniform("uOverlook"), 0);
         gl.uniform2f(uniform("uLight"), light.morning, light.evening);
       });
+      painted = light;
       drawView();
     };
-    const checkTime = () => {
-      if (document.hidden) return;
-      const next = daylight(new Date());
-      if (next.morning === light.morning && next.evening === light.evening) {
-        return;
-      }
-      light = next;
-      relight();
-    };
+    $effect(() => {
+      if (status === "ready") relight();
+    });
 
     let ringHeight = 1;
     let foot = { x: 0, y: 0 };
@@ -165,7 +168,6 @@
 
     let stopView: (() => void) | undefined;
     let stopRings: (() => void) | undefined;
-    let timer: number | undefined;
     const start = async () => {
       const prepared = enqueue("visible", [...view.steps, bakePlanet], signal);
       const ringsReady = enqueue("visible", rings.steps, signal);
@@ -177,9 +179,6 @@
         return;
       }
       status = "ready";
-      checkTime();
-      timer = window.setInterval(checkTime, 60_000);
-      document.addEventListener("visibilitychange", checkTime, { signal });
       if (!reducedMotion) stopView = onFrame(drawView, 2);
       if (!(await ringsReady) || signal.aborted) return;
       drawRings();
@@ -189,7 +188,6 @@
 
     return () => {
       setup.abort();
-      clearInterval(timer);
       stopView?.();
       stopRings?.();
       observer.disconnect();
@@ -211,6 +209,7 @@
     alt=""
     class="absolute bottom-0 h-[108%] w-full object-cover"
     class:hidden={status !== "fallback"}
+    style:filter={`sepia(${0.5 * light.evening}) saturate(${1 + 0.35 * light.evening - 0.4 * light.morning})`}
   />
   <canvas
     bind:this={canvas}

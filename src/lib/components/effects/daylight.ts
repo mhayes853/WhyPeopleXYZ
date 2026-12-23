@@ -15,3 +15,18 @@ export function daylight(now: Date) {
   }
   return { morning: 1 - fade(9, 11), evening: fade(15, 18) };
 }
+
+// Fixed time uses the entire slider. Every step changes the lighting,
+// including the hours when the automatic schedule holds a look steady.
+export const START = 6 * 60;
+export const NOON = 12 * 60;
+export const END = 18 * 60;
+export const STEP = 15;
+
+export function fixedDaylight(minutes: number) {
+  const offset = (minutes - NOON) / (END - NOON);
+  return {
+    morning: Math.max(0, -offset),
+    evening: Math.max(0, offset),
+  };
+}
