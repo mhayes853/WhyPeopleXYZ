@@ -222,6 +222,28 @@
   @media (prefers-reduced-motion: no-preference) {
     [popover] {
       --slide: 260ms cubic-bezier(0.32, 0.1, 0.22, 1);
+      transform-origin: calc(100% - 16.5px) top;
+      /* Keep the panel in the top layer until the exit finishes. */
+      transition-property: opacity, transform, display, overlay;
+      transition-behavior: allow-discrete;
+      transition-duration: 140ms;
+      transition-timing-function: ease-in;
+      opacity: 0;
+      transform: translateY(-6px) scale(0.96);
+      pointer-events: none;
+    }
+    [popover]:popover-open {
+      transition-duration: 200ms;
+      transition-timing-function: cubic-bezier(0.22, 0.8, 0.25, 1);
+      opacity: 1;
+      transform: none;
+      pointer-events: auto;
+    }
+    @starting-style {
+      [popover]:popover-open {
+        opacity: 0;
+        transform: translateY(-6px) scale(0.96);
+      }
     }
     .modes::before {
       transition: transform var(--slide);
