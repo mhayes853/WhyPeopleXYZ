@@ -36,9 +36,11 @@
   let ready = $state(false);
   let needleX = $state(TOWER_X);
   let light = $state(daylight(new Date()));
-  const haze = $derived(
-    `rgb(${247 - 2 * light.morning + 8 * light.evening} ${246 + light.morning + light.evening} ${251 + 4 * light.morning - 12 * light.evening})`,
-  );
+  const haze = $derived([
+    247 - 2 * light.morning + 8 * light.evening,
+    246 + light.morning + light.evening,
+    251 + 4 * light.morning - 12 * light.evening,
+  ].join(" "));
 
   onMount(() => {
     const setup = new AbortController();
@@ -181,7 +183,7 @@
 
 <div
   class="pointer-events-none fixed inset-x-0 top-0 z-0 h-lvh overflow-hidden"
-  style:--haze-color={haze}
+  style:--haze={haze}
   aria-hidden="true"
 >
   <img bind:this={image} src={overlook} alt="" class="absolute bottom-0 h-[108%] w-full object-cover" />
@@ -230,23 +232,27 @@
      low on the screen, where the scene is darkest, and thinning gradually
      toward the sides and the sky, so it has no edge. */
   .haze {
-    background-color: var(--haze-color);
+    background-color: rgb(var(--haze));
     --across: linear-gradient(
       90deg,
-      rgb(0 0 0 / 0.14),
-      rgb(0 0 0 / 0.62) calc(50% - 36rem),
-      #000 calc(50% - 24rem),
-      #000 calc(50% + 24rem),
-      rgb(0 0 0 / 0.62) calc(50% + 36rem),
-      rgb(0 0 0 / 0.14)
+      rgb(0 0 0 / 0.04),
+      rgb(0 0 0 / 0.34) calc(50% - 39rem),
+      rgb(0 0 0 / 0.89) calc(50% - 31rem),
+      #000 calc(50% - 26rem),
+      #000 calc(50% + 26rem),
+      rgb(0 0 0 / 0.89) calc(50% + 31rem),
+      rgb(0 0 0 / 0.34) calc(50% + 39rem),
+      rgb(0 0 0 / 0.04)
     );
     --down: linear-gradient(
       180deg,
-      rgb(0 0 0 / 0.5),
-      rgb(0 0 0 / 0.36) 32%,
-      rgb(0 0 0 / 0.65) 46%,
-      rgb(0 0 0 / 0.84) 56%,
-      rgb(0 0 0 / 0.86)
+      rgb(0 0 0 / 0.44),
+      rgb(0 0 0 / 0.28) 29%,
+      rgb(0 0 0 / 0.51) 45%,
+      rgb(0 0 0 / 0.76) 50%,
+      rgb(0 0 0 / 0.86) 58%,
+      rgb(0 0 0 / 0.89) 74%,
+      rgb(0 0 0 / 0.79)
     );
     mask-image: var(--across), var(--down);
     mask-composite: intersect;
@@ -259,7 +265,6 @@
      and feathered out well past them so it has no edge. It's sized by the
      screen's height, as the needle is. */
   .needle-haze {
-    --haze: 247 246 251;
     opacity: 0.67;
     background: radial-gradient(
       20lvh calc(var(--horizon) * 0.88) at var(--needle-x)

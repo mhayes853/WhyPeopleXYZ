@@ -27,11 +27,11 @@ void main() {
   float horizon = exp(-abs(y - 0.49) * 6.0);
   float cloud = smoothstep(0.58, 0.95, c.r) * sky;
   float sunlit = smoothstep(0.39, 0.86, value);
-  vec3 early = c * vec3(0.86, 0.91, 0.97) + vec3(0.04, 0.045, 0.06);
+  vec3 early = c * vec3(0.78, 0.86, 0.89) + vec3(0.05, 0.058, 0.081);
   // Thin the bank of white clouds at daybreak.
   vec3 blue = mix(vec3(0.49, 0.72, 0.94), vec3(1.0, 0.91, 0.9), y * 1.9);
-  early = mix(early, blue, sky * 0.68);
-  early += vec3(0.36, 0.19, 0.045) * dawn;
+  early = mix(early, blue, sky * 0.80);
+  early += vec3(0.28, 0.15, 0.026) * dawn;
 
   // A low, broken band of marine fog. The roofs rise above it and the
   // bushes and railing in front remain clear.
@@ -44,19 +44,24 @@ void main() {
 
   // Keep cool shadows under warm clouds and pick out the highlights on
   // the towers, leaves and grass as the sun drops.
-  vec3 late = c * vec3(0.93, 0.82, 0.81) + vec3(0.04, 0.029, 0.065);
-  late += vec3(0.25, 0.076, -0.04) * (cloud + horizon * (1.0 - foreground));
-  late += vec3(0.56, 0.27, 0.038) * dusk;
-  late += vec3(0.38, 0.14, -0.065) * sunlit * (city + foreground);
-  late *= 1.0 - 0.23 * city * (1.0 - sunlit);
+  vec3 late = c * vec3(0.86, 0.78, 0.75) + vec3(0.054, 0.035, 0.064);
+  late += vec3(0.13, 0.058, -0.026) * cloud;
+  late += vec3(0.14, 0.053, -0.017) * horizon * (1.0 - foreground);
+  late += vec3(0.30, 0.14, -0.034) * dusk;
+  late += vec3(0.34, 0.15, -0.06) * sunlit * (0.6 * city + foreground);
+  late *= 1.0 - 0.36 * city * (1.0 - sunlit);
 
   // Long, diffuse tree shadows across the lawn. Their direction changes
   // with the side of the overlook catching the low light.
   float lawn = smoothstep(0.90, 0.93, y + 0.14 * x);
-  float shadow = smoothstep(0.32, 0.68,
+  float shadow = smoothstep(0.33, 0.65,
     fbm(vec3(x * 4.0, (y + (morning - evening) * x * 0.24) * 28.0, 1.0)));
-  early *= 1.0 - lawn * vec3(0.52, 0.39, 0.16) * (0.4 + shadow);
+  early *= 1.0 - lawn * vec3(0.4, 0.32, 0.14) * (0.4 + shadow);
   late *= 1.0 - lawn * vec3(0.63, 0.49, 0.18) * shadow;
+
+  // Roll off bright reflections gradually to keep detail at the horizon.
+  vec3 excess = max(late - 0.85, 0.0);
+  late = min(late, 0.85) + 0.15 * (1.0 - exp(-excess / 0.15));
 
   vec3 color = c * (1.0 - morning - evening) + early * morning + late * evening;
   gl_FragColor = vec4(color, sky);
