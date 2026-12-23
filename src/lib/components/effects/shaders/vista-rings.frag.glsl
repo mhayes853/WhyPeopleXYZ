@@ -10,7 +10,7 @@ uniform vec2 uFoot;
 // How many of this canvas's pixels make one screen height.
 uniform float uHeight;
 
-// Matching the needle in vista-land.frag.glsl.
+// Matching the needle in vista-needle.glsl.
 const float SCALE = 1.45;
 // Half-widths in needle units. The light spills just past the housings.
 const float RAIL = 0.00265;
@@ -21,7 +21,7 @@ const float TAU = 6.2831853;
 // needle's deck and stations.
 const float ELEVATION = 0.18;
 
-// How wide the mast is at height `y`, as in vista-land.frag.glsl.
+// How wide the mast is at height `y`, as in vista-needle.glsl.
 float mastWidth(float y) {
   return 0.0024 + 0.0058 * exp(-(y - 0.06) * 12.0);
 }
