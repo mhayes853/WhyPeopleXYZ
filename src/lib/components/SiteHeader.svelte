@@ -2,11 +2,12 @@
   @component
   The top bar shown on every page: the crystal logo and name (linking home) on
   the left, and the page's navigation links on the right, followed by a
-  switch between night and day.
+  switch between night and day and the daylight controls.
 -->
 <script lang="ts">
   import { page } from "$app/state";
   import CrystalLogo from "./CrystalLogo.svelte";
+  import DaylightMenu from "./DaylightMenu.svelte";
   import ThemeSwitch from "./ThemeSwitch.svelte";
   import type { NavLink } from "./nav";
 
@@ -18,7 +19,7 @@
   const visibleLinks = $derived(links.filter((link) => link.href !== "/"));
 </script>
 
-<header class="flex items-center justify-between gap-6 py-7 max-[720px]:py-5">
+<header class="flex items-center justify-between gap-2 py-7 max-[720px]:py-5">
   <a
     class="group flex items-center gap-3 font-semibold text-ink-strong hover:text-ink-strong"
     href="/"
@@ -32,7 +33,7 @@
       >Matthew Hayes</span
     >
   </a>
-  <nav class="flex items-center gap-6 font-sans text-[0.95rem] max-[420px]:gap-4">
+  <nav class="flex items-center gap-6 font-sans text-[0.95rem] max-[540px]:gap-3.5 max-[360px]:gap-2 max-[360px]:text-sm">
     <!-- The current page gets a solid red bar. Hovering another link grows
          a dimmer one in from the center, so the two never look alike. -->
     {#each visibleLinks as link (link.href)}
@@ -48,6 +49,9 @@
         href={link.href}>{link.label}</a
       >
     {/each}
-    <ThemeSwitch />
+    <div class="flex shrink-0 items-center gap-[9px] max-[340px]:gap-2">
+      <ThemeSwitch />
+      <DaylightMenu />
+    </div>
   </nav>
 </header>
