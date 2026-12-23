@@ -213,7 +213,9 @@
   .controls {
     min-height: 0;
     overflow: clip;
-    overflow-clip-margin: 8px;
+    /* Room for the slider thumb and selection ring; Safari ignores overflow-clip-margin. */
+    margin: 0 -16px -8px;
+    padding: 0 16px 8px;
   }
   .details [inert] {
     opacity: 0;
