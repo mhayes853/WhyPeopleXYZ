@@ -180,7 +180,7 @@
       checkTime();
       timer = window.setInterval(checkTime, 60_000);
       document.addEventListener("visibilitychange", checkTime, { signal });
-      if (!reducedMotion) stopView = onFrame(drawView, 4);
+      if (!reducedMotion) stopView = onFrame(drawView, 2);
       if (!(await ringsReady) || signal.aborted) return;
       drawRings();
       if (!reducedMotion) stopRings = onFrame(drawRings, 1);

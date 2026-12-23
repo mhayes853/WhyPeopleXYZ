@@ -27,10 +27,12 @@ vec3 daylightPlanet(vec3 sky, vec2 p, float aspect) {
 // Let the clouds travel slowly rightward. Two overlapping stretches
 // of their journey let the wind keep blowing across a finite picture.
 vec3 drift(vec2 uv) {
-  float phase = fract((uTime - 60.0) / 130.0);
+  float phase = fract((uTime - 60.0) / 48.0);
   float wind = 0.095 * (1.0 - smoothstep(0.16, 0.43, uv.y));
-  // Pin the edges and the tree canopy so only open sky moves.
-  wind *= smoothstep(0.0, 0.1, uv.x) * (1.0 - smoothstep(0.7, 0.81, uv.x));
+  // Let the high clouds pass above the tree, pinning only the sky
+  // near the canopy and the edges of the picture.
+  float right = mix(1.0, 0.81, smoothstep(0.16, 0.30, uv.y));
+  wind *= smoothstep(0.0, 0.15, uv.x) * (1.0 - smoothstep(right - 0.15, right, uv.x));
   vec2 a = uv - vec2(phase * wind, 0.0);
   vec2 b = uv + vec2((1.0 - phase) * wind, 0.0);
   return mix(texture2D(uView, a).rgb, texture2D(uView, b).rgb, smoothstep(0.0, 1.0, phase));
