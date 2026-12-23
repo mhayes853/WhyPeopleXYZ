@@ -51,6 +51,7 @@
     bind:this={panel}
     {id}
     popover="auto"
+    class:fixedTime={!sceneTime.automatic}
     role="group"
     aria-label="Time of day"
     onbeforetoggle={(event) => {
@@ -63,53 +64,56 @@
       <button type="button" aria-pressed={!sceneTime.automatic}
         onclick={() => sceneTime.setAutomatic(false)}>Fixed time</button>
     </div>
-    {#if sceneTime.automatic}
-      <div class="local">
+    <div class="details">
+      <div class="local" inert={!sceneTime.automatic}>
         Using local time · {sceneTime.now.toLocaleTimeString("en-US", {
           hour: "numeric", minute: "2-digit",
         })}
       </div>
-    {:else}
-      <div class="step">
-        <button type="button" aria-label="15 minutes earlier"
-          disabled={minutes === START}
-          onclick={() => sceneTime.setFixed(minutes - STEP)}>−</button>
-        <output>{digits} <small>{period}</small></output>
-        <button type="button" aria-label="15 minutes later"
-          disabled={minutes === END}
-          onclick={() => sceneTime.setFixed(minutes + STEP)}>+</button>
+      <div class="reveal" inert={sceneTime.automatic}>
+        <div class="controls">
+          <div class="step">
+            <button type="button" aria-label="15 minutes earlier"
+              disabled={minutes === START}
+              onclick={() => sceneTime.setFixed(minutes - STEP)}>−</button>
+            <output>{digits} <small>{period}</small></output>
+            <button type="button" aria-label="15 minutes later"
+              disabled={minutes === END}
+              onclick={() => sceneTime.setFixed(minutes + STEP)}>+</button>
+          </div>
+          <div class="track">
+            <input
+              type="range"
+              aria-label="Fixed time"
+              aria-valuetext="{digits} {period}"
+              min={START}
+              max={END}
+              step={STEP}
+              value={minutes}
+              oninput={(event) => sceneTime.setFixed(event.currentTarget.valueAsNumber)}
+            />
+          </div>
+          <div class="presets">
+            {#each presets as preset}
+              <button
+                type="button"
+                aria-pressed={minutes === preset.minutes}
+                onclick={() => sceneTime.setFixed(preset.minutes)}
+              >
+                <img src={preset.image} alt="" loading="lazy" />
+                <span>{preset.label}</span>
+                {#if minutes === preset.minutes}
+                  <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16">
+                    <path d="m4.5 8 2.2 2.2 4.8-4.8" stroke="currentColor"
+                      fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+                  </svg>
+                {/if}
+              </button>
+            {/each}
+          </div>
+        </div>
       </div>
-      <div class="track">
-        <input
-          type="range"
-          aria-label="Fixed time"
-          aria-valuetext="{digits} {period}"
-          min={START}
-          max={END}
-          step={STEP}
-          value={minutes}
-          oninput={(event) => sceneTime.setFixed(event.currentTarget.valueAsNumber)}
-        />
-      </div>
-      <div class="presets">
-        {#each presets as preset}
-          <button
-            type="button"
-            aria-pressed={minutes === preset.minutes}
-            onclick={() => sceneTime.setFixed(preset.minutes)}
-          >
-            <img src={preset.image} alt="" loading="lazy" />
-            <span>{preset.label}</span>
-            {#if minutes === preset.minutes}
-              <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16">
-                <path d="m4.5 8 2.2 2.2 4.8-4.8" stroke="currentColor"
-                  fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
-              </svg>
-            {/if}
-          </button>
-        {/each}
-      </div>
-    {/if}
+    </div>
   </div>
 {/if}
 
@@ -161,23 +165,76 @@
   }
 
   .modes {
+    position: relative;
     display: flex;
     padding: 3px;
     background: #344e7a15;
     box-shadow: inset 0 1px 2px #36436b0b;
     border-radius: 11px;
   }
+  .modes::before {
+    content: "";
+    position: absolute;
+    inset: 3px 50% 3px 3px;
+    border-radius: 8px;
+    background: white;
+    box-shadow: 0 1px 4px #263f6c26;
+  }
+  .fixedTime .modes::before {
+    transform: translateX(100%);
+  }
   .modes button {
+    position: relative;
     width: 50%;
     height: 30px;
     border-radius: 8px;
     color: var(--muted);
   }
   .modes [aria-pressed="true"] {
-    background: white;
     color: inherit;
     font-weight: 600;
-    box-shadow: 0 1px 4px #263f6c26;
+  }
+
+  /* Overlap the two views so the controls unfold from the local-time row. */
+  .details {
+    display: grid;
+  }
+  .local, .reveal {
+    grid-area: 1 / 1;
+    align-self: start;
+  }
+  .reveal {
+    display: grid;
+    grid-template-rows: 1fr;
+  }
+  .reveal[inert] {
+    grid-template-rows: 0fr;
+  }
+  .controls {
+    min-height: 0;
+    overflow: clip;
+    overflow-clip-margin: 8px;
+  }
+  .details [inert] {
+    opacity: 0;
+    visibility: hidden;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    [popover] {
+      --slide: 260ms cubic-bezier(0.32, 0.1, 0.22, 1);
+    }
+    .modes::before {
+      transition: transform var(--slide);
+    }
+    .modes button {
+      transition: color 180ms, font-weight 180ms;
+    }
+    .local, .reveal {
+      transition: grid-template-rows var(--slide), opacity 160ms ease-out 45ms;
+    }
+    .details [inert] {
+      transition: grid-template-rows var(--slide), opacity 100ms, visibility 0s 100ms;
+    }
   }
   .local {
     color: #46526c;
