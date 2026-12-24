@@ -1,0 +1,207 @@
+// The smoke that runs straight down the home page's timeline: the violet
+// plume from crystal-smoke.frag.glsl, drawn out into a long column that
+// gathers into amber smoke around the crystal of each essay. Above the reading line it's lit; below
+// it's faint. Everything outside the smoke is transparent.
+
+uniform vec2 uResolution;
+// Canvas pixels per CSS pixel.
+uniform float uScale;
+uniform float uTime;
+// How far down the timeline the canvas starts, in CSS pixels. All heights
+// below are measured from the timeline's top.
+uniform float uTop;
+// Where the plume starts, where it ends, the reading line, and the
+// timeline's bottom.
+uniform vec4 uSpan;
+// The column's middle, and its width, in CSS pixels.
+uniform float uMiddle;
+uniform float uWidth;
+// How far the smoke around a crystal reaches to either side.
+uniform float uReach;
+// 1 by day, when the smoke is tinted over a pale sky; 0 at night, when it
+// glows.
+uniform float uDay;
+// The crystals near the canvas: x, y, how far down the essay's text runs,
+// and 1 if the slot is in use.
+const int CORES = 6;
+uniform vec4 uCores[CORES];
+// Two texels per row of the canvas, from the top. The first has the left and
+// right of the writing on that row, as fractions of the canvas's width, and
+// how much the smoke's bright middle should dim behind it. The second has
+// the note's dot, if one is near: how far across it is, split over red and
+// green, how far below this row in blue, and 1 in alpha.
+uniform sampler2D uRows;
+// Matches the constant of the same name in TimelineAura.svelte.
+const float HALO = 13.0;
+// Three patterns of fractal noise, baked by tiled-noise.frag.glsl.
+uniform sampler2D uNoise;
+const float CELLS = 8.0;
+// The brightest the smoke gets behind writing at night, as a luminance.
+const float READABLE = 0.07;
+
+vec3 noiseAt(vec2 p) {
+  return texture2D(uNoise, p / CELLS).rgb;
+}
+
+// The same churning, domain-warped noise as crystal-smoke.frag.glsl.
+float billows(vec2 p, float t) {
+  vec2 warp = noiseAt(p + vec2(t, -0.6 * t)).rg;
+  return noiseAt(p + warp * 1.7 + vec2(-0.8 * t, 1.3 * t)).b;
+}
+
+void main() {
+  vec2 css = vec2(gl_FragCoord.x, uResolution.y - gl_FragCoord.y) / uScale;
+  float y = css.y + uTop;
+  float t = uTime * 0.05;
+
+  float x = css.x - uMiddle;
+
+  // How far this is behind some writing. The bright middle dims there, and
+  // the light is held to a level the writing reads against, but the haze
+  // carries on, so the column stays whole.
+  float row = css.y * uScale / uResolution.y;
+  vec3 writing = texture2D(uRows, vec2(0.25, row)).rgb;
+  vec2 sides = writing.rg * uResolution.x / uScale;
+  float behind = writing.b *
+    smoothstep(sides.x - 60.0, sides.x - 5.0, css.x) *
+    smoothstep(sides.y + 60.0, sides.y + 5.0, css.x);
+
+  vec3 color = vec3(0.0);
+  float cover = 0.0;
+
+  if (abs(x) < uWidth * 7.0) {
+    // The column barely wavers, but swells and thins along the way.
+    vec3 drift = noiseAt(vec2(y / 260.0, t * 0.8));
+    x += (drift.r - 0.48) * uWidth * 0.5;
+    float width = uWidth * (0.7 + 0.8 * drift.g);
+    // Leaning a little sideways, so the noise doesn't repeat down the page.
+    vec2 p = vec2(x / uWidth * 0.8 + y * 0.0013, y / 125.0 + uTime * 0.09);
+    float smoke = billows(p, t);
+
+    float haze = exp(-pow(abs(x) / (width * 2.3), 1.5));
+    float core = exp(-(x * x) / (width * width * 0.16));
+    // Bright threads, where a second pattern crosses its middle.
+    float ridge = noiseAt(vec2(p.x * 0.9 + smoke * 1.5, y / 170.0 + t * 1.6)).g;
+    float threads = pow(
+      clamp(1.0 - abs(2.0 * ridge - 0.96) * 1.2, 0.0, 1.0),
+      7.0
+    );
+    core *= 1.0 - 0.45 * behind;
+    threads *= 1.0 - 0.45 * behind;
+
+    float plume =
+      haze * (0.16 + 0.62 * smoothstep(0.28, 0.85, smoke)) * (1.0 - 0.3 * behind) +
+      core * (0.25 + 0.5 * smoke) +
+      threads * haze * 0.55;
+
+    // Violet, warming to amber in places.
+    float warmth = smoothstep(
+      0.5,
+      0.7,
+      noiseAt(vec2(y / 290.0 + 7.0, t * 0.5)).b
+    );
+    vec3 tint = mix(
+      mix(vec3(0.3, 0.1, 0.72), vec3(0.78, 0.24, 0.95), smoothstep(0.35, 0.7, smoke)),
+      vec3(1.0, 0.62, 0.27),
+      warmth * 0.55
+    );
+
+    // Light added to a black sky can be faint and pink; as pigment over a
+    // pale one, the plume needs deeper violets to show.
+    tint = mix(
+      tint,
+      mix(
+        mix(vec3(0.33, 0.16, 0.85), vec3(0.6, 0.25, 0.93), smoothstep(0.35, 0.7, smoke)),
+        vec3(0.8, 0.26, 0.78),
+        warmth * 0.45
+      ),
+      uDay
+    );
+
+    float strength =
+      mix(mix(0.24, 0.42, uDay), 1.0, smoothstep(uSpan.z + 60.0, uSpan.z - 90.0, y)) *
+      smoothstep(uSpan.x - 70.0, uSpan.x + 50.0, y) *
+      smoothstep(uSpan.y + 20.0, uSpan.y - 50.0, y);
+    // It parts behind an essay's text.
+    for (int i = 0; i < CORES; i++) {
+      vec4 crystal = uCores[i];
+      if (crystal.w < 0.5) continue;
+      vec2 fromText = vec2(
+        (css.x - crystal.x) / (uReach * 0.85),
+        (y - crystal.y - crystal.z * 0.62) / (crystal.z * 0.42)
+      );
+      strength *= 1.0 - 0.85 * smoothstep(1.15, 0.6, length(fromText));
+    }
+
+    color +=
+      (tint * plume +
+        vec3(1.0, 0.88, 1.0) * core * (core * smoke * 0.4 + threads * 0.35) *
+          (1.0 - uDay)) *
+      strength;
+    cover += plume * strength;
+  }
+
+  // Amber smoke billowing around each crystal, violet toward its top, and
+  // thin over the text below so that stays easy to read.
+  for (int i = 0; i < CORES; i++) {
+    vec4 crystal = uCores[i];
+    if (crystal.w < 0.5) continue;
+    vec2 from = vec2(css.x - crystal.x, y - crystal.y);
+    float height = crystal.z * 0.62;
+    vec2 e = vec2(from.x / uReach, (from.y - height * 0.9) / (height * 1.3));
+    float r = length(e);
+    if (r > 1.65) continue;
+    float smoke = billows(from / 85.0 + crystal.y * 0.013, t);
+    float cloud =
+      smoothstep(1.18, 0.6, r + (0.48 - smoke) * 0.85) *
+      (0.2 + 0.75 * smoothstep(0.3, 0.8, smoke));
+    float text = length(
+      vec2(from.x / (uReach * 0.9), (from.y - crystal.z * 0.64) / (crystal.z * 0.46))
+    );
+    cloud *= 1.0 - 0.8 * smoothstep(1.1, 0.45, text);
+    vec3 amber = mix(
+      vec3(0.5, 0.15, 0.06),
+      vec3(1.0, 0.6, 0.26),
+      smoothstep(0.32, 0.8, smoke)
+    );
+    amber = mix(amber, vec3(0.7, 0.24, 0.95), smoothstep(0.0, -0.8, e.y) * 0.8);
+    float glow = exp(-dot(from, from) / 3600.0);
+    float lit = mix(0.16, 0.95, smoothstep(-20.0, 140.0, uSpan.z - crystal.y + 60.0));
+    color += (amber * cloud + vec3(1.0, 0.5, 0.36) * glow * 0.85) * lit;
+    cover += (cloud + glow) * lit;
+  }
+
+  // All of it clears before whatever follows the timeline.
+  float foot = smoothstep(uSpan.w + 40.0, uSpan.w - 90.0, y);
+  color *= foot;
+  cover = clamp(cover * foot, 0.0, 1.0);
+
+  // The halo around a note's dot, once it's above the reading line.
+  vec4 mark = texture2D(uRows, vec2(0.75, row));
+  float halo = 0.0;
+  if (mark.a > 0.5) {
+    float dotX = (mark.r * 256.0 + mark.g) / 257.0 * uResolution.x / uScale;
+    float dotY = (mark.b * 2.0 - 1.0) * HALO;
+    float near = max(0.0, 1.0 - length(vec2(css.x - dotX, dotY)) / HALO);
+    halo = near * near * smoothstep(uSpan.z + 10.0, uSpan.z - 50.0, y);
+  }
+
+  // The canvas blends as premultiplied color.
+  if (uDay > 0.5) {
+    vec3 tint = color / max(cover, 0.001);
+    float alpha = (1.0 - exp(-cover * 1.15)) * mix(0.85, 0.6, behind);
+    float glow = min(halo * 1.1, 0.75);
+    gl_FragColor =
+      vec4(clamp(tint, 0.0, 1.0) * alpha, alpha) * (1.0 - glow) +
+      vec4(vec3(0.49, 0.27, 0.92) * glow, glow);
+  } else {
+    // Mostly added light, softened rather than clipped where it's
+    // brightest.
+    vec3 light = 1.0 - exp(-color * 1.2);
+    // Its luminance, near enough, taking the screen's gamma as 2.
+    float luminance = dot(light * light, vec3(0.21, 0.72, 0.07));
+    light *= mix(1.0, min(1.0, sqrt(READABLE / max(luminance, 0.001))), behind);
+    light += (1.0 - light) * vec3(0.84, 0.7, 1.0) * min(halo * 1.5, 1.0);
+    gl_FragColor = vec4(light, max(cover * 0.35, halo));
+  }
+}
