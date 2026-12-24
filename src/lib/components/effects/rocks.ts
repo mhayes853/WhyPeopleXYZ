@@ -74,8 +74,11 @@ export const paintRock = (size: number, seed: number, lighting: Lighting) => {
   }));
   const stretch = 0.72 + rand() * 0.28;
   const tilt = rand() * Math.PI;
-  const outline = (angle: number) =>
-    1 + lobes.reduce((sum, l) => sum + l.amplitude * Math.cos(l.k * angle + l.phase), 0);
+  const outline = (angle: number) => {
+    let sum = 0;
+    for (const l of lobes) sum += l.amplitude * Math.cos(l.k * angle + l.phase);
+    return 1 + sum;
+  };
   const maxOutline = 1 + lobes.reduce((sum, l) => sum + l.amplitude, 0);
 
   const craters = Array.from({ length: 3 + Math.floor(rand() * 5) }, () => {
@@ -135,9 +138,11 @@ export const paintRock = (size: number, seed: number, lighting: Lighting) => {
       const sy = (half - py - 0.5) / scale;
       const rx = sx * cosT + sy * sinT;
       const ry = (-sx * sinT + sy * cosT) / stretch;
-      const angle = Math.atan2(ry, rx);
-      const reach = outline(angle);
-      const d = Math.sqrt(rx * rx + ry * ry) / reach;
+      const distance = Math.sqrt(rx * rx + ry * ry);
+      // Clear of the rock wherever its outline is.
+      if (distance >= 1.06 * maxOutline) continue;
+      const reach = outline(Math.atan2(ry, rx));
+      const d = distance / reach;
       if (d >= 1.06) continue;
 
       const z = Math.sqrt(Math.max(0, 1 - d * d));
