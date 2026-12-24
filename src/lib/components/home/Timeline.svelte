@@ -240,8 +240,10 @@
   }
 
   /* An entry takes only the width it needs, and the space left over is split
-     either side of it, so it never runs past the column's edges. */
+     either side of it, so it never runs past the column's edges. It's
+     positioned to sit over the smoke, which is too. */
   .scattered {
+    position: relative;
     display: grid;
     grid-template-columns:
       minmax(0, var(--before))
