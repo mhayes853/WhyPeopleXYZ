@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   calendarDate,
+  dateSortKey,
   findDateLineInHtml,
   hasTimeOfDay,
   parseDateText,
@@ -61,6 +62,18 @@ describe("parseDateText", () => {
 
   it("returns null for invalid input", () => {
     expect(parseDateText("not a date")).toBeNull();
+  });
+});
+
+describe("dateSortKey", () => {
+  it("places dates without a time at the end of their day", () => {
+    const untimed = dateSortKey("2/26/26");
+    expect(untimed).toBeGreaterThan(dateSortKey("2/26/26 (11:59 PM)"));
+    expect(untimed).toBeLessThan(dateSortKey("2/27/26 (12:00 AM)"));
+  });
+
+  it("throws for text that isn't a date", () => {
+    expect(() => dateSortKey("soon")).toThrow();
   });
 });
 
