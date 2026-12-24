@@ -1,4 +1,4 @@
-import { homeSections } from "#lib/content/home.ts";
+import { essayNotes, homeSections } from "#lib/content/home.ts";
 import { getGlobalNotes, getPageSummary } from "#lib/server/content.ts";
 import { buildTimeline, type Writing } from "#lib/timeline.ts";
 import type { PageServerLoad } from "./$types";
@@ -13,6 +13,14 @@ const pageDate = (slug: string) => {
 };
 
 export const load: PageServerLoad = () => {
+  const globalNotes = getGlobalNotes();
+  const missing = essayNotes.find(
+    (slug) => !globalNotes.some((note) => note.slug === slug),
+  );
+  if (missing) {
+    throw new Error(`The home page highlights a missing note: ${missing}`);
+  }
+
   const essays: Writing[] = homeSections.flatMap((section) =>
     section.cards.map(({ slug, title, subtitle, small }) => ({
       href: `/${slug}`,
@@ -21,10 +29,11 @@ export const load: PageServerLoad = () => {
       essay: { subtitle, theme: section.title, small },
     })),
   );
-  const notes: Writing[] = getGlobalNotes().map(({ slug, title, date }) => ({
+  const notes: Writing[] = globalNotes.map(({ slug, title, date }) => ({
     href: `/global-notes/${slug}`,
     title,
     date,
+    essay: essayNotes.includes(slug) ? { small: true } : undefined,
   }));
   return { timeline: buildTimeline([...essays, ...notes]) };
 };

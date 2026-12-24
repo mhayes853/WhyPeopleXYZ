@@ -139,3 +139,15 @@ export const homeSections: HomeSection[] = [
     ],
   },
 ];
+
+/**
+ * Global notes that read as essays, by slug. The timeline shows them like
+ * the small essays above, though they have no subtitle or theme to show.
+ */
+export const essayNotes = [
+  "the-necessary-bar",
+  "call-me-psychotic",
+  "static-typing",
+  "when-everyone-has-agents",
+  "the-adolescence-of-thinking",
+];
