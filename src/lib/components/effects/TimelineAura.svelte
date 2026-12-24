@@ -261,16 +261,14 @@
       draw();
     };
 
-    // Sized before its context is created, as resizing it after is slow.
-    measure();
-    fit(canvas, width * SCALE, height * SCALE);
-    render();
-
     const prepared = prepareFullscreenShader(
       canvas,
       FRAGMENT,
       { alpha: true, premultipliedAlpha: true },
-      { extras: [NOISE] },
+      {
+        extras: [NOISE],
+        size: () => fit(canvas, width * SCALE, height * SCALE),
+      },
     );
     const bakeNoise = alone(() => {
       const { gl, uniform, bake } = prepared.shader!;
@@ -301,7 +299,7 @@
     ready.then((done) => {
       if (!done || setup.signal.aborted) return;
       shader = prepared.shader;
-      measure();
+      place(scrollY - trackTop);
       render();
       revealed = true;
     });
@@ -324,7 +322,8 @@
 
     // The canvas is as tall as the screen allows, so this also catches the
     // window's height changing, and the body, anything above the track
-    // moving it.
+    // moving it. It first runs right after the page's first layout, before
+    // the startup queue creates the canvas's context.
     const remeasure = () => {
       measure();
       render();
