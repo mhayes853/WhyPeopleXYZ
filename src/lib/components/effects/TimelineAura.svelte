@@ -325,13 +325,17 @@
     // The canvas is as tall as the screen allows, so this also catches the
     // window's height changing, and the body, anything above the track
     // moving it.
-    const sizing = new ResizeObserver(() => {
+    const remeasure = () => {
       measure();
       render();
-    });
+    };
+    const sizing = new ResizeObserver(remeasure);
     sizing.observe(track);
     sizing.observe(canvas);
     sizing.observe(document.body);
+    // A font arriving late can shift the notes sideways without resizing
+    // anything above.
+    document.fonts.addEventListener("loadingdone", remeasure);
     refresh = () => render();
 
     return () => {
@@ -339,6 +343,7 @@
       stop();
       visibility.disconnect();
       sizing.disconnect();
+      document.fonts.removeEventListener("loadingdone", remeasure);
       prepared.dispose();
     };
   });
