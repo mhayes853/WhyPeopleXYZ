@@ -11,7 +11,8 @@
   right, beside the column of writing, and stays dim behind the writing.
   It's placed on mount and whenever the layout changes. It is drawn with
   WebGL; without it, only the site's nebula and stars show. Both turn slowly
-  enough that they redraw 20 times a second. They're set up through the
+  enough that they redraw 20 times a second, or 10 while dimmed behind the
+  home page's writing. They're set up through the
   startup queue (`startup.ts`), the planet's shaders and the rocks' sprites
   side by side, and fade in once both are ready.
 -->
@@ -36,6 +37,10 @@
   const PLANET_MAX_SCALE = 1.5;
   // How far the planet darkens once the page has scrolled most of a screen.
   const SCROLLED_BRIGHTNESS = 0.42;
+  // How many ticks of the 20 Hz clock pass between redraws once it's as dim
+  // as it gets. In that time the planet's face turns by about a pixel, and
+  // the rocks drift by less than half of one.
+  const SCROLLED_CADENCE = 2;
   // How bright it is beside an article, which is read alongside it.
   const ARTICLE_BRIGHTNESS = 0.8;
 
@@ -198,14 +203,16 @@
 
     // Darken the planet as the content below the hero scrolls over it. It
     // stays opaque, so stars don't show through it.
+    let cadence = 1;
     const onScroll = () => {
       const progress = Math.min(1, window.scrollY / (window.innerHeight * 0.7));
+      cadence = progress < 1 ? 1 : SCROLLED_CADENCE;
       const brightness = 1 - (1 - SCROLLED_BRIGHTNESS) * progress;
       scene.style.filter = brightness < 1 ? `brightness(${brightness})` : "";
     };
 
     measure();
-    const stop = reducedMotion ? undefined : onFrame(renderAll, 1);
+    const stop = reducedMotion ? undefined : onFrame(renderAll, () => cadence);
 
     const resizeObserver = new ResizeObserver(measure);
     resizeObserver.observe(backdrop);
