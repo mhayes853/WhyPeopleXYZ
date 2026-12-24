@@ -4,6 +4,11 @@ export type HomeCard = {
   slug: string;
   title: string;
   subtitle: string;
+  /**
+   * Shown smaller in the timeline, among the notes rather than with a burst
+   * of smoke of its own. For stretches where big ones would crowd each other.
+   */
+  small?: true;
 };
 
 export type HomeSection = {
@@ -32,11 +37,13 @@ export const homeSections: HomeSection[] = [
         slug: "personal-laws-of-design",
         title: "Personal Laws of Design",
         subtitle: "Laws I adhere to when designing technological systems.",
+        small: true,
       },
       {
         slug: "approach-to-work-ethic",
         title: 'Approach to "Work Ethic"',
         subtitle: "A different view.",
+        small: true,
       },
     ],
   },
@@ -57,6 +64,7 @@ export const homeSections: HomeSection[] = [
         title: "Swift Cactus, an Alternative to Foundation Models",
         subtitle:
           "More model choice, works on any OS version, on any Apple Device.",
+        small: true,
       },
       {
         slug: "swift-operation",
@@ -68,12 +76,14 @@ export const homeSections: HomeSection[] = [
         slug: "monads",
         title: "How to Teach Monads in Programming",
         subtitle: "You don't learn monads by learning monads.",
+        small: true,
       },
       {
         slug: "liquid-glass",
         title: "Thoughts on Liquid Glass",
         subtitle:
           "What I think of Apple's new aesthetic in the grand scheme of things.",
+        small: true,
       },
     ],
   },
@@ -98,6 +108,7 @@ export const homeSections: HomeSection[] = [
         title: "On Swift Package Traits",
         subtitle:
           "What are package traits, and how I used this lesser known SPM feature in swift-uuidv7.",
+        small: true,
       },
     ],
   },
@@ -116,12 +127,14 @@ export const homeSections: HomeSection[] = [
         title: "A Realization on Low and High Level Languages",
         subtitle:
           "Low and high level languages are tied to systems, not computer architecture.",
+        small: true,
       },
       {
         slug: "command-handlers-dont-scale",
         title: "Command Handlers Don't Scale",
         subtitle:
           "Technology, organizations, and societies need to be collaborative, and not enable their own destruction by refusing to question their own requirements.",
+        small: true,
       },
     ],
   },

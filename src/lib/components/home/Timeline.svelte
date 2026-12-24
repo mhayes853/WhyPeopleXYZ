@@ -2,8 +2,8 @@
   @component
   Everything written on the site, newest first, down a straight column of
   smoke. Global notes are scattered across it at random, though always in
-  the same places. Each essay sits in the middle, with a red crystal of its
-  own.
+  the same places, and so are the smaller essays, each with a little red
+  crystal. The other essays sit in the middle, with a big one.
 
   The positions are all CSS, so the page is laid out the same before its
   script runs; `TimelineAura` then measures where the entries landed and
@@ -26,7 +26,7 @@
 
   const spots = $derived.by(() => {
     const addresses = entries
-      .filter(({ essay }) => !essay)
+      .filter(({ essay }) => !essay || essay.small)
       .map(({ href }) => href);
     const scattered = scatter(addresses);
     return new Map(addresses.map((address, i) => [address, scattered[i]]));
@@ -67,7 +67,7 @@
       </h2>
       <ol class="mx-auto my-0 max-w-[46rem] list-none p-0">
         {#each month.entries as entry (entry.href)}
-          {#if entry.essay}
+          {#if entry.essay && !entry.essay.small}
             <li class="essay relative m-0 flex flex-col items-center text-center">
               <span class="core" data-crystal>
                 {@render crystal()}
@@ -94,28 +94,54 @@
           {:else}
             {@const spot = spots.get(entry.href)!}
             <li
-              class="scattered"
+              class={["scattered", entry.essay && "small-essay"]}
               style:--before="{spot.across.toFixed(3)}fr"
               style:--after="{(1 - spot.across).toFixed(3)}fr"
               style:--above={spot.above.toFixed(3)}
             >
-              <a
-                class="group col-start-2 flex items-center gap-4 py-1 text-ink hover:text-link-hover"
-                href={entry.href}
-                data-writing
-              >
-                <span class="mote" data-dot aria-hidden="true"></span>
-                <span>
-                  <time
-                    class="block text-[0.8em] leading-normal"
-                    datetime={entry.iso}>{entry.day}</time
-                  >
-                  <span
-                    class="block leading-snug text-balance wrap-anywhere underline decoration-transparent decoration-1 underline-offset-4 transition-colors group-hover:decoration-current"
-                    >{entry.title}</span
-                  >
-                </span>
-              </a>
+              {#if entry.essay}
+                <a
+                  class="group col-start-2 flex max-w-[27rem] items-start gap-4 py-1 text-ink hover:text-ink"
+                  href={entry.href}
+                  data-writing
+                >
+                  <span class="small-core">
+                    {@render crystal()}
+                  </span>
+                  <span>
+                    <span class="block text-[0.8em] leading-normal"
+                      ><time datetime={entry.iso}>{entry.day}</time> · {entry
+                        .essay.theme}</span
+                    >
+                    <h3
+                      class="mt-0.5 mb-1 font-display text-xl leading-tight font-semibold tracking-tight text-balance text-ink-strong transition-colors duration-200 group-hover:text-link-hover"
+                    >
+                      {entry.title}
+                    </h3>
+                    <span class="block text-[0.9em] leading-normal text-pretty"
+                      >{entry.essay.subtitle}</span
+                    >
+                  </span>
+                </a>
+              {:else}
+                <a
+                  class="group col-start-2 flex items-center gap-4 py-1 text-ink hover:text-link-hover"
+                  href={entry.href}
+                  data-writing
+                >
+                  <span class="mote" data-dot aria-hidden="true"></span>
+                  <span>
+                    <time
+                      class="block text-[0.8em] leading-normal"
+                      datetime={entry.iso}>{entry.day}</time
+                    >
+                    <span
+                      class="block leading-snug text-balance wrap-anywhere underline decoration-transparent decoration-1 underline-offset-4 transition-colors group-hover:decoration-current"
+                      >{entry.title}</span
+                    >
+                  </span>
+                </a>
+              {/if}
             </li>
           {/if}
         {/each}
@@ -213,7 +239,7 @@
     margin-top: 0;
   }
 
-  /* A note takes only the width it needs, and the space left over is split
+  /* An entry takes only the width it needs, and the space left over is split
      either side of it, so it never runs past the column's edges. */
   .scattered {
     display: grid;
@@ -222,6 +248,14 @@
       fit-content(82%)
       minmax(0, var(--after));
     margin: calc(2rem + var(--above) * 2.75rem) 0 0;
+  }
+
+  .small-essay {
+    grid-template-columns:
+      minmax(0, var(--before))
+      fit-content(88%)
+      minmax(0, var(--after));
+    margin-top: calc(3rem + var(--above) * 2rem);
   }
 
   .essay {
@@ -242,13 +276,21 @@
     background: rgb(from var(--color-ink) r g b / 0.85);
   }
 
-  .core {
+  .core,
+  .small-core {
     position: relative;
     display: block;
     height: 6rem;
   }
 
-  .core::before {
+  .small-core {
+    flex: none;
+    height: 2.6rem;
+    margin-top: 0.15rem;
+  }
+
+  .core::before,
+  .small-core::before {
     content: "";
     position: absolute;
     inset: -3.5rem -4.75rem;
@@ -258,6 +300,10 @@
       rgb(255 47 79 / 0.13) 45%,
       transparent
     );
+  }
+
+  .small-core::before {
+    inset: -1.5rem -1.9rem;
   }
 
   @media (max-width: 720px) {

@@ -14,11 +14,11 @@ const pageDate = (slug: string) => {
 
 export const load: PageServerLoad = () => {
   const essays: Writing[] = homeSections.flatMap((section) =>
-    section.cards.map(({ slug, title, subtitle }) => ({
+    section.cards.map(({ slug, title, subtitle, small }) => ({
       href: `/${slug}`,
       title,
       date: pageDate(slug),
-      essay: { subtitle, theme: section.title },
+      essay: { subtitle, theme: section.title, small },
     })),
   );
   const notes: Writing[] = getGlobalNotes().map(({ slug, title, date }) => ({

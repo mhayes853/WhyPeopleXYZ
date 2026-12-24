@@ -52,6 +52,35 @@ describe("buildTimeline", () => {
     });
   });
 
+  it("joins neighboring months of a year that have only essays", () => {
+    const essay = (title: string, date: string) => ({
+      ...note(title, date),
+      essay: { subtitle: "Why", theme: "Swift Bits" },
+    });
+    const months = buildTimeline([
+      essay("a", "1/5/26"),
+      note("b", "11/18/25"),
+      essay("c", "11/13/25"),
+      essay("d", "10/10/25"),
+      essay("e", "9/26/25"),
+      essay("f", "6/7/25"),
+      essay("g", "12/1/24"),
+    ]);
+    expect(
+      months.map(({ iso, name, year, entries }) => [
+        iso,
+        name,
+        year,
+        entries.map(({ title }) => title).join(""),
+      ]),
+    ).toEqual([
+      ["2026-01", "January", "2026", "a"],
+      ["2025-11", "November", "2025", "bc"],
+      ["2025-10", "June – October", "2025", "def"],
+      ["2024-12", "December", "2024", "g"],
+    ]);
+  });
+
   it("throws for a date it can't read", () => {
     expect(() => buildTimeline([note("a", "soon")])).toThrow();
   });
