@@ -12,7 +12,11 @@ export type HomeSection = {
   cards: HomeCard[];
 };
 
-/** The lists of writings shown on the home page, in display order. */
+/**
+ * The writings highlighted in the home page's timeline, grouped by theme.
+ * The timeline places them by date and shows each group's title beside it;
+ * the descriptions aren't shown at the moment.
+ */
 export const homeSections: HomeSection[] = [
   {
     title: "A Premise",

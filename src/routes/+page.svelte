@@ -7,10 +7,10 @@
   import PageHead from "#lib/components/PageHead.svelte";
   import SiteHeader from "#lib/components/SiteHeader.svelte";
   import PlanetBackdrop from "#lib/components/effects/PlanetBackdrop.svelte";
-  import ArticleCard from "#lib/components/home/ArticleCard.svelte";
   import ContactLink from "#lib/components/home/ContactLink.svelte";
   import HeroVisual from "#lib/components/home/HeroVisual.svelte";
   import HomeList from "#lib/components/home/HomeList.svelte";
+  import Timeline from "#lib/components/home/Timeline.svelte";
   import { navLinks } from "#lib/components/nav.ts";
   import { theme } from "#lib/theme.svelte.ts";
   import type { PageProps } from "./$types";
@@ -123,57 +123,7 @@
 </section>
 
 <div class="relative z-10 flex w-full flex-col gap-y-16">
-  {#each data.sections as section (section.title)}
-    <HomeList
-      title={section.title}
-      description={section.description}
-      count={section.cards.length}
-    >
-      {#each section.cards as card (card.slug)}
-        <ArticleCard
-          href="/{card.slug}"
-          title={card.title}
-          subtitle={card.subtitle}
-          date={card.date}
-        />
-      {/each}
-    </HomeList>
-  {/each}
-
-  <HomeList
-    title="Informal Stuffs"
-    description="Loose things and thoughts I haven't formalized elsewhere."
-  >
-    <ArticleCard
-      href="/global-notes"
-      title="Global Notes"
-      subtitle="Ideas in my head that I don't have time to formally write about, and that are not easily expressible on social media."
-    />
-    {#if data.recentGlobalNotes.length > 0}
-      <div
-        class="@container mt-3 flex flex-col gap-1 rounded-2xl border border-line bg-surface/60 px-5 py-4 shadow-[inset_0_1px_0_rgb(200_210_255/0.06)] backdrop-blur-md"
-      >
-        <h3 class="mt-0 mb-2 font-display text-lg leading-snug font-semibold tracking-tight text-ink-strong">
-          Recent Global Notes
-        </h3>
-        {#each data.recentGlobalNotes as note (note.slug)}
-          <a
-            class="group flex flex-col gap-1 py-1.5 @sm:flex-row @sm:items-baseline @sm:justify-between @sm:gap-4 text-ink hover:text-link-hover"
-            href="/global-notes/{note.slug}"
-          >
-            <span
-              class="text-[0.95em] leading-snug text-balance wrap-anywhere underline decoration-accent/25 decoration-1 underline-offset-4 transition-colors group-hover:decoration-current"
-              >{note.title}</span
-            >
-            <span
-              class="shrink-0 text-[0.8em] whitespace-nowrap text-ink-faint tabular-nums"
-              >{note.date}</span
-            >
-          </a>
-        {/each}
-      </div>
-    {/if}
-  </HomeList>
+  <Timeline months={data.timeline} />
 
   <HomeList title="Subscribe">
     <ContactLink href="/rss.xml" label="RSS Feed" alt="RSS" icon={rssIcon} />
