@@ -1,9 +1,11 @@
-/** A link to one of the standalone pages in `./pages`. */
+/** A link to one of the standalone pages in `./pages`, or a global note. */
 export type HomeCard = {
-  /** The page's slug (its file name in `./pages`). */
+  /** The page's or note's slug (its file name, without the extension). */
   slug: string;
   title: string;
   subtitle: string;
+  /** Set for a global note that reads as an essay. */
+  globalNote?: true;
   /**
    * Shown smaller in the timeline, among the notes rather than with a burst
    * of smoke of its own. For stretches where big ones would crowd each other.
@@ -85,6 +87,14 @@ export const homeSections: HomeSection[] = [
           "What I think of Apple's new aesthetic in the grand scheme of things.",
         small: true,
       },
+      {
+        slug: "call-me-psychotic",
+        title: "Call Me Psychotic",
+        subtitle:
+          "Writing code by hand is no longer economically or systemically productive for me.",
+        globalNote: true,
+        small: true,
+      },
     ],
   },
   {
@@ -136,18 +146,38 @@ export const homeSections: HomeSection[] = [
           "Technology, organizations, and societies need to be collaborative, and not enable their own destruction by refusing to question their own requirements.",
         small: true,
       },
+      {
+        slug: "the-necessary-bar",
+        title: "The Necessary Bar",
+        subtitle:
+          "The scale of software being produced is exponentially higher than before, which means engineering is harder. Dealing with this scale requires rethinking many fundamental ideas in software.",
+        globalNote: true,
+        small: true,
+      },
+      {
+        slug: "static-typing",
+        title: "Static Typing",
+        subtitle:
+          "Static types and formal verification are illusions of guarantees, but struggle to handle dynamic variants that are present in any complex system.",
+        globalNote: true,
+        small: true,
+      },
+      {
+        slug: "when-everyone-has-agents",
+        title: "When Everyone Has Agents",
+        subtitle:
+          "We can't know what agents do to society until most people use them.",
+        globalNote: true,
+        small: true,
+      },
+      {
+        slug: "the-adolescence-of-thinking",
+        title: "The Adolescence of Thinking",
+        subtitle:
+          'A response to Dario\'s "The Adolescence of Technology" essay.',
+        globalNote: true,
+        small: true,
+      },
     ],
   },
-];
-
-/**
- * Global notes that read as essays, by slug. The timeline shows them like
- * the small essays above, though they have no subtitle or theme to show.
- */
-export const essayNotes = [
-  "the-necessary-bar",
-  "call-me-psychotic",
-  "static-typing",
-  "when-everyone-has-agents",
-  "the-adolescence-of-thinking",
 ];

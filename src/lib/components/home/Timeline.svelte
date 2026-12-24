@@ -110,19 +110,17 @@
                   </span>
                   <span>
                     <span class="block text-[0.8em] leading-normal"
-                      ><time datetime={entry.iso}>{entry.day}</time
-                      >{#if entry.essay.theme}{" · "}{entry.essay.theme}{/if}</span
+                      ><time datetime={entry.iso}>{entry.day}</time> · {entry
+                        .essay.theme}</span
                     >
                     <h3
                       class="mt-0.5 mb-1 font-display text-xl leading-tight font-semibold tracking-tight text-balance text-ink-strong transition-colors duration-200 group-hover:text-link-hover"
                     >
                       {entry.title}
                     </h3>
-                    {#if entry.essay.subtitle}
-                      <span class="block text-[0.9em] leading-normal text-pretty"
-                        >{entry.essay.subtitle}</span
-                      >
-                    {/if}
+                    <span class="block text-[0.9em] leading-normal text-pretty"
+                      >{entry.essay.subtitle}</span
+                    >
                   </span>
                 </a>
               {:else}

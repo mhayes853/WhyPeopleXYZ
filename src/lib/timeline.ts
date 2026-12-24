@@ -7,7 +7,7 @@ export type Writing = {
   /** As written on the site, e.g. "11/16/26" or "2/26/26 (4:26 AM)". */
   date: string;
   /** Set for the essays the timeline highlights. */
-  essay?: { subtitle?: string; theme?: string; small?: boolean };
+  essay?: { subtitle: string; theme: string; small?: boolean };
 };
 
 export type TimelineEntry = Omit<Writing, "date"> & {

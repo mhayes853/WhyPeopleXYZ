@@ -1,39 +1,38 @@
-import { essayNotes, homeSections } from "#lib/content/home.ts";
+import { homeSections, type HomeCard } from "#lib/content/home.ts";
 import { getGlobalNotes, getPageSummary } from "#lib/server/content.ts";
 import { buildTimeline, type Writing } from "#lib/timeline.ts";
 import type { PageServerLoad } from "./$types";
 
-/** The date of a page the home page links to. */
-const pageDate = (slug: string) => {
-  const date = getPageSummary(slug)?.date;
+const noteHref = (slug: string) => `/global-notes/${slug}`;
+
+/** Where a card on the home page links to, and the date of what's there. */
+const cardLink = ({ slug, globalNote }: HomeCard) => {
+  const date = globalNote
+    ? getGlobalNotes().find((note) => note.slug === slug)?.date
+    : getPageSummary(slug)?.date;
   if (!date) {
-    throw new Error(`The home page links to a missing or undated page: ${slug}`);
+    throw new Error(
+      `The home page links to a missing or undated page or note: ${slug}`,
+    );
   }
-  return date;
+  return { href: globalNote ? noteHref(slug) : `/${slug}`, date };
 };
 
 export const load: PageServerLoad = () => {
-  const globalNotes = getGlobalNotes();
-  const missing = essayNotes.find(
-    (slug) => !globalNotes.some((note) => note.slug === slug),
-  );
-  if (missing) {
-    throw new Error(`The home page highlights a missing note: ${missing}`);
-  }
-
   const essays: Writing[] = homeSections.flatMap((section) =>
-    section.cards.map(({ slug, title, subtitle, small }) => ({
-      href: `/${slug}`,
-      title,
-      date: pageDate(slug),
-      essay: { subtitle, theme: section.title, small },
+    section.cards.map((card) => ({
+      ...cardLink(card),
+      title: card.title,
+      essay: {
+        subtitle: card.subtitle,
+        theme: section.title,
+        small: card.small,
+      },
     })),
   );
-  const notes: Writing[] = globalNotes.map(({ slug, title, date }) => ({
-    href: `/global-notes/${slug}`,
-    title,
-    date,
-    essay: essayNotes.includes(slug) ? { small: true } : undefined,
-  }));
+  const highlighted = new Set(essays.map(({ href }) => href));
+  const notes: Writing[] = getGlobalNotes()
+    .map(({ slug, title, date }) => ({ href: noteHref(slug), title, date }))
+    .filter(({ href }) => !highlighted.has(href));
   return { timeline: buildTimeline([...essays, ...notes]) };
 };
