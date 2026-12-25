@@ -1,5 +1,13 @@
 import { expect, it } from "vitest";
-import { daylight, fixedDaylight, START, END, STEP } from "./daylight.ts";
+import {
+  daylight,
+  END,
+  fixedDaylight,
+  nearestPreset,
+  NOON,
+  START,
+  STEP,
+} from "./daylight.ts";
 
 const at = (hour: number, minute = 0) =>
   daylight(new Date(2026, 5, 1, hour, minute));
@@ -36,4 +44,10 @@ it("matches each preset and interpolates across the full fixed range", () => {
     const b = fixedDaylight(t + STEP);
     expect(b.evening - b.morning).toBeGreaterThan(a.evening - a.morning);
   }
+});
+
+it("finds the nearest preset, giving Midday the even splits", () => {
+  for (const t of [START, 8 * 60 + 45]) expect(nearestPreset(t)).toBe(START);
+  for (const t of [9 * 60, NOON, 15 * 60]) expect(nearestPreset(t)).toBe(NOON);
+  for (const t of [15 * 60 + 15, END]) expect(nearestPreset(t)).toBe(END);
 });

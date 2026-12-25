@@ -3,7 +3,7 @@
   import midday from "#lib/assets/overlook-midday.webp";
   import evening from "#lib/assets/overlook-evening.webp";
   import { theme } from "#lib/theme.svelte.ts";
-  import { END, NOON, START, STEP } from "./effects/daylight.ts";
+  import { END, nearestPreset, NOON, START, STEP } from "./effects/daylight.ts";
   import { sceneTime } from "./effects/scene-time.svelte.ts";
 
   const id = $props.id();
@@ -15,6 +15,7 @@
   let trigger: HTMLButtonElement;
   let panel = $state<HTMLDivElement>();
   const minutes = $derived(sceneTime.minutes);
+  const nearest = $derived(nearestPreset(minutes));
   const digits = $derived(
     `${Math.floor(minutes / 60) % 12 || 12}:${String(minutes % 60).padStart(2, "0")}`,
   );
@@ -97,6 +98,7 @@
             {#each presets as preset}
               <button
                 type="button"
+                class:nearest={nearest === preset.minutes}
                 aria-pressed={minutes === preset.minutes}
                 onclick={() => sceneTime.setFixed(preset.minutes)}
               >
@@ -253,6 +255,9 @@
     .modes button {
       transition: color 180ms, font-weight 180ms;
     }
+    .presets button {
+      transition: box-shadow 160ms ease-out;
+    }
     .local, .reveal {
       transition: grid-template-rows var(--slide), opacity 160ms ease-out 45ms;
     }
@@ -370,6 +375,10 @@
     font-size: 12px;
     font-weight: 600;
     text-shadow: 0 1px 4px #07162ecc;
+  }
+  /* A soft ring marks the closest look. It turns solid at its exact time. */
+  .presets .nearest {
+    box-shadow: 0 0 0 2px white, 0 0 0 3.5px #df244880;
   }
   .presets [aria-pressed="true"] {
     box-shadow: 0 0 0 2px white, 0 0 0 3.5px #df2448;
