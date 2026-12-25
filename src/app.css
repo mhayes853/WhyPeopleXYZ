@@ -493,6 +493,14 @@
     text-align: left;
   }
 
+  @media (max-width: 720px) {
+    /* Clear the upper ring, which scales with the sky's height. The
+       mobile header already takes up the first 4.75rem. */
+    [data-theme="light"] article > .title {
+      margin-top: max(0.25em, 13lvh - 4.75rem);
+    }
+  }
+
   .article-reading-time {
     text-align: left;
     margin: 1.1em 0 2.25em;

@@ -42,7 +42,7 @@
      drifting motes of light on the home page; by day, a view over a city.
      Both wait until the page knows which look the visitor has. -->
 {#if theme.current === "light"}
-  <Vista />
+  <Vista pathname={page.url.pathname} />
 {:else if theme.current === "dark"}
   {#key page.url.pathname === "/"}
     <Nebula intensity={page.url.pathname === "/" ? 1 : 0.6} />

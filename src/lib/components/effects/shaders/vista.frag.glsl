@@ -4,6 +4,8 @@ uniform sampler2D uBreeze;
 uniform float uWind;
 uniform vec2 uResolution;
 uniform float uTowerX;
+uniform sampler2D uElevator;
+uniform vec2 uLight; // morning, evening
 uniform float uTime;
 uniform float uHorizon;
 uniform float uPlanet;
@@ -86,7 +88,7 @@ void main() {
   vec2 p = vec2((screen.x - 0.5) * aspect, screen.y - (1.0 - uHorizon));
   float tower = (uTowerX - 0.5) * aspect;
 
-  // Match the sea to the needle's foot. Crop on narrow displays, keeping
+  // Match the sea to the horizon. Crop on narrow displays, keeping
   // the same patch of open water behind the mast when it moves left.
   float span = min(1.0, aspect / (1.6 * 1.08));
   float left = clamp(0.55 - uTowerX * span, 0.0, 1.0 - span);
@@ -103,17 +105,22 @@ void main() {
     color += (1.0 - color) * min(1.82 * planet, vec3(1.0)) * view.a * uPlanet;
   }
 
-  float foot = p.y + 0.014;
-  // Leave out the needle where it can't be seen: above its legs, only the
-  // mast and its narrow stations are left. Testing for it here rather than
-  // inside `needle` saves about a third of the whole frame.
-  float reach = foot < 0.135 ? 0.5 : 0.048 + 8.0 / uResolution.y;
-  if (foot > -0.02 && abs(p.x - tower) < reach) {
-    // A soft contact shadow where the legs meet the water.
-    vec2 shadow = vec2((p.x - tower) / 0.165, foot / 0.006);
-    color = mix(color, vec3(0.32, 0.43, 0.58), 0.22 * exp(-dot(shadow, shadow)));
-    vec4 spire = needle(p, tower, 1.55 / uResolution.y);
-    color = mix(color, spire.rgb, spire.a * mix(0.57, 1.0, smoothstep(0.0, 0.075, foot)));
+  vec2 d = needlePosition(vec2(p.x - tower, p.y));
+  // Sample before branching so mip selection stays continuous across
+  // transparent edges. The render spans 360 units, 346 above the piers.
+  vec2 st = vec2(0.5, 0.0) + vec2(d.x, 0.346 - d.y) / 0.36;
+  vec4 steel = texture2D(uElevator, st);
+  if (steel.a > 0.0 && p.y > 0.0) {
+    // Blue air in the shadows, with copper light catching the cladding
+    // at dusk. Keep the finely spaced stays premultiplied throughout.
+    steel.rgb *= vec3(0.85, 0.89, 0.93) + vec3(-0.06, 0.0, 0.06) * uLight.x
+      + vec3(0.24, 0.03, -0.14) * uLight.y;
+    steel.rgb += vec3(0.015, 0.055, 0.115) * steel.a;
+    // Let the photograph show through the lower trusses, losing the
+    // wide outer supports first and the entire platform at the skyline.
+    float haze = 0.038 * smoothstep(0.028, 0.1, abs(d.x));
+    float visibility = 0.93 * smoothstep(0.0, 0.096, p.y - haze);
+    color += (steel.rgb - color * steel.a) * visibility;
   }
   gl_FragColor = vec4(color, 1.0);
 }
