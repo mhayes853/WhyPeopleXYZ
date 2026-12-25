@@ -30,3 +30,10 @@ export function fixedDaylight(minutes: number) {
     evening: Math.max(0, offset),
   };
 }
+
+// The preset whose look dominates the blend. Midday keeps the even splits.
+export function nearestPreset(minutes: number) {
+  const { morning, evening } = fixedDaylight(minutes);
+  if (morning > 0.5) return START;
+  return evening > 0.5 ? END : NOON;
+}
