@@ -2,8 +2,9 @@
   @component
   One view over the bay throughout the day. The lighting pass works in
   the original image's coordinates so that fog and light stay put as the
-  view is cropped. Only the slow drift of clouds and the planet need the
-  full canvas to refresh. The rings have a smaller, faster canvas.
+  view is cropped. The clouds, planet and breeze share the full canvas,
+  with the wind worked out in a small texture first.
+  The rings have a smaller, faster canvas.
 -->
 <script lang="ts">
   import { onMount } from "svelte";
@@ -19,6 +20,7 @@
   } from "./planet.ts";
   import { holdUntil } from "./settle.ts";
   import { alone, enqueue } from "./startup.ts";
+  import BREEZE from "./shaders/vista-breeze.frag.glsl?raw";
   import LIGHT from "./shaders/vista-light.frag.glsl?raw";
   import NEEDLE from "./shaders/vista-needle.glsl?raw";
   import VIEW from "./shaders/vista.frag.glsl?raw";
@@ -28,6 +30,10 @@
   const TOWER_X = 0.55;
   const NARROW_TOWER_X = 0.24;
   const NARROW = 720;
+  const WIND = 0.7;
+  // Pixels of the photograph to each texel of wind, few enough for the
+  // smallest ripples, about 12 pixels long.
+  const BREEZE_TEXEL = 4;
   const RINGS_WIDTH = 0.18;
   const RINGS_ABOVE_HORIZON = 0.1;
 
@@ -57,20 +63,27 @@
       canvas,
       PLANET_COLOR + NEEDLE + VIEW,
       { alpha: false },
-      { extras: [LIGHT, SURFACE_FRAGMENT] },
+      { extras: [LIGHT, BREEZE, SURFACE_FRAGMENT] },
     );
     const rings = prepareFullscreenShader(ringsCanvas, RINGS, {
       alpha: true,
       premultipliedAlpha: true,
     });
     let lighting: Pass | null = null;
+    let breeze: Pass | null = null;
 
     const drawView = () => {
       const { gl, uniform, draw } = view.shader!;
+      const time = seconds();
+      breeze!.render(
+        Math.ceil(image.naturalWidth / BREEZE_TEXEL),
+        Math.ceil(image.naturalHeight / BREEZE_TEXEL),
+        (uniform) => gl.uniform1f(uniform("uTime"), time),
+      );
       gl.uniform2f(uniform("uResolution"), canvas.width, canvas.height);
       gl.uniform1f(uniform("uHorizon"), HORIZON);
       gl.uniform1f(uniform("uTowerX"), needleX);
-      gl.uniform1f(uniform("uTime"), seconds());
+      gl.uniform1f(uniform("uTime"), time);
       gl.uniform1f(
         uniform("uPlanet"),
         0.75 - 0.07 * light.morning - 0.18 * light.evening,
@@ -152,17 +165,23 @@
     const upload = alone(() => {
       const { gl, uniform, pass } = view.shader!;
       lighting = pass(LIGHT);
+      breeze = pass(BREEZE);
       const texture = gl.createTexture();
-      if (!lighting || !texture) return "fail";
+      if (!lighting || !breeze || !texture) return "fail";
       gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D, texture);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image);
+      gl.uniform1i(uniform("uOverlook"), 0);
+      gl.uniform1f(uniform("uWind"), reducedMotion ? 0 : WIND);
       gl.activeTexture(gl.TEXTURE1);
       gl.bindTexture(gl.TEXTURE_2D, lighting.texture);
       gl.uniform1i(uniform("uView"), 1);
+      gl.activeTexture(gl.TEXTURE3);
+      gl.bindTexture(gl.TEXTURE_2D, breeze.texture);
+      gl.uniform1i(uniform("uBreeze"), 3);
       relight();
     });
 
