@@ -29,10 +29,10 @@ export const random = (seed: number) => () => {
 
 /** Smooth 2D value noise for the rocks' surfaces. */
 const valueNoise = (rand: () => number) => {
+  // A power of two, so the mask below wraps around the grid.
   const size = 64;
+  const wrap = size - 1;
   const grid = Float32Array.from({ length: size * size }, rand);
-  const at = (x: number, y: number) =>
-    grid[(((y % size) + size) % size) * size + (((x % size) + size) % size)];
   return (x: number, y: number) => {
     const xi = Math.floor(x);
     const yi = Math.floor(y);
@@ -40,8 +40,13 @@ const valueNoise = (rand: () => number) => {
     let fy = y - yi;
     fx = fx * fx * (3 - 2 * fx);
     fy = fy * fy * (3 - 2 * fy);
-    const top = at(xi, yi) + (at(xi + 1, yi) - at(xi, yi)) * fx;
-    const bottom = at(xi, yi + 1) + (at(xi + 1, yi + 1) - at(xi, yi + 1)) * fx;
+    const left = xi & wrap;
+    const right = (xi + 1) & wrap;
+    const upper = (yi & wrap) * size;
+    const lower = ((yi + 1) & wrap) * size;
+    const top = grid[upper + left] + (grid[upper + right] - grid[upper + left]) * fx;
+    const bottom =
+      grid[lower + left] + (grid[lower + right] - grid[lower + left]) * fx;
     return top + (bottom - top) * fy;
   };
 };
@@ -59,6 +64,7 @@ export const paintRock = (size: number, seed: number, lighting: Lighting) => {
   canvas.width = canvas.height = size;
   const ctx = canvas.getContext("2d")!;
   const image = ctx.createImageData(size, size);
+  const { data } = image;
 
   // An irregular outline: the radius wobbles with the angle.
   const lobes = [2, 3, 4, 5, 7].map((k) => ({
@@ -68,8 +74,11 @@ export const paintRock = (size: number, seed: number, lighting: Lighting) => {
   }));
   const stretch = 0.72 + rand() * 0.28;
   const tilt = rand() * Math.PI;
-  const outline = (angle: number) =>
-    1 + lobes.reduce((sum, l) => sum + l.amplitude * Math.cos(l.k * angle + l.phase), 0);
+  const outline = (angle: number) => {
+    let sum = 0;
+    for (const l of lobes) sum += l.amplitude * Math.cos(l.k * angle + l.phase);
+    return 1 + sum;
+  };
   const maxOutline = 1 + lobes.reduce((sum, l) => sum + l.amplitude, 0);
 
   const craters = Array.from({ length: 3 + Math.floor(rand() * 5) }, () => {
@@ -91,8 +100,11 @@ export const paintRock = (size: number, seed: number, lighting: Lighting) => {
       (noise(x * 5 + offset, y * 5 + 9) - 0.5) * 0.22 +
       (noise(x * 11 + 3, y * 11 + offset) - 0.5) * 0.08;
     for (const c of craters) {
-      const dd = Math.hypot(x - c.x, y - c.y) / c.radius;
-      if (dd < 1.3) {
+      const cx = (x - c.x) / c.radius;
+      const cy = (y - c.y) / c.radius;
+      const squared = cx * cx + cy * cy;
+      if (squared < 1.3 * 1.3) {
+        const dd = Math.sqrt(squared);
         // A bowl with a slightly raised rim.
         h += dd < 1 ? -(1 - dd * dd) * c.radius * 0.9 : (1.3 - dd) * c.radius * 0.6;
       }
@@ -106,6 +118,19 @@ export const paintRock = (size: number, seed: number, lighting: Lighting) => {
   const sinT = Math.sin(tilt);
   const step = 1 / scale;
 
+  // The surface's slope at a pixel comes from the heights of the pixels
+  // around it, so each height is kept for its neighbors to use. The grid is
+  // a pixel larger than the sprite on every side.
+  const across = size + 2;
+  const heights = new Float64Array(across * across).fill(NaN);
+  const heightAt = (px: number, py: number) => {
+    const i = (py + 1) * across + px + 1;
+    if (Number.isNaN(heights[i])) {
+      heights[i] = height((px + 0.5 - half) / scale, (half - py - 0.5) / scale);
+    }
+    return heights[i];
+  };
+
   for (let py = 0; py < size; py++) {
     for (let px = 0; px < size; px++) {
       // Rock space, y up, before the outline's tilt and squash.
@@ -113,18 +138,21 @@ export const paintRock = (size: number, seed: number, lighting: Lighting) => {
       const sy = (half - py - 0.5) / scale;
       const rx = sx * cosT + sy * sinT;
       const ry = (-sx * sinT + sy * cosT) / stretch;
-      const angle = Math.atan2(ry, rx);
-      const d = Math.hypot(rx, ry) / outline(angle);
+      const distance = Math.sqrt(rx * rx + ry * ry);
+      // Clear of the rock wherever its outline is.
+      if (distance >= 1.06 * maxOutline) continue;
+      const reach = outline(Math.atan2(ry, rx));
+      const d = distance / reach;
       if (d >= 1.06) continue;
 
       const z = Math.sqrt(Math.max(0, 1 - d * d));
       // The base ellipsoid's normal, roughened by the height field.
-      const gx = (height(sx + step, sy) - height(sx - step, sy)) / (2 * step);
-      const gy = (height(sx, sy + step) - height(sx, sy - step)) / (2 * step);
-      let nx = sx / outline(angle) - gx * 0.68;
-      let ny = sy / outline(angle) - gy * 0.68;
+      const gx = (heightAt(px + 1, py) - heightAt(px - 1, py)) / (2 * step);
+      const gy = (heightAt(px, py - 1) - heightAt(px, py + 1)) / (2 * step);
+      let nx = sx / reach - gx * 0.68;
+      let ny = sy / reach - gy * 0.68;
       let nz = z + 0.15;
-      const length = Math.hypot(nx, ny, nz);
+      const length = Math.sqrt(nx * nx + ny * ny + nz * nz);
       nx /= length;
       ny /= length;
       nz /= length;
@@ -142,10 +170,10 @@ export const paintRock = (size: number, seed: number, lighting: Lighting) => {
       const alpha = t * t * (3 - 2 * t);
 
       const i = (py * size + px) * 4;
-      image.data[i] = Math.sqrt(Math.min(1, r)) * 255;
-      image.data[i + 1] = Math.sqrt(Math.min(1, g)) * 255;
-      image.data[i + 2] = Math.sqrt(Math.min(1, b)) * 255;
-      image.data[i + 3] = alpha * 255;
+      data[i] = Math.sqrt(Math.min(1, r)) * 255;
+      data[i + 1] = Math.sqrt(Math.min(1, g)) * 255;
+      data[i + 2] = Math.sqrt(Math.min(1, b)) * 255;
+      data[i + 3] = alpha * 255;
     }
   }
   ctx.putImageData(image, 0, 0);

@@ -1,10 +1,8 @@
 <!--
   @component
   A titled list on the home page. On wide screens the title and description sit
-  in a left column beside the list. The divider shows the essay count when
-  the list is a collection of essays. At night a soft, dark backing sits
-  behind the whole list, so it stays readable where it passes over the
-  planet.
+  in a left column beside the list. At night a soft, dark backing sits behind
+  the whole list, so it stays readable where it passes over the planet.
 -->
 <script lang="ts">
   import type { Snippet } from "svelte";
@@ -12,26 +10,21 @@
   let {
     title,
     description,
-    count,
     children,
   }: {
     title: string;
     description?: string;
-    count?: number;
     children: Snippet;
   } = $props();
 </script>
 
 <section class="backing relative isolate w-full text-left">
-  <div class="mb-8 flex items-center gap-3 text-sm font-[450] text-ink/95">
+  <div class="mb-8 flex items-center gap-3">
     <span class="crystal" aria-hidden="true"></span>
     <span
       class="h-px grow bg-linear-to-r from-ink/40 to-ink/15"
       aria-hidden="true"
     ></span>
-    {#if count !== undefined}
-      <span>{count} {count === 1 ? "essay" : "essays"}</span>
-    {/if}
   </div>
   <div
     class="grid grid-cols-[16rem_minmax(0,1fr)] gap-x-12 gap-y-4 max-[860px]:grid-cols-1"

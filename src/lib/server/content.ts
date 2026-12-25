@@ -3,11 +3,9 @@ import { render } from "svelte/server";
 import { allGlobalNotes } from "../content/all-global-notes";
 import type { GlobalNoteSummary } from "../content/global-notes";
 import type { PageModule } from "../content/pages";
-import { findDateLineInHtml, hasTimeOfDay, parseDateText } from "../dates";
+import { dateSortKey, findDateLineInHtml, parseDateText } from "../dates";
 import { estimateReadingTime } from "../reading-time";
 import { excerpt, htmlToText } from "./html";
-
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 const pageModules = Object.fromEntries(
   Object.entries(
@@ -62,19 +60,6 @@ export const getAllPageSummaries = () =>
     .sort()
     .map((slug) => getPageSummary(slug)!);
 
-/**
- * The sort key for a note. Notes without a time of day sort as if they were
- * written at the end of that day, matching the order notes were originally
- * listed in.
- */
-const noteSortTimestamp = (date: string) => {
-  const timestamp = parseDateText(date);
-  if (timestamp === null) {
-    throw new Error(`Unparseable global note date: "${date}"`);
-  }
-  return hasTimeOfDay(date) ? timestamp : timestamp + DAY_MS - 1;
-};
-
 let notesCache: (GlobalNoteSummary & { html: string })[] | undefined;
 
 /** Every global note, newest first, with its rendered HTML. */
@@ -88,7 +73,7 @@ export const getGlobalNotes = () => {
         slug,
         anchor: module.metadata.anchor ?? slug,
         timestamp: parseDateText(module.metadata.date)!,
-        sortTimestamp: noteSortTimestamp(module.metadata.date),
+        sortTimestamp: dateSortKey(module.metadata.date),
         readingMinutes: estimateReadingTime(text),
         excerpt: excerpt(text),
         html,

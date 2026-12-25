@@ -50,6 +50,21 @@ export const hasTimeOfDay = (dateText: string) => {
   return Boolean(match?.[4]);
 };
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * The timestamp to sort a piece of writing by. Dates without a time of day
+ * sort as if they were written at the end of that day, matching the order
+ * global notes were originally listed in. Throws if the date can't be read.
+ */
+export const dateSortKey = (dateText: string) => {
+  const timestamp = parseDateText(dateText);
+  if (timestamp === null) {
+    throw new Error(`Unparseable date: "${dateText}"`);
+  }
+  return hasTimeOfDay(dateText) ? timestamp : timestamp + DAY_MS - 1;
+};
+
 const decodeBasicEntities = (text: string) =>
   text
     .replace(/&nbsp;/g, " ")
