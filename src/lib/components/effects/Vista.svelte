@@ -8,7 +8,10 @@
 -->
 <script lang="ts">
   import { onMount } from "svelte";
+  import { MediaQuery } from "svelte/reactivity";
+  import { scrollY } from "svelte/reactivity/window";
   import overlook from "#lib/assets/overlook.webp";
+  import elevator from "#lib/assets/elevator.webp";
   import { daylight, fixedDaylight } from "./daylight.ts";
   import { sceneTime } from "./scene-time.svelte.ts";
   import { onFrame, sceneClock } from "./frame-clock.ts";
@@ -26,22 +29,27 @@
   import VIEW from "./shaders/vista.frag.glsl?raw";
   import RINGS from "./shaders/vista-rings.frag.glsl?raw";
 
+  let { pathname }: { pathname: string } = $props();
+
   const HORIZON = 0.46;
-  const TOWER_X = 0.55;
-  const NARROW_TOWER_X = 0.24;
   const NARROW = 720;
   const WIND = 0.7;
   // Pixels of the photograph to each texel of wind, few enough for the
   // smallest ripples, about 12 pixels long.
   const BREEZE_TEXEL = 4;
   const RINGS_WIDTH = 0.18;
-  const RINGS_ABOVE_HORIZON = 0.1;
+  const RINGS_ABOVE_HORIZON = 0.075;
 
   let image: HTMLImageElement;
   let canvas: HTMLCanvasElement;
   let ringsCanvas: HTMLCanvasElement;
   let status = $state<"loading" | "ready" | "fallback">("loading");
-  let needleX = $state(TOWER_X);
+  let needleX = $state(0);
+  const stacked = new MediaQuery("(max-width: 860px)");
+  let introBottom = $state(0);
+  const clearHeight = $derived(
+    introBottom && Math.max(0, introBottom - (scrollY.current ?? 0)),
+  );
   const light = $derived(
     sceneTime.automatic ? daylight(sceneTime.now) : fixedDaylight(sceneTime.minutes),
   );
@@ -52,6 +60,28 @@
       251 + 4 * light.morning - 12 * light.evening,
     ].join(" "),
   );
+
+  // Let the lighter wash scroll away with the portrait or article title.
+  // Find the new boundary on each navigation, including between articles.
+  $effect(() => {
+    const home = pathname === "/";
+    if (home && !stacked.current) return;
+    // The reading time sticks to the viewport, so measure the first
+    // element after it instead. Watch the article for title reflows.
+    const boundary = document.querySelector(
+      home ? "[data-burst-origin]" : "article > .article-reading-time + *",
+    );
+    if (!boundary) return;
+    const observer = new ResizeObserver(() => {
+      const box = boundary.getBoundingClientRect();
+      introBottom = (home ? box.bottom : box.top) + window.scrollY;
+    });
+    observer.observe(boundary.closest("article") ?? boundary);
+    return () => {
+      observer.disconnect();
+      introBottom = 0;
+    };
+  });
 
   onMount(sceneTime.followClock);
   onMount(() => {
@@ -65,7 +95,7 @@
       { alpha: false },
       { extras: [LIGHT, BREEZE, SURFACE_FRAGMENT] },
     );
-    const rings = prepareFullscreenShader(ringsCanvas, RINGS, {
+    const rings = prepareFullscreenShader(ringsCanvas, NEEDLE + RINGS, {
       alpha: true,
       premultipliedAlpha: true,
     });
@@ -83,6 +113,7 @@
       gl.uniform2f(uniform("uResolution"), canvas.width, canvas.height);
       gl.uniform1f(uniform("uHorizon"), HORIZON);
       gl.uniform1f(uniform("uTowerX"), needleX);
+      gl.uniform2f(uniform("uLight"), light.morning, light.evening);
       gl.uniform1f(uniform("uTime"), time);
       gl.uniform1f(
         uniform("uPlanet"),
@@ -128,7 +159,11 @@
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       const scale = Math.min(dpr, Math.sqrt(1_600_000 / (width * height)));
       fit(canvas, width * scale, height * scale);
-      needleX = width < NARROW ? NARROW_TOWER_X : TOWER_X;
+      // Use the same left margin on every page. Keep the rings in view
+      // even when the page fills the screen.
+      const page = document.querySelector(".page")?.getBoundingClientRect();
+      const margin = page?.left ?? 0;
+      needleX = Math.max(margin, RINGS_WIDTH * height) / (2 * width);
       const ratio = width < NARROW ? Math.min(dpr, 1.5) : dpr;
       ringHeight = height * ratio;
       const left = Math.round(needleX * width - (RINGS_WIDTH * height) / 2);
@@ -155,7 +190,9 @@
 
     // Decode alongside shader compilation. The image itself remains the
     // fallback if the browser can't draw the WebGL scene.
-    const decode = image.decode().then(
+    const tower = new Image();
+    tower.src = elevator;
+    const decode = Promise.all([image.decode(), tower.decode()]).then(
       () => true,
       () => false,
     );
@@ -167,7 +204,8 @@
       lighting = pass(LIGHT);
       breeze = pass(BREEZE);
       const texture = gl.createTexture();
-      if (!lighting || !breeze || !texture) return "fail";
+      const structure = gl.createTexture();
+      if (!lighting || !breeze || !texture || !structure) return "fail";
       gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D, texture);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
@@ -182,6 +220,21 @@
       gl.activeTexture(gl.TEXTURE3);
       gl.bindTexture(gl.TEXTURE_2D, breeze.texture);
       gl.uniform1i(uniform("uBreeze"), 3);
+      // Premultiply before downsampling so fine cables keep their color.
+      gl.activeTexture(gl.TEXTURE4);
+      gl.bindTexture(gl.TEXTURE_2D, structure);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, tower);
+      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+      gl.generateMipmap(gl.TEXTURE_2D);
+      gl.texParameteri(
+        gl.TEXTURE_2D,
+        gl.TEXTURE_MIN_FILTER,
+        gl.LINEAR_MIPMAP_LINEAR,
+      );
+      gl.uniform1i(uniform("uElevator"), 4);
       relight();
     });
 
@@ -207,9 +260,9 @@
 
     return () => {
       setup.abort();
+      observer.disconnect();
       stopView?.();
       stopRings?.();
-      observer.disconnect();
       view.dispose();
       rings.dispose();
     };
@@ -220,6 +273,7 @@
   class="pointer-events-none fixed inset-x-0 top-0 z-0 h-lvh overflow-hidden transition-opacity duration-700 motion-reduce:transition-none"
   class:opacity-0={status === "loading"}
   style:--haze={haze}
+  style:--needle-x="{needleX * 100}%"
   aria-hidden="true"
 >
   <img
@@ -239,10 +293,15 @@
     bind:this={ringsCanvas}
     class="absolute top-0"
   ></canvas>
-  <div class="haze absolute inset-0"></div>
+  <div
+    class="haze absolute inset-0"
+    class:reading={pathname !== "/"}
+    class:intro={clearHeight > 0}
+    style:--intro-bottom="{clearHeight}px"
+  ></div>
+  <div class="header-haze absolute inset-x-0 top-0"></div>
   <div
     class="needle-haze absolute inset-0"
-    style:--needle-x="{needleX * 100}%"
     style:--horizon="{HORIZON * 100}%"
   ></div>
 </div>
@@ -270,36 +329,66 @@
     }
   }
 
-  /* The haze behind the writing: strongest across the page's column and
-     low on the screen, where the scene is darkest, and thinning gradually
-     toward the sides and the sky, so it has no edge. */
+  /* Fade the scene behind the writing where the rings reach into the
+     page. The homepage uses the full layout, articles a narrower column. */
   .haze {
-    background-color: rgb(var(--haze));
-    --across: linear-gradient(
+    --column: 31rem;
+    --mask: linear-gradient(
       90deg,
-      rgb(0 0 0 / 0.04),
-      rgb(0 0 0 / 0.34) calc(50% - 39rem),
-      rgb(0 0 0 / 0.89) calc(50% - 31rem),
-      #000 calc(50% - 26rem),
-      #000 calc(50% + 26rem),
-      rgb(0 0 0 / 0.89) calc(50% + 31rem),
-      rgb(0 0 0 / 0.34) calc(50% + 39rem),
-      rgb(0 0 0 / 0.04)
+      transparent calc(50% - var(--column) - 11rem),
+      #000 calc(50% - var(--column)),
+      #000 calc(50% + var(--column)),
+      transparent calc(50% + var(--column) + 11rem)
     );
-    --down: linear-gradient(
-      180deg,
-      rgb(0 0 0 / 0.44),
-      rgb(0 0 0 / 0.28) 29%,
-      rgb(0 0 0 / 0.51) 45%,
-      rgb(0 0 0 / 0.76) 50%,
-      rgb(0 0 0 / 0.86) 58%,
-      rgb(0 0 0 / 0.89) 74%,
-      rgb(0 0 0 / 0.79)
+    mask-image: var(--mask);
+    -webkit-mask-image: var(--mask);
+    /* Keep the open sky clear on the homepage. Only the part of the
+       tower that overlaps the text column needs the extra haze. */
+    background:
+      radial-gradient(
+        17lvh 36lvh at var(--needle-x) 22%,
+        rgb(var(--haze) / 0.7) 35%,
+        transparent
+      ),
+      linear-gradient(
+        rgb(var(--haze) / 0.44),
+        rgb(var(--haze) / 0.28) 29%,
+        rgb(var(--haze) / 0.51) 45%,
+        rgb(var(--haze) / 0.76) 50%,
+        rgb(var(--haze) / 0.86) 58%,
+        rgb(var(--haze) / 0.89) 74%,
+        rgb(var(--haze) / 0.79)
+      );
+  }
+
+  .haze.intro {
+    --fade: linear-gradient(
+      rgb(0 0 0 / 0.2) calc(var(--intro-bottom) - 9rem),
+      #000 var(--intro-bottom)
     );
-    mask-image: var(--across), var(--down);
+    mask-image: var(--mask), var(--fade);
     mask-composite: intersect;
-    -webkit-mask-image: var(--across), var(--down);
+    -webkit-mask-image: var(--mask), var(--fade);
     -webkit-mask-composite: source-in;
+  }
+
+  .haze.reading {
+    --column: 22rem;
+    background: linear-gradient(
+      rgb(var(--haze) / 0.8),
+      rgb(var(--haze) / 0.86) 45%,
+      rgb(var(--haze) / 0.89) 74%,
+      rgb(var(--haze) / 0.79)
+    );
+  }
+
+  /* The header extends beyond the reading column, across the mast. */
+  .header-haze {
+    height: 6rem;
+    background: linear-gradient(
+      rgb(var(--haze) / 0.55) 50%,
+      transparent
+    );
   }
 
   /* More of the same haze around the needle, from the top of the screen
@@ -307,7 +396,7 @@
      and feathered out well past them so it has no edge. It's sized by the
      screen's height, as the needle is. */
   .needle-haze {
-    opacity: 0.67;
+    opacity: 0.35;
     background: radial-gradient(
       20lvh calc(var(--horizon) * 0.88) at var(--needle-x)
         calc(var(--horizon) * 0.48),

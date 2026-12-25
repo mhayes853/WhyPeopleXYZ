@@ -10,21 +10,13 @@ uniform vec2 uFoot;
 // How many of this canvas's pixels make one screen height.
 uniform float uHeight;
 
-// Matching the needle in vista-needle.glsl.
-const float SCALE = 1.45;
 // Half-widths in needle units. The light spills just past the housings.
-const float RAIL = 0.00265;
-const float HALO = 0.006;
+const float RAIL = 0.00195;
+const float HALO = 0.005;
 const vec3 SUN = vec3(-0.55, 0.62, 0.56);
 const float TAU = 6.2831853;
-// How far above the rings the view is, in radians: a little, as for the
-// needle's deck and stations.
-const float ELEVATION = 0.18;
-
-// How wide the mast is at height `y`, as in vista-needle.glsl.
-float mastWidth(float y) {
-  return 0.0024 + 0.0058 * exp(-(y - 0.06) * 12.0);
-}
+// The rings are seen from just above the station decks.
+const float ELEVATION = 0.15;
 
 // The nearest point to `q` on one half of an ellipse with semi-axes
 // `axes`: the half above its long axis when `side` is 1, below when -1.
@@ -67,7 +59,7 @@ void ring(inout vec4 acc, vec2 d, float pixel, float height, float radius,
   // and the view's, plus its bobbing.
   float rim = HALO;
   if (abs(d.x) > radius + rim
-      || abs(d.y - height) > radius * sin(tilt + ELEVATION) + 0.006 + rim) return;
+      || abs(d.y - height) > radius * sin(tilt + ELEVATION) + 0.001 + rim) return;
   float turn = uTime * wobble + seed * TAU;
   // The ring's axis, leaning by `tilt` and turning around the mast, then
   // seen from a little above.
@@ -81,7 +73,7 @@ void ring(inout vec4 acc, vec2 d, float pixel, float height, float radius,
   vec2 w = vec2(-u.y, u.x) * sign(dot(v.xy, vec2(-u.y, u.x)) + 1e-6);
   vec2 axes = vec2(radius, radius * max(length(v.xy), 0.005));
 
-  vec2 c = vec2(0.0, height + 0.006 * sin(uTime * 0.35 + seed * 5.0));
+  vec2 c = vec2(0.0, height + 0.001 * sin(uTime * 0.35 + seed * 5.0));
   vec2 q = vec2(dot(d - c, u), dot(d - c, w));
   // Quick way out for points far from the ring.
   if (abs(q.x) > axes.x + rim || abs(q.y) > axes.y + rim) return;
@@ -89,14 +81,20 @@ void ring(inout vec4 acc, vec2 d, float pixel, float height, float radius,
   // distance. This keeps the middle of nearly edge-on rings intact.
   if (abs(length(q / axes) - 1.0) * axes.y > rim) return;
 
-  // The half of the ring nearer to us, then the far half, which the mast
-  // hides where it stands in front.
+  // The far arc can rise above the deck as the ring tilts. Taper the
+  // occlusion from the station rim to the narrow mast above it.
   for (int h = 0; h < 2; h++) {
     bool front = h == 0;
+    float visible = 1.0;
+    if (!front) {
+      float roof = smoothstep(0.003, 0.010, abs(d.y - height));
+      float extent = mix(radius * 0.6, 0.006, roof);
+      visible = smoothstep(extent - pixel, extent + pixel, abs(d.x));
+      if (visible == 0.0) continue;
+    }
     float side = (front ? 1.0 : -1.0) * (v.z >= 0.0 ? 1.0 : -1.0);
     vec2 hit = nearest(q, axes, side);
     if (hit.y >= HALO) continue;
-    if (!front && abs(d.x) < mastWidth(d.y)) continue;
     float theta = hit.x;
     vec3 point = cos(theta) * vec3(u, 0.0) + sin(theta) * v;
 
@@ -112,49 +110,66 @@ void ring(inout vec4 acc, vec2 d, float pixel, float height, float radius,
     // Round the rim toward the sun. The back arcs pick up more blue sky.
     float lit = dot(normalize(point + n * 0.4), normalize(SUN)) * 0.5 + 0.5;
     float bevel = dot(d - c - radius * point.xy, SUN.xy) / width;
-    vec3 metal = mix(vec3(0.28, 0.39, 0.6), vec3(1.0, 0.99, 0.96),
+    vec3 metal = mix(vec3(0.04, 0.10, 0.21), vec3(0.86, 0.90, 0.93),
       smoothstep(0.1, 0.86, lit + bevel * 0.5));
-    metal = mix(metal, vec3(0.19, 0.29, 0.51) + 0.26 * lit, joint);
+    metal = mix(metal, vec3(0.08, 0.12, 0.19) + 0.26 * lit, joint);
 
     // A white-blue pulse sweeps through the recessed strip. Each coupling
-    // has a small warm marker, distinct from the light running through it.
+    // has a red navigation light, distinct from the light running through it.
     float pulse = 0.5 + 0.5 * cos(TAU * (orbit * 2.0 + seed) - uTime * 1.4);
     pulse *= pulse;
     float strip = smoothstep(0.05, 0.12, segment) * (1.0 - smoothstep(0.64, 0.73, segment));
     float marker = 1.0 - smoothstep(0.012, 0.05, abs(segment - 0.8));
-    float channel = 1.0 - smoothstep(0.00055, 0.0017 + 0.5 * pixel, hit.y);
-    vec3 blue = mix(vec3(0.06, 0.38, 0.86), vec3(0.55, 1.0, 1.0), pulse);
-    vec3 amber = vec3(1.0, 0.66, 0.29);
+    float channel = 1.0 - smoothstep(0.0004, 0.0011 + 0.5 * pixel, hit.y);
+    vec3 blue = mix(vec3(0.03, 0.30, 0.59), vec3(0.32, 0.95, 1.0), pulse);
+    vec3 signalRed = vec3(1.0, 0.09, 0.03);
     vec3 color = mix(metal, blue, channel * strip);
-    color = mix(color, amber, channel * marker);
+    color = mix(color, signalRed, channel * marker);
     if (!front) color = mix(color, vec3(0.46, 0.58, 0.8), 0.42);
 
     // Composite the halo over the metal, then the sky. Keep RGB within
     // the combined alpha even where two glowing arcs meet edge on.
     float glow = (1.0 - smoothstep(0.0, HALO, hit.y)) * (strip * pulse + marker);
-    glow *= front ? 0.55 : 0.18;
-    vec3 light = mix(vec3(0.68, 1.0, 1.0), vec3(1.0, 0.88, 0.6), marker);
+    glow *= front ? 0.45 : 0.16;
+    vec3 light = mix(vec3(0.68, 1.0, 1.0), vec3(1.0, 0.18, 0.07), marker);
     float metalAlpha = band * (front ? 0.96 : 0.72) * (1.0 - glow);
     float alpha = metalAlpha + glow;
-    acc.rgb += (1.0 - acc.a) * (color * metalAlpha + light * glow);
-    acc.a += (1.0 - acc.a) * alpha;
+    float coverage = (1.0 - acc.a) * visible;
+    acc.rgb += coverage * (color * metalAlpha + light * glow);
+    acc.a += coverage * alpha;
   }
 }
 
+// A pair of counterbalanced lifts on the two outboard cables. The cars
+// disappear into the station housings as they pass through each deck.
+vec4 lift(vec2 d, float pixel) {
+  float side = sign(d.x);
+  float height = 0.185 + side * 0.09 * sin(0.11 * uTime);
+  vec2 q = abs(vec2(abs(d.x) - 0.018, d.y - height));
+  float edge = max(q.x - 0.0019, q.y - 0.0045 + 0.45 * q.x);
+  float station = min(abs(d.y - 0.151), min(abs(d.y - 0.095), abs(d.y - 0.276)));
+  float alpha = (1.0 - smoothstep(-pixel, pixel, edge)) * smoothstep(0.003, 0.006, station);
+  vec3 car = mix(vec3(0.12, 0.21, 0.32), vec3(0.84, 0.88, 0.92),
+    smoothstep(-0.001, 0.001, side * (0.018 - abs(d.x))));
+  car = mix(car, vec3(1.0, 0.45, 0.12), 1.0 - smoothstep(0.0, 0.0015, q.y));
+  return vec4(car * alpha, alpha);
+}
+
 void main() {
-  vec2 d = (gl_FragCoord.xy - uFoot) / uHeight;
-  d = vec2(d.x, d.y + 0.014) / SCALE;
+  vec2 d = needlePosition((gl_FragCoord.xy - uFoot) / uHeight);
   float pixel = 1.0 / (uHeight * SCALE);
   vec4 acc = vec4(0.0);
   // Most of the canvas is clear of every ring.
-  if (abs(d.x) > 0.052 + HALO || d.y < 0.079) {
+  if (abs(d.x) > 0.052 + HALO || d.y < 0.079 || d.y > 0.295) {
     gl_FragColor = acc;
     return;
   }
-  // From the top down, so higher rings pass in front of lower ones where
-  // they cross.
-  ring(acc, d, pixel, 0.305, 0.03, 0.38, 0.5, 0.45, 0.6);
-  ring(acc, d, pixel, 0.235, 0.042, 0.3, -0.32, -0.3, 0.2);
-  ring(acc, d, pixel, 0.112, 0.052, 0.22, 0.22, 0.2, 0.75);
+  // The three collars turn independently at the rendered station heights.
+  ring(acc, d, pixel, 0.276, 0.043, 0.10, 0.09, 0.15, 0.6);
+  ring(acc, d, pixel, 0.151, 0.052, 0.085, -0.07, -0.12, 0.2);
+  ring(acc, d, pixel, 0.095, 0.036, 0.08, 0.08, 0.1, 0.75);
+  if (abs(abs(d.x) - 0.018) < 0.002 + pixel) {
+    acc += (1.0 - acc.a) * lift(d, pixel);
+  }
   gl_FragColor = acc;
 }
