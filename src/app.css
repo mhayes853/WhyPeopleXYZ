@@ -492,17 +492,9 @@
     margin: 1.1em 0 2.25em;
   }
 
-  .article-reading-time.tracking {
-    position: sticky;
-    top: 0;
-    z-index: 20;
-    padding-top: 0.75rem;
-    margin-top: calc(1.1em - 0.75rem);
-    pointer-events: none;
-  }
-
-  html:has(.article-reading-time.tracking) {
-    scroll-padding-top: 4.5rem;
+  /* Keep headings and footnotes clear of the reading bar. */
+  html:has(.reading-bar) {
+    scroll-padding-top: 1.5rem;
   }
 
   .footnote-ref {
