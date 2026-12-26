@@ -151,12 +151,12 @@
     --color-line: rgb(30 45 90 / 0.16);
     --color-ink: #1d2335;
     --color-ink-strong: #0b0f1d;
-    --color-ink-muted: #434b63;
-    --color-ink-faint: #555e78;
-    --color-accent: #c8102e;
+    --color-ink-muted: #242c43;
+    --color-ink-faint: #343e56;
+    --color-accent: #91001c;
     --color-accent-soft: #b01f3c;
     --color-violet: #5b3fd0;
-    --color-link-hover: #8c0a20;
+    --color-link-hover: #670014;
     --color-quote: #2c3349;
     color-scheme: light;
   }
@@ -385,20 +385,6 @@
     margin-inline: auto;
     /* Long words and bare links break rather than widen the page. */
     overflow-wrap: break-word;
-  }
-
-  /* By day the writing passes over the city and the space needle. A faint
-     halo of the haze's color around each letter keeps the lines clear of
-     the busy detail behind them; over the pale sky it can't be seen. Code
-     blocks and anything kept dark go without it. */
-  [data-theme="light"] :where(article, .backing) {
-    text-shadow:
-      0 0 0.15em rgb(247 246 251 / 0.85),
-      0 0 0.6em rgb(247 246 251 / 0.6);
-  }
-
-  [data-theme="light"] :where(.code-block-shell, .theme-dark) {
-    text-shadow: none;
   }
 
   article p {

@@ -65,7 +65,7 @@
 <section
   class="relative z-10 mt-14 mb-36 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-20 text-left max-[860px]:mt-14 max-[860px]:mb-20 max-[860px]:grid-cols-1 max-[860px]:gap-y-20"
 >
-  <div class="max-w-[34rem] max-[860px]:order-2">
+  <div class="max-w-[34rem] max-[860px]:order-2" data-intro>
     <h1
       class="hero-name mt-0 text-[clamp(3rem,1.9rem+4.4vw,5.4rem)] leading-[0.95]"
     >
