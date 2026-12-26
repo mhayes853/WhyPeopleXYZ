@@ -1,5 +1,6 @@
 <script lang="ts">
   import PageHead from "#lib/components/PageHead.svelte";
+  import ReadingBar from "#lib/components/ReadingBar.svelte";
   import ReadingTime from "#lib/components/ReadingTime.svelte";
   import SiteHeader from "#lib/components/SiteHeader.svelte";
   import PlanetBackdrop from "#lib/components/effects/PlanetBackdrop.svelte";
@@ -24,6 +25,11 @@
 {#if theme.current === "dark"}
   <PlanetBackdrop layout="article" />
 {/if}
+
+<!-- Keyed so that it follows the new article when moving between notes. -->
+{#key data.note.slug}
+  <ReadingBar minutes={data.note.readingMinutes} />
+{/key}
 
 <SiteHeader links={navLinks(["about", "globalNotes"])} />
 

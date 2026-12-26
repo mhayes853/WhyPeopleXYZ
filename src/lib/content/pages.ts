@@ -13,8 +13,8 @@ export type PageMetadata = {
   /** Links shown under the logo at the top of the page. */
   nav: NavLinkName[];
   /**
-   * Whether the reading time also shows how far through the page the reader
-   * is. Defaults to `true`.
+   * Whether a line at the top of the screen shows how far through the page
+   * the reader is. Defaults to `true`.
    */
   progressBar?: boolean;
   /** Whether the planet rises beside the page by night. Defaults to `true`. */

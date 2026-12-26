@@ -36,3 +36,46 @@ export function readingProgress(
   if (remaining <= 1) return 1;
   return scrollY / (scrollY + remaining);
 }
+
+/** The reading time left at a point in the article, from 0 to 1. */
+export function minutesLeft(minutes: number, progress: number): string {
+  const left = Math.ceil(minutes * (1 - progress));
+  return left > 0 ? `${left} min left` : "Finished";
+}
+
+/** A stretch of the article between two points, from 0 to 1. */
+export type ReadingSection = {
+  /** The section's heading, or null for what comes before the first one. */
+  name: string | null;
+  start: number;
+  end: number;
+};
+
+/**
+ * Splits an article at its headings. `top` is the scroll position that
+ * brings a heading to the top of the screen, and `end` the one that brings
+ * the article's last line into view. Headings that can't reach the top
+ * before then, or only just do, don't get a section of their own, since
+ * it would be too small to see or point at.
+ */
+export function readingSections(
+  headings: { name: string; top: number }[],
+  end: number,
+): ReadingSection[] {
+  if (end <= 0) return [];
+  const starts: { name: string | null; start: number }[] = headings
+    .map(({ name, top }) => ({ name, start: Math.max(0, top / end) }))
+    .filter(({ start }) => start < 0.99);
+  if (starts[0]?.start !== 0) starts.unshift({ name: null, start: 0 });
+  return starts.map((section, i) => ({
+    ...section,
+    end: starts[i + 1]?.start ?? 1,
+  }));
+}
+
+/** How much of a section, from 0 to 1, comes before a point in the article. */
+export const shareRead = (
+  { start, end }: ReadingSection,
+  progress: number,
+): number =>
+  Math.max(0, Math.min(1, (progress - start) / (end - start || 1)));
