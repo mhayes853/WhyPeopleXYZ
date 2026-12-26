@@ -84,28 +84,28 @@
       they are polished. For more frequent and less polished stuff, see
       <a href="/global-notes">global notes</a>.
     </p>
-    <section class="mt-10" aria-labelledby="contact">
+    <section class="@container mt-10" aria-labelledby="contact">
       <h2
         id="contact"
         class="m-0 text-[1.3125rem] leading-[1.43] font-[560] tracking-[-0.025em]"
       >
         Contact
       </h2>
-      <p class="mt-2 mb-5 text-[0.85em] leading-relaxed text-ink/95">
+      <p class="my-2 text-[0.85em] leading-relaxed text-balance text-ink/95">
         Email and Twitter preferred, LinkedIn only if you really insist.
       </p>
       <ul
-        class="smoked-glass m-0 grid max-w-[26rem] list-none grid-cols-4 rounded-[1.3125rem] p-1 backdrop-blur-[17px] backdrop-saturate-[0.85]"
+        class="m-0 -ml-3 grid max-w-[19.375rem] list-none grid-cols-2 gap-x-1 p-0 @min-[29rem]:flex @min-[29rem]:max-w-none @min-[29rem]:gap-x-1.75"
       >
         {#each contacts as contact (contact.label)}
-          <li class="relative mb-0">
+          <li class="mb-0">
             <a
-              class="flex min-h-[4.5rem] flex-col items-center justify-center gap-2 rounded-[1.0625rem] text-[0.85rem] leading-tight font-[480] text-ink transition-colors duration-200 hover:bg-ink/[0.055] hover:text-link-hover focus-visible:bg-ink/[0.055] focus-visible:text-link-hover"
+              class="glass-highlight flex min-h-11 items-center gap-2 rounded-[0.875rem] px-3 text-base leading-tight text-ink transition-colors duration-200 hover:text-link-hover focus-visible:text-link-hover"
               href={contact.href}
               title={contact.title}
             >
               <span
-                class="size-[1.1875rem] shrink-0 bg-current opacity-90"
+                class="size-[1.0625rem] shrink-0 bg-current"
                 style:mask={mask(contact.icon)}
                 style:-webkit-mask={mask(contact.icon)}
                 aria-hidden="true"
@@ -131,23 +131,6 @@
 </div>
 
 <style>
-  .smoked-glass li + li::before {
-    content: "";
-    position: absolute;
-    inset: 27% auto 27% 0;
-    width: 1px;
-    background: var(--glass-line);
-    pointer-events: none;
-    transition: opacity 200ms ease;
-  }
-
-  /* The dividers either side of a highlighted link fade out, so the
-     highlight reads as one clean pill rather than a cell between bars. */
-  .smoked-glass li:is(:hover, :focus-within)::before,
-  .smoked-glass li:is(:hover, :focus-within) + li::before {
-    opacity: 0;
-  }
-
   .hero-name {
     /* The gradient fill only covers the element's box, and the tight leading
        would clip the tail of the "y", so pad the bottom to make room. */
