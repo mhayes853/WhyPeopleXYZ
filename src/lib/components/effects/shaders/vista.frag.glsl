@@ -7,6 +7,10 @@ uniform float uTowerX;
 uniform sampler2D uElevator;
 uniform vec2 uLight; // morning, evening
 uniform float uTime;
+uniform float uCloudTime;
+uniform float uTravel;
+uniform float uZoom;
+uniform float uNeedleScale;
 uniform float uHorizon;
 uniform float uPlanet;
 
@@ -14,7 +18,8 @@ uniform float uPlanet;
 // disappears into the sky, as does the whole disc near the horizon.
 vec3 daylightPlanet(vec3 sky, vec2 p, float aspect) {
   float radius = min(0.32, aspect * 0.36);
-  vec2 center = vec2(0.35 * aspect, 0.385 - radius);
+  // The distant planet rises a little more slowly than the skyline.
+  vec2 center = vec2(0.35 * aspect, 0.385 - radius + 0.01734 * uTravel);
   vec2 q = (p - center) / radius;
   float d2 = dot(q, q);
   float aa = 2.0 / (radius * uResolution.y);
@@ -32,7 +37,7 @@ vec3 daylightPlanet(vec3 sky, vec2 p, float aspect) {
 // Let the clouds travel slowly rightward. Two overlapping stretches
 // of their journey let the wind keep blowing across a finite picture.
 vec3 drift(vec2 uv) {
-  float phase = fract((uTime - 60.0) / 48.0);
+  float phase = fract(uCloudTime / 48.0);
   float wind = 0.095 * (1.0 - smoothstep(0.16, 0.43, uv.y));
   // Let the high clouds pass above the tree, pinning only the sky
   // near the canopy and the edges of the picture.
@@ -91,8 +96,10 @@ void main() {
   // Match the sea to the horizon. Crop on narrow displays, keeping
   // the same patch of open water behind the mast when it moves left.
   float span = min(1.0, aspect / (1.6 * 1.08));
-  float left = clamp(0.55 - uTowerX * span, 0.0, 1.0 - span);
-  vec2 uv = vec2(left + screen.x * span, 0.5 - p.y / 1.08);
+  float mast = 0.5 + (uTowerX - 0.5) / uNeedleScale;
+  float left = clamp(0.55 - mast * span, 0.0, 1.0 - span);
+  vec2 uv = vec2(left + 0.5 * span, 0.5)
+    + vec2((screen.x - 0.5) * span, -p.y / 1.08) / uZoom;
   float shimmer = 0.0;
   // Nothing grows above the crown of the tree.
   if (uWind > 0.0 && uv.y > 0.297) shimmer = breeze(uv);
@@ -101,11 +108,13 @@ void main() {
   color *= 1.0 + shimmer;
   // The disc never reaches the left half of the screen.
   if (view.a > 0.0 && p.x > -0.02 * aspect && p.y > 0.035) {
-    vec3 planet = daylightPlanet(vec3(0.0), p, aspect);
+    vec2 sky = p - vec2(0.0, 0.026 * (1.0 - uTravel));
+    vec3 planet = daylightPlanet(vec3(0.0), sky, aspect);
     color += (1.0 - color) * min(1.82 * planet, vec3(1.0)) * view.a * uPlanet;
   }
 
-  vec2 d = needlePosition(vec2(p.x - tower, p.y));
+  vec2 local = vec2(p.x - tower, p.y) / uNeedleScale;
+  vec2 d = needlePosition(local);
   // Sample before branching so mip selection stays continuous across
   // transparent edges. The render spans 360 units, 346 above the piers.
   vec2 st = vec2(0.5, 0.0) + vec2(d.x, 0.346 - d.y) / 0.36;
@@ -119,7 +128,7 @@ void main() {
     // Let the photograph show through the lower trusses, losing the
     // wide outer supports first and the entire platform at the skyline.
     float haze = 0.038 * smoothstep(0.028, 0.1, abs(d.x));
-    float visibility = 0.93 * smoothstep(0.0, 0.096, p.y - haze);
+    float visibility = 0.93 * smoothstep(0.0, 0.096, local.y - haze);
     color += (steel.rgb - color * steel.a) * visibility;
   }
   gl_FragColor = vec4(color, 1.0);

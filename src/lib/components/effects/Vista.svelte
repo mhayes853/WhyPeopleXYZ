@@ -13,6 +13,7 @@
   import overlook from "#lib/assets/overlook.webp";
   import elevator from "#lib/assets/elevator.webp";
   import { daylight, fixedDaylight } from "./daylight.ts";
+  import { cloudClock, vistaCamera } from "./vista.ts";
   import { sceneTime } from "./scene-time.svelte.ts";
   import { onFrame, sceneClock } from "./frame-clock.ts";
   import { fit, prepareFullscreenShader, type Pass } from "./gl.ts";
@@ -31,7 +32,6 @@
 
   let { pathname }: { pathname: string } = $props();
 
-  const HORIZON = 0.46;
   const NARROW = 720;
   const WIND = 0.7;
   // Pixels of the photograph to each texel of wind, few enough for the
@@ -44,7 +44,7 @@
   let canvas: HTMLCanvasElement;
   let ringsCanvas: HTMLCanvasElement;
   let status = $state<"loading" | "ready" | "fallback">("loading");
-  let needleX = $state(0);
+  let camera = $state.raw(vistaCamera(0, 1, 1, 0));
   const stacked = new MediaQuery("(max-width: 860px)");
   let introBottom = $state(0);
   const clearHeight = $derived(
@@ -102,17 +102,41 @@
     let lighting: Pass | null = null;
     let breeze: Pass | null = null;
 
+    const clouds = cloudClock();
+    let cloudTime = 0;
+    let drawnScroll = 0;
+    let drawnPath = pathname;
+    let width = 1;
+    let height = 1;
+    let pageHeight = 1;
+    let mast = 0;
+    let lastBreeze = -Infinity;
+
+    const placeCamera = () => {
+      drawnScroll = reducedMotion ? 0 : window.scrollY;
+      camera = vistaCamera(drawnScroll, height, pageHeight, mast);
+    };
+
     const drawView = () => {
       const { gl, uniform, draw } = view.shader!;
       const time = seconds();
-      breeze!.render(
-        Math.ceil(image.naturalWidth / BREEZE_TEXEL),
-        Math.ceil(image.naturalHeight / BREEZE_TEXEL),
-        (uniform) => gl.uniform1f(uniform("uTime"), time),
-      );
+      // Scrolling needs a frame for each new position. The leaves can
+      // still move at their usual ten frames a second.
+      if (time - lastBreeze >= 0.09) {
+        breeze!.render(
+          Math.ceil(image.naturalWidth / BREEZE_TEXEL),
+          Math.ceil(image.naturalHeight / BREEZE_TEXEL),
+          (uniform) => gl.uniform1f(uniform("uTime"), time),
+        );
+        lastBreeze = time;
+      }
       gl.uniform2f(uniform("uResolution"), canvas.width, canvas.height);
-      gl.uniform1f(uniform("uHorizon"), HORIZON);
-      gl.uniform1f(uniform("uTowerX"), needleX);
+      gl.uniform1f(uniform("uHorizon"), camera.horizon);
+      gl.uniform1f(uniform("uTowerX"), camera.needleX);
+      gl.uniform1f(uniform("uNeedleScale"), camera.needleScale);
+      gl.uniform1f(uniform("uZoom"), camera.zoom);
+      gl.uniform1f(uniform("uTravel"), camera.travel);
+      gl.uniform1f(uniform("uCloudTime"), cloudTime);
       gl.uniform2f(uniform("uLight"), light.morning, light.evening);
       gl.uniform1f(uniform("uTime"), time);
       gl.uniform1f(
@@ -141,19 +165,26 @@
       if (status === "ready") relight();
     });
 
-    let ringHeight = 1;
-    let foot = { x: 0, y: 0 };
+    let ratio = 1;
+    let left = 0;
+    let ringCamera: typeof camera;
     const drawRings = () => {
       if (!rings.shader) return;
+      ringCamera = camera;
       const { gl, uniform, draw } = rings.shader;
       gl.uniform1f(uniform("uTime"), seconds());
-      gl.uniform2f(uniform("uFoot"), foot.x, foot.y);
-      gl.uniform1f(uniform("uHeight"), ringHeight);
+      gl.uniform2f(
+        uniform("uFoot"),
+        (camera.needleX * width - left) * ratio,
+        ringsCanvas.height - camera.horizon * height * ratio,
+      );
+      gl.uniform1f(uniform("uHeight"), height * ratio * camera.needleScale);
       draw();
     };
 
+    const page = document.querySelector(".page");
     const resize = () => {
-      const { width, height } = canvas.getBoundingClientRect();
+      ({ width, height } = canvas.getBoundingClientRect());
       // The landscape has about 1.6 megapixels of detail. Give narrow
       // screens extra resolution without scaling up a large monitor.
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -161,24 +192,25 @@
       fit(canvas, width * scale, height * scale);
       // Use the same left margin on every page. Keep the rings in view
       // even when the page fills the screen.
-      const page = document.querySelector(".page")?.getBoundingClientRect();
-      const margin = page?.left ?? 0;
-      needleX = Math.max(margin, RINGS_WIDTH * height) / (2 * width);
-      const ratio = width < NARROW ? Math.min(dpr, 1.5) : dpr;
-      ringHeight = height * ratio;
-      const left = Math.round(needleX * width - (RINGS_WIDTH * height) / 2);
+      const box = page?.getBoundingClientRect();
+      pageHeight = box?.height ?? height;
+      mast = Math.max(box?.left ?? 0, RINGS_WIDTH * height) / (2 * width);
+      placeCamera();
+      // Size the small canvas once for the whole trip. The leftmost
+      // ring is at the top of the page, the rightmost at the bottom.
+      const top = vistaCamera(0, height, pageHeight, mast);
+      const bottom = vistaCamera(pageHeight - height, height, pageHeight, mast);
+      const travel = (bottom.needleX - top.needleX) * width;
+      ratio = width < NARROW ? Math.min(dpr, 1.5) : dpr;
+      left = Math.round(mast * width - (RINGS_WIDTH * height) / 2);
       fit(
         ringsCanvas,
-        RINGS_WIDTH * ringHeight,
-        (HORIZON - RINGS_ABOVE_HORIZON) * ringHeight,
+        (RINGS_WIDTH * height + travel) * ratio,
+        (top.horizon - RINGS_ABOVE_HORIZON) * height * ratio,
       );
       ringsCanvas.style.left = `${left}px`;
       ringsCanvas.style.width = `${ringsCanvas.width / ratio}px`;
       ringsCanvas.style.height = `${ringsCanvas.height / ratio}px`;
-      foot = {
-        x: (needleX * width - left) * ratio,
-        y: ringsCanvas.height - HORIZON * ringHeight,
-      };
       if (status === "ready") {
         drawView();
         drawRings();
@@ -187,6 +219,7 @@
     resize();
     const observer = new ResizeObserver(resize);
     observer.observe(canvas);
+    if (page) observer.observe(page);
 
     // Decode alongside shader compilation. The image itself remains the
     // fallback if the browser can't draw the WebGL scene.
@@ -251,10 +284,27 @@
         return;
       }
       status = "ready";
-      if (!reducedMotion) stopView = onFrame(drawView, 2);
+      if (!reducedMotion) {
+        stopView = onFrame(
+          (now) => {
+            // A restored position on navigation isn't a gust of wind.
+            const delta =
+              pathname === drawnPath ? window.scrollY - drawnScroll : 0;
+            drawnPath = pathname;
+            cloudTime = clouds(now, delta / height);
+            if (window.scrollY !== drawnScroll) placeCamera();
+            drawView();
+          },
+          () => (window.scrollY !== drawnScroll ? 0 : 2),
+        );
+      }
       if (!(await ringsReady) || signal.aborted) return;
       drawRings();
-      if (!reducedMotion) stopRings = onFrame(drawRings, 1);
+      if (!reducedMotion) {
+        // The view runs first. Follow every camera change on the same
+        // frame, then go back to the rings' usual 20 Hz.
+        stopRings = onFrame(drawRings, () => (ringCamera !== camera ? 0 : 1));
+      }
     };
     holdUntil(start());
 
@@ -273,7 +323,7 @@
   class="pointer-events-none fixed inset-x-0 top-0 z-0 h-lvh overflow-hidden transition-opacity duration-700 motion-reduce:transition-none"
   class:opacity-0={status === "loading"}
   style:--haze={haze}
-  style:--needle-x="{needleX * 100}%"
+  style:--needle-x="{camera.needleX * 100}%"
   aria-hidden="true"
 >
   <img
@@ -302,7 +352,7 @@
   <div class="header-haze absolute inset-x-0 top-0"></div>
   <div
     class="needle-haze absolute inset-0"
-    style:--horizon="{HORIZON * 100}%"
+    style:--horizon="{camera.horizon * 100}%"
   ></div>
 </div>
 
