@@ -8,7 +8,6 @@
 -->
 <script lang="ts">
   import { onMount } from "svelte";
-  import { MediaQuery } from "svelte/reactivity";
   import { scrollY } from "svelte/reactivity/window";
   import overlook from "#lib/assets/overlook.webp";
   import elevator from "#lib/assets/elevator.webp";
@@ -44,42 +43,36 @@
   let canvas: HTMLCanvasElement;
   let ringsCanvas: HTMLCanvasElement;
   let status = $state<"loading" | "ready" | "fallback">("loading");
-  let camera = $state.raw(vistaCamera(0, 1, 1, 0));
-  const stacked = new MediaQuery("(max-width: 860px)");
-  let introBottom = $state(0);
-  const clearHeight = $derived(
-    introBottom && Math.max(0, introBottom - (scrollY.current ?? 0)),
-  );
+  let intro = $state.raw<{ top: number; end: number; timeline: number }>();
+  // Only the offset changes during a scroll. Stop updating the mask
+  // altogether once the timeline fills the viewport.
+  const offset = $derived(intro && Math.min(scrollY.current ?? 0, intro.timeline));
   const light = $derived(
     sceneTime.automatic ? daylight(sceneTime.now) : fixedDaylight(sceneTime.minutes),
   );
-  const haze = $derived(
-    [
-      247 - 2 * light.morning + 8 * light.evening,
-      246 + light.morning + light.evening,
-      251 + 4 * light.morning - 12 * light.evening,
-    ].join(" "),
-  );
 
-  // Let the lighter wash scroll away with the portrait or article title.
-  // Find the new boundary on each navigation, including between articles.
+  // The homepage starts with writing beside (or below) the portrait.
+  // As it scrolls out, open up the soft focus to the whole timeline.
   $effect(() => {
-    const home = pathname === "/";
-    if (home && !stacked.current) return;
-    // The reading time sticks to the viewport, so measure the first
-    // element after it instead. Watch the article for title reflows.
-    const boundary = document.querySelector(
-      home ? "[data-burst-origin]" : "article > .article-reading-time + *",
-    );
-    if (!boundary) return;
+    if (pathname !== "/") return;
+    const copy = document.querySelector("[data-intro]");
+    const timeline = document.querySelector(".timeline");
+    if (!copy || !timeline) return;
     const observer = new ResizeObserver(() => {
-      const box = boundary.getBoundingClientRect();
-      introBottom = (home ? box.bottom : box.top) + window.scrollY;
+      const box = copy.getBoundingClientRect();
+      intro = {
+        top: box.top + window.scrollY,
+        // The filter and the page share a center, but not a width.
+        end: box.right - canvas.clientWidth / 2,
+        timeline: timeline.getBoundingClientRect().top + window.scrollY,
+      };
     });
-    observer.observe(boundary.closest("article") ?? boundary);
+    observer.observe(copy);
+    // Once the page hits its max width, only its position changes.
+    observer.observe(canvas);
     return () => {
       observer.disconnect();
-      introBottom = 0;
+      intro = undefined;
     };
   });
 
@@ -89,11 +82,13 @@
     const { signal } = setup;
     const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
     const seconds = sceneClock(60, reducedMotion);
+    const extras = [LIGHT, SURFACE_FRAGMENT];
+    if (!reducedMotion) extras.push(BREEZE);
     const view = prepareFullscreenShader(
       canvas,
       PLANET_COLOR + NEEDLE + VIEW,
       { alpha: false },
-      { extras: [LIGHT, BREEZE, SURFACE_FRAGMENT] },
+      { extras },
     );
     const rings = prepareFullscreenShader(ringsCanvas, NEEDLE + RINGS, {
       alpha: true,
@@ -111,38 +106,40 @@
     let pageHeight = 1;
     let mast = 0;
     let lastBreeze = -Infinity;
+    let camera: ReturnType<typeof vistaCamera>;
 
     const placeCamera = () => {
       drawnScroll = reducedMotion ? 0 : window.scrollY;
       camera = vistaCamera(drawnScroll, height, pageHeight, mast);
     };
 
+    let viewCamera: typeof camera;
     const drawView = () => {
       const { gl, uniform, draw } = view.shader!;
       const time = seconds();
       // Scrolling needs a frame for each new position. The leaves can
       // still move at their usual ten frames a second.
-      if (time - lastBreeze >= 0.09) {
-        breeze!.render(
+      if (breeze && time - lastBreeze >= 0.09) {
+        breeze.render(
           Math.ceil(image.naturalWidth / BREEZE_TEXEL),
           Math.ceil(image.naturalHeight / BREEZE_TEXEL),
           (uniform) => gl.uniform1f(uniform("uTime"), time),
         );
         lastBreeze = time;
       }
-      gl.uniform2f(uniform("uResolution"), canvas.width, canvas.height);
-      gl.uniform1f(uniform("uHorizon"), camera.horizon);
-      gl.uniform1f(uniform("uTowerX"), camera.needleX);
-      gl.uniform1f(uniform("uNeedleScale"), camera.needleScale);
-      gl.uniform1f(uniform("uZoom"), camera.zoom);
-      gl.uniform1f(uniform("uTravel"), camera.travel);
+      // The camera changes only on scroll or resize. Between those
+      // frames the two canvases only need their clocks updated.
+      if (viewCamera !== camera) {
+        viewCamera = camera;
+        gl.uniform2f(uniform("uResolution"), canvas.width, canvas.height);
+        gl.uniform1f(uniform("uHorizon"), camera.horizon);
+        gl.uniform1f(uniform("uTowerX"), camera.needleX);
+        gl.uniform1f(uniform("uNeedleScale"), camera.needleScale);
+        gl.uniform1f(uniform("uZoom"), camera.zoom);
+        gl.uniform1f(uniform("uTravel"), camera.travel);
+      }
       gl.uniform1f(uniform("uCloudTime"), cloudTime);
-      gl.uniform2f(uniform("uLight"), light.morning, light.evening);
       gl.uniform1f(uniform("uTime"), time);
-      gl.uniform1f(
-        uniform("uPlanet"),
-        0.75 - 0.07 * light.morning - 0.18 * light.evening,
-      );
       draw();
     };
 
@@ -153,11 +150,16 @@
       if (painted?.morning === light.morning && painted.evening === light.evening) {
         return;
       }
-      const { gl } = view.shader!;
+      const { gl, uniform } = view.shader!;
       lighting!.render(image.naturalWidth, image.naturalHeight, (uniform) => {
         gl.uniform1i(uniform("uOverlook"), 0);
         gl.uniform2f(uniform("uLight"), light.morning, light.evening);
       });
+      gl.uniform2f(uniform("uLight"), light.morning, light.evening);
+      gl.uniform1f(
+        uniform("uPlanet"),
+        0.75 - 0.07 * light.morning - 0.18 * light.evening,
+      );
       painted = light;
       drawView();
     };
@@ -170,15 +172,17 @@
     let ringCamera: typeof camera;
     const drawRings = () => {
       if (!rings.shader) return;
-      ringCamera = camera;
       const { gl, uniform, draw } = rings.shader;
+      if (ringCamera !== camera) {
+        ringCamera = camera;
+        gl.uniform2f(
+          uniform("uFoot"),
+          (camera.needleX * width - left) * ratio,
+          ringsCanvas.height - camera.horizon * height * ratio,
+        );
+        gl.uniform1f(uniform("uHeight"), height * ratio * camera.needleScale);
+      }
       gl.uniform1f(uniform("uTime"), seconds());
-      gl.uniform2f(
-        uniform("uFoot"),
-        (camera.needleX * width - left) * ratio,
-        ringsCanvas.height - camera.horizon * height * ratio,
-      );
-      gl.uniform1f(uniform("uHeight"), height * ratio * camera.needleScale);
       draw();
     };
 
@@ -235,10 +239,9 @@
     const upload = alone(() => {
       const { gl, uniform, pass } = view.shader!;
       lighting = pass(LIGHT);
-      breeze = pass(BREEZE);
       const texture = gl.createTexture();
       const structure = gl.createTexture();
-      if (!lighting || !breeze || !texture || !structure) return "fail";
+      if (!lighting || !texture || !structure) return "fail";
       gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D, texture);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
@@ -250,9 +253,14 @@
       gl.activeTexture(gl.TEXTURE1);
       gl.bindTexture(gl.TEXTURE_2D, lighting.texture);
       gl.uniform1i(uniform("uView"), 1);
-      gl.activeTexture(gl.TEXTURE3);
-      gl.bindTexture(gl.TEXTURE_2D, breeze.texture);
-      gl.uniform1i(uniform("uBreeze"), 3);
+      // With zero wind the shader never samples the breeze texture.
+      if (!reducedMotion) {
+        breeze = pass(BREEZE);
+        if (!breeze) return "fail";
+        gl.activeTexture(gl.TEXTURE3);
+        gl.bindTexture(gl.TEXTURE_2D, breeze.texture);
+        gl.uniform1i(uniform("uBreeze"), 3);
+      }
       // Premultiply before downsampling so fine cables keep their color.
       gl.activeTexture(gl.TEXTURE4);
       gl.bindTexture(gl.TEXTURE_2D, structure);
@@ -322,8 +330,6 @@
 <div
   class="pointer-events-none fixed inset-x-0 top-0 z-0 h-lvh overflow-hidden transition-opacity duration-700 motion-reduce:transition-none"
   class:opacity-0={status === "loading"}
-  style:--haze={haze}
-  style:--needle-x="{camera.needleX * 100}%"
   aria-hidden="true"
 >
   <img
@@ -344,15 +350,13 @@
     class="absolute top-0"
   ></canvas>
   <div
-    class="haze absolute inset-0"
+    class="focus absolute inset-0"
     class:reading={pathname !== "/"}
-    class:intro={clearHeight > 0}
-    style:--intro-bottom="{clearHeight}px"
-  ></div>
-  <div class="header-haze absolute inset-x-0 top-0"></div>
-  <div
-    class="needle-haze absolute inset-0"
-    style:--horizon="{camera.horizon * 100}%"
+    class:intro={intro && offset !== intro.timeline}
+    style:--intro-top={intro && `${intro.top}px`}
+    style:--intro-end={intro && `${intro.end}px`}
+    style:--timeline-top={intro && `${intro.timeline}px`}
+    style:--offset={offset !== undefined ? `${offset}px` : null}
   ></div>
 </div>
 
@@ -379,83 +383,85 @@
     }
   }
 
-  /* Fade the scene behind the writing where the rings reach into the
-     page. The homepage uses the full layout, articles a narrower column. */
-  .haze {
+  /* Filter the scene as a whole, including the rings and the still-image
+     fallback. Lift the shadows after blurring so dark ink stays legible
+     even over the trees at dusk. Leave the view sharp in the margins. */
+  .focus {
     --column: 31rem;
-    --mask: linear-gradient(
+    /* Keep the filter surface inside the mask's outer edges, even
+       when the monitor is much wider than the page. */
+    --edge: calc(var(--column) + 12rem);
+    max-width: calc(2 * var(--edge));
+    margin-inline: auto;
+    --across: linear-gradient(
       90deg,
-      transparent calc(50% - var(--column) - 11rem),
+      transparent calc(50% - var(--edge)),
       #000 calc(50% - var(--column)),
       #000 calc(50% + var(--column)),
-      transparent calc(50% + var(--column) + 11rem)
+      transparent calc(50% + var(--edge))
     );
-    mask-image: var(--mask);
-    -webkit-mask-image: var(--mask);
-    /* Keep the open sky clear on the homepage. Only the part of the
-       tower that overlaps the text column needs the extra haze. */
-    background:
-      radial-gradient(
-        17lvh 36lvh at var(--needle-x) 22%,
-        rgb(var(--haze) / 0.7) 35%,
-        transparent
-      ),
-      linear-gradient(
-        rgb(var(--haze) / 0.44),
-        rgb(var(--haze) / 0.28) 29%,
-        rgb(var(--haze) / 0.51) 45%,
-        rgb(var(--haze) / 0.76) 50%,
-        rgb(var(--haze) / 0.86) 58%,
-        rgb(var(--haze) / 0.89) 74%,
-        rgb(var(--haze) / 0.79)
-      );
-  }
-
-  .haze.intro {
-    --fade: linear-gradient(
-      rgb(0 0 0 / 0.2) calc(var(--intro-bottom) - 9rem),
-      #000 var(--intro-bottom)
-    );
-    mask-image: var(--mask), var(--fade);
+    --sky: linear-gradient(rgb(0 0 0 / 0.84) 20%, #000 44%);
+    /* Map black to about 61% and white to 100%, keeping the pale
+       colors near the horizon instead of clipping them to white. */
+    --lens: blur(16px) saturate(1.35) contrast(0.24) brightness(1.61);
+    -webkit-backdrop-filter: var(--lens);
+    backdrop-filter: var(--lens);
+    mask-image: var(--across), var(--sky);
     mask-composite: intersect;
-    -webkit-mask-image: var(--mask), var(--fade);
-    -webkit-mask-composite: source-in;
   }
 
-  .haze.reading {
+  .focus.reading {
     --column: 22rem;
-    background: linear-gradient(
-      rgb(var(--haze) / 0.8),
-      rgb(var(--haze) / 0.86) 45%,
-      rgb(var(--haze) / 0.89) 74%,
-      rgb(var(--haze) / 0.79)
-    );
   }
 
-  /* The header extends beyond the reading column, across the mast. */
-  .header-haze {
-    height: 6rem;
-    background: linear-gradient(
-      rgb(var(--haze) / 0.55) 50%,
-      transparent
-    );
+  @media (max-width: 44rem) {
+    /* Even the narrower article mask is solid across the screen. */
+    .focus {
+      mask-image: var(--sky);
+    }
   }
 
-  /* More of the same haze around the needle, from the top of the screen
-     down to its deck at the horizon: thickest over the mast and rings,
-     and feathered out well past them so it has no edge. It's sized by the
-     screen's height, as the needle is. */
-  .needle-haze {
-    opacity: 0.35;
-    background: radial-gradient(
-      20lvh calc(var(--horizon) * 0.88) at var(--needle-x)
-        calc(var(--horizon) * 0.48),
-      rgb(var(--haze) / 0.46),
-      rgb(var(--haze) / 0.42) 30%,
-      rgb(var(--haze) / 0.3) 52%,
-      rgb(var(--haze) / 0.14) 74%,
-      rgb(var(--haze) / 0.04) 90%,
-      transparent
+  .focus.intro {
+    --top: calc(var(--intro-top) - var(--offset));
+    --right: calc(50% + var(--intro-end));
+    --timeline-y: calc(var(--timeline-top) - var(--offset));
+    /* The name can take more detail than the body copy. Let the clouds
+       show through here, then soften them as the text moves up. */
+    --sky: linear-gradient(
+      rgb(0 0 0 / 0.52) min(var(--top), 12%),
+      rgb(0 0 0 / 0.84) clamp(20%, var(--top) + 11rem, 31%),
+      #000 44%
     );
+    --copy: linear-gradient(
+      90deg,
+      #000 var(--right),
+      transparent calc(var(--right) + 13rem)
+    );
+    --timeline: linear-gradient(
+      transparent calc(var(--timeline-y) - 8rem),
+      #000 var(--timeline-y)
+    );
+    /* Soften the union of the narrow intro and the wide timeline. */
+    mask-image: var(--across), var(--sky), var(--copy), var(--timeline);
+    mask-composite: intersect, intersect, add;
+  }
+
+  @media (max-width: 860px) {
+    .focus.intro {
+      /* The portrait takes the whole row above the writing. */
+      mask-image:
+        var(--sky),
+        linear-gradient(
+          transparent calc(var(--top) - 6rem),
+          #000 var(--top)
+        );
+      mask-composite: intersect;
+    }
+  }
+
+  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    .focus {
+      background: rgb(233 240 248 / 0.8);
+    }
   }
 </style>

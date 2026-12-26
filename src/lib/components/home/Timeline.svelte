@@ -219,15 +219,8 @@
     }
   }
 
-  /* The daytime sky is pale, and dark ink already reads on it. A faint halo
-     keeps the letters clear of the city; it's a single small one, since
-     blurring wide ones behind all this text shows when scrolling. */
   :global([data-theme="light"]) .wash {
     display: none;
-  }
-
-  :global([data-theme="light"]) .timeline {
-    text-shadow: 0 0 0.25em rgb(247 246 251 / 0.9);
   }
 
   .month {
