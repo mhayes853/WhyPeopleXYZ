@@ -6,7 +6,7 @@
   export const metadata: PageMetadata = {
     title: "Protocols and Possibility",
     description: "Protocol size determines possibility, and possibilities are a good thing.",
-    nav: ["home", "about", "globalNotes"],
+    nav: ["home", "about"],
   };
 </script>
 

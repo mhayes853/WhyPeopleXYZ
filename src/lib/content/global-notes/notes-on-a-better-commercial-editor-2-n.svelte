@@ -40,7 +40,7 @@
 <p>
   However, I still don’t think any existing solutions are approaching
   the mark for what is actually needed. From the
-  <a href="https://whypeople.xyz/global-notes#notes-on-a-better-commercial-editor-1-n-">first note</a>
+  <a href="https://whypeople.xyz/global-notes/notes-on-a-better-commercial-editor-1-n">first note</a>
   in this series, the “collaborative programmable whiteboard-like space
   approach” with arrows to represent relationships is still something I
   think could be a step in this dirction if it was able to be a

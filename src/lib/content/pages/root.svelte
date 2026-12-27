@@ -5,7 +5,7 @@
   export const metadata: PageMetadata = {
     title: "The Root",
     description: "A formal declaration of my insanity (AKA my motivations for wanting to write about my work).",
-    nav: ["home", "about", "globalNotes"],
+    nav: ["home", "about"],
   };
 </script>
 

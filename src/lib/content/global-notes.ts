@@ -12,9 +12,10 @@ export type GlobalNoteMetadata = {
    */
   date: string;
   /**
-   * The id of the note's heading on the `/global-notes` page. Defaults to the
+   * The id of the note's entry in the home page's timeline. Defaults to the
    * file name. Only set for older notes whose anchor predates their file name,
-   * so that existing `/global-notes#<anchor>` links keep working.
+   * so that existing `/global-notes#<anchor>` links, which redirect to the
+   * home page, keep working.
    */
   anchor?: string;
 };

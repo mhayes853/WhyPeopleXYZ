@@ -5,7 +5,7 @@
   export const metadata: PageMetadata = {
     title: "Processes are Central to Programming",
     description: "Why Rob Pike's perspective is flawed.",
-    nav: ["home", "about", "globalNotes"],
+    nav: ["home", "about"],
   };
 </script>
 
