@@ -6,7 +6,7 @@
   export const metadata: PageMetadata = {
     title: "Swift Cactus, an Alternative to Foundation Models",
     description: "More model choice, works on any OS version, on any Apple Device.",
-    nav: ["home", "about", "globalNotes"],
+    nav: ["home", "about"],
   };
 </script>
 

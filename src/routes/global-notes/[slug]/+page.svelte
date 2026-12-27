@@ -31,7 +31,7 @@
   <ReadingBar minutes={data.note.readingMinutes} />
 {/key}
 
-<SiteHeader links={navLinks(["about", "globalNotes"])} />
+<SiteHeader links={navLinks(["about"])} />
 
 <article>
   <h1 class="title">{data.note.title}</h1>

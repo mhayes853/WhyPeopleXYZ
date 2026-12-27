@@ -6,7 +6,7 @@
   export const metadata: PageMetadata = {
     title: "About",
     description: "",
-    nav: ["home", "about", "globalNotes"],
+    nav: ["home", "about"],
     progressBar: false,
     // The crystal's scene is this page's night sky.
     planet: false,

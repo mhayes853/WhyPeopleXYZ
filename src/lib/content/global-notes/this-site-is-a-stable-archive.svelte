@@ -12,7 +12,7 @@
   LinkedIn in exchange for putting my thoughts/work this site. Now I'm
   not inherently against using social media in the future despite what
   I've said previous
-  <a href="https://whypeople.xyz/global-notes#why-not-social-media-">notes</a>, but I would never treat those as "the profile". LinkedIn will
+  <a href="https://whypeople.xyz/global-notes/why-not-social-media">notes</a>, but I would never treat those as "the profile". LinkedIn will
   eventually fail on a long enough timescale (could be decades), and
   with it any user data it stores will vanish into dust never to be seen
   again. Imagine all of your work that you decided to archive vanishing

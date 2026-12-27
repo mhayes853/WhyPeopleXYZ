@@ -5,7 +5,7 @@
   export const metadata: PageMetadata = {
     title: "Approach to \"Work Ethic\"",
     description: "A different view.",
-    nav: ["home", "about", "globalNotes"],
+    nav: ["home", "about"],
   };
 </script>
 

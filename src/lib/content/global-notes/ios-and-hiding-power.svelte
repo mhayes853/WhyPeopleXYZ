@@ -95,7 +95,7 @@
   “Application Silo”, though not to the extent that iOS is.
   I won’t re-open that rambling here, but you can check out some
   other
-  <a href="https://whypeople.xyz/global-notes#how-do-we-break-the-application-silo-">notes</a>
+  <a href="https://whypeople.xyz/global-notes/how-do-we-break-the-application-silo">notes</a>
   on it. So while iOS is most affected by this, really I think the
   larger part of personal computing needs reform.
 </p>

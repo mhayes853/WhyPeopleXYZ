@@ -4,6 +4,7 @@
   import linkedinLogo from "#lib/assets/linkedin-logo.svg";
   import rssIcon from "#lib/assets/rss-icon.svg";
   import xLogo from "#lib/assets/x-logo.svg";
+  import CrystalLogo from "#lib/components/CrystalLogo.svelte";
   import PageHead from "#lib/components/PageHead.svelte";
   import SiteHeader from "#lib/components/SiteHeader.svelte";
   import PlanetBackdrop from "#lib/components/effects/PlanetBackdrop.svelte";
@@ -59,7 +60,7 @@
 {/if}
 
 <div class="relative z-10">
-  <SiteHeader links={navLinks(["about", "globalNotes"])} />
+  <SiteHeader links={navLinks(["about"])} />
 </div>
 
 <section
@@ -80,9 +81,15 @@
       See <a href="/about">about</a> for more information about me.
     </p>
     <p class="m-0 text-ink-muted">
-      Writings displayed prominently on this page come infrequently because
-      they are polished. For more frequent and less polished stuff, see
-      <a href="/global-notes">global notes</a>.
+      <!-- Each kind of writing beside its marker in the timeline. They're
+           plain words in a sentence so that they don't look like filters. -->
+      Essays
+      <CrystalLogo
+        class="mx-0.5 inline-block h-[1.15em] w-auto align-[-0.2em] drop-shadow-[0_0_0.5rem_rgba(255,47,79,0.6)]"
+      />
+      come infrequently because they are polished. Global notes
+      <span class="note-dot" aria-hidden="true"></span>
+      are more frequent and less polished.
     </p>
     <section class="@container mt-10" aria-labelledby="contact">
       <h2
@@ -123,7 +130,7 @@
 </section>
 
 <div class="relative z-10 flex w-full flex-col gap-y-16">
-  <Timeline months={data.timeline} />
+  <Timeline months={data.timeline} readingMinutes={data.readingMinutes} />
 
   <HomeList title="Subscribe">
     <ContactLink href="/rss.xml" label="RSS Feed" alt="RSS" icon={rssIcon} />
@@ -131,6 +138,18 @@
 </div>
 
 <style>
+  /* A note's dot in the timeline, with its halo. */
+  .note-dot {
+    display: inline-block;
+    width: 0.5rem;
+    height: 0.5rem;
+    margin-inline: 0.25rem;
+    vertical-align: 0.12em;
+    border-radius: 50%;
+    background: rgb(from var(--color-ink) r g b / 0.95);
+    box-shadow: 0 0 0.6rem 0.2rem rgb(157 125 255 / 0.65);
+  }
+
   .hero-name {
     /* The gradient fill only covers the element's box, and the tight leading
        would clip the tail of the "y", so pad the bottom to make room. */

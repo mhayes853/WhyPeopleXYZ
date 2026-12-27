@@ -1,6 +1,6 @@
 const WORDS_PER_MINUTE = 200;
 
-const countWords = (text: string) =>
+export const countWords = (text: string) =>
   text
     .trim()
     .split(/\s+/)
@@ -15,13 +15,12 @@ export const estimateReadingTime = (text: string): number => {
     return 0;
   }
 
-  const words = countWords(text);
-  if (words === 0) {
-    return 0;
-  }
-
-  return Math.max(1, Math.ceil(words / WORDS_PER_MINUTE));
+  return minutesToRead(countWords(text));
 };
+
+/** The whole minutes it takes to read a number of words, rounded up. */
+export const minutesToRead = (words: number): number =>
+  Math.ceil(words / WORDS_PER_MINUTE);
 
 /** Progress from the top of the page until the end of the article is visible.
  * Both bottom edges are measured relative to the viewport, in CSS pixels. */

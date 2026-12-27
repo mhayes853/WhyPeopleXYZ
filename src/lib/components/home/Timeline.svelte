@@ -20,7 +20,14 @@
   import { scatter } from "#lib/scatter.ts";
   import type { TimelineMonth } from "#lib/timeline.ts";
 
-  let { months }: { months: TimelineMonth[] } = $props();
+  let {
+    months,
+    readingMinutes,
+  }: {
+    months: TimelineMonth[];
+    /** How long all of it takes to read together. */
+    readingMinutes: number;
+  } = $props();
 
   const entries = $derived(months.flatMap((month) => month.entries));
 
@@ -55,6 +62,20 @@
   </svg>
   <div class="relative">
     <TimelineAura />
+    <p
+      class="relative mx-auto mt-0 mb-20 w-fit text-center leading-tight text-ink"
+      data-writing
+    >
+      <span
+        class="block font-display text-[clamp(3rem,2.2rem+3vw,4.5rem)] leading-none font-semibold tracking-[-0.045em] text-ink-strong tabular-nums"
+        >{readingMinutes}
+        <span class="text-[0.45em] font-normal tracking-[-0.02em]">min</span
+        ></span
+      >
+      <span class="mt-2.5 block text-[0.95em]"
+        >Total reading time for all writings</span
+      >
+    </p>
     {#each months as month (month.iso)}
       <h2
         class="month relative font-display text-2xl leading-tight font-semibold tracking-tight text-ink-strong"
@@ -68,7 +89,10 @@
       <ol class="mx-auto my-0 max-w-[46rem] list-none p-0">
         {#each month.entries as entry (entry.href)}
           {#if entry.essay && !entry.essay.small}
-            <li class="essay relative m-0 flex flex-col items-center text-center">
+            <li
+              id={entry.anchor}
+              class="essay relative m-0 flex flex-col items-center text-center"
+            >
               <span class="core" data-crystal>
                 {@render crystal()}
               </span>
@@ -94,6 +118,7 @@
           {:else}
             {@const spot = spots.get(entry.href)!}
             <li
+              id={entry.anchor}
               class={["scattered", entry.essay && "small-essay"]}
               style:--before="{spot.across.toFixed(3)}fr"
               style:--after="{(1 - spot.across).toFixed(3)}fr"
@@ -255,6 +280,12 @@
 
   .essay {
     padding-block: 5rem 1rem;
+  }
+
+  /* A link to an entry brings it a little way down the screen, with what's
+     around it in view. */
+  li {
+    scroll-margin-top: 25vh;
   }
 
   /* Clear of the smoke below an essay. */
