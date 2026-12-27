@@ -59,11 +59,11 @@
     ></div>
     <!-- A hint that the photo opens; it spells itself out on hover. -->
     <span
-      class="absolute right-3.5 bottom-3.5 flex h-8 items-center gap-2 rounded-full border border-white/20 bg-black/45 px-2.5 font-sans text-[0.8rem] font-semibold text-white backdrop-blur-md transition-colors group-hover:border-white/35 group-hover:bg-black/60"
+      class="absolute right-3.5 bottom-3.5 flex h-8 items-center rounded-full border border-white/20 bg-black/45 px-2.5 font-sans text-[0.8rem] font-semibold text-white backdrop-blur-md transition-colors group-hover:border-white/35 group-hover:bg-black/60"
       aria-hidden="true"
     >
       <svg
-        class="size-3.5"
+        class="size-3.5 shrink-0"
         viewBox="0 0 16 16"
         fill="none"
         stroke="currentColor"
@@ -73,10 +73,13 @@
         <circle cx="8" cy="8" r="6.5" />
         <path d="M8 7.25v4M8 4.75v.01" />
       </svg>
-      <span
-        class="hidden pr-0.5 group-hover:inline group-focus-visible:inline"
-        >About this photo</span
-      >
+      <span class="hint-label grid">
+        <span class="min-w-0 overflow-hidden">
+          <span class="block pr-0.5 pl-2 whitespace-nowrap"
+            >About this photo</span
+          >
+        </span>
+      </span>
     </span>
   </button>
 
@@ -231,6 +234,30 @@
       0 46px 96px -30px rgb(0 0 0 / 0.95);
   }
 
+  /* The hint's label slides out from nothing, in step with the photo's tilt.
+     A grid column can animate to its content's width, unlike `width: auto`. */
+  .hint-label {
+    grid-template-columns: 0fr;
+    opacity: 0;
+    transition:
+      grid-template-columns 400ms cubic-bezier(0.2, 0.7, 0.1, 1),
+      opacity 200ms ease;
+  }
+
+  .portrait:hover .hint-label,
+  .portrait:focus-visible .hint-label {
+    grid-template-columns: 1fr;
+    opacity: 1;
+  }
+
+  /* A tap leaves the photo hovered on touch screens, so the label stays in. */
+  @media (hover: none) {
+    .portrait:hover:not(:focus-visible) .hint-label {
+      grid-template-columns: 0fr;
+      opacity: 0;
+    }
+  }
+
   /* By day, a softer shadow under the photo, without the colored glows. */
   :global([data-theme="light"]) .portrait {
     box-shadow:
@@ -260,6 +287,10 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
+    .hint-label {
+      transition: none;
+    }
+
     .crystal-button:hover,
     .crystal-button:focus-visible {
       rotate: none;
