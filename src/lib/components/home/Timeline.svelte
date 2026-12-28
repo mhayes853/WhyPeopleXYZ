@@ -5,9 +5,9 @@
   the same places, and so are the smaller essays, each with a little red
   crystal. The other essays sit in the middle, with a big one.
 
-  What the visitor has read is quieter, with a hollow mark, and what they
-  only opened says so. That's known once the page has started. A note's
-  hollow mark still fills with light as it's scrolled past.
+  What the visitor has opened is quieter, and what they've read also has a
+  hollow mark. That's known once the page has started. A note's hollow mark
+  still fills with light as it's scrolled past.
 
   The positions are all CSS, so the page is laid out the same before its
   script runs; `TimelineAura` then measures where the entries landed and
@@ -73,11 +73,10 @@
   </svg>
 {/snippet}
 
+<!-- What the color and the mark show, for screen readers. -->
 {#snippet note(status: ReadingStatus)}
-  {#if status === "viewed"}
-    · Opened
-  {:else if status === "read"}
-    <span class="sr-only">· Read</span>
+  {#if status !== "unread"}
+    <span class="sr-only">· {status === "read" ? "Read" : "Opened"}</span>
   {/if}
 {/snippet}
 
@@ -133,6 +132,7 @@
               id={entry.anchor}
               class={[
                 "essay relative m-0 flex flex-col items-center text-center",
+                status !== "unread" && "opened",
                 status === "read" && "read",
               ]}
             >
@@ -166,6 +166,7 @@
               class={[
                 "scattered",
                 entry.essay && "small-essay",
+                status !== "unread" && "opened",
                 status === "read" && "read",
               ]}
               style:--before="{spot.across.toFixed(3)}fr"
@@ -382,7 +383,7 @@
   }
 
   /* Everything in an entry takes its color from these. */
-  .read {
+  .opened {
     --color-ink: var(--color-ink-read);
     --color-ink-strong: var(--color-ink-read);
   }
