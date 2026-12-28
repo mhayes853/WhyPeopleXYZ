@@ -22,7 +22,7 @@
   {#snippet footer()}
     {#if data.newer || data.older}
       <nav
-        class="mx-auto mt-4 flex w-full max-w-[42rem] items-start justify-between gap-6 text-left"
+        class="mx-auto mt-16 flex w-full max-w-[42rem] items-start justify-between gap-6 border-t border-line pt-8 text-left"
         aria-label="More global notes"
       >
         {#each [{ label: "Newer", note: data.newer }, { label: "Older", note: data.older }] as link (link.label)}
