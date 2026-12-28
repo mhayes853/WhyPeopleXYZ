@@ -5,6 +5,9 @@
   the same places, and so are the smaller essays, each with a little red
   crystal. The other essays sit in the middle, with a big one.
 
+  What the visitor has read is quieter, with a hollow mark, and what they
+  only opened says so. That's known once the page has started.
+
   The positions are all CSS, so the page is laid out the same before its
   script runs; `TimelineAura` then measures where the entries landed and
   draws the smoke behind them, and lights them up as they're scrolled past.
@@ -16,7 +19,9 @@
 -->
 <script lang="ts">
   import CrystalLogo from "#lib/components/CrystalLogo.svelte";
+  import CrystalOutline from "#lib/components/CrystalOutline.svelte";
   import TimelineAura from "#lib/components/effects/TimelineAura.svelte";
+  import { readingHistory, type ReadingStatus } from "#lib/reading-history.ts";
   import { scatter } from "#lib/scatter.ts";
   import type { TimelineMonth } from "#lib/timeline.ts";
 
@@ -38,16 +43,39 @@
     const scattered = scatter(addresses);
     return new Map(addresses.map((address, i) => [address, scattered[i]]));
   });
+
+  const statuses = $derived(
+    new Map(entries.map(({ href }) => [href, readingHistory.status(href)])),
+  );
+
+  // The smoke and halos follow what the entries look like. They're already
+  // measured as the page starts, so only later changes count.
+  let aura: TimelineAura;
+  let measured: typeof statuses | undefined;
+  $effect(() => {
+    if (measured && measured !== statuses) aura.remeasure();
+    measured = statuses;
+  });
 </script>
 
-{#snippet crystal()}
+{#snippet crystal(status: ReadingStatus)}
   <svg
     class="relative block h-full w-auto"
     viewBox="0 0 116.25 168.085"
     aria-hidden="true"
   >
-    <use href="#timeline-crystal" />
+    <use
+      href={status === "read" ? "#timeline-crystal-hollow" : "#timeline-crystal"}
+    />
   </svg>
+{/snippet}
+
+{#snippet note(status: ReadingStatus)}
+  {#if status === "viewed"}
+    · Opened
+  {:else if status === "read"}
+    <span class="sr-only">· Read</span>
+  {/if}
 {/snippet}
 
 <section class="timeline relative isolate w-full" aria-label="Timeline">
@@ -58,10 +86,11 @@
   <svg class="absolute size-0" aria-hidden="true">
     <defs>
       <g id="timeline-crystal"><CrystalLogo /></g>
+      <g id="timeline-crystal-hollow"><CrystalOutline /></g>
     </defs>
   </svg>
   <div class="relative">
-    <TimelineAura />
+    <TimelineAura bind:this={aura} />
     <p
       class="relative mx-auto mt-0 mb-20 w-fit text-center leading-tight text-ink"
       data-writing
@@ -88,13 +117,17 @@
       </h2>
       <ol class="mx-auto my-0 max-w-[46rem] list-none p-0">
         {#each month.entries as entry (entry.href)}
+          {@const status = statuses.get(entry.href)!}
           {#if entry.essay && !entry.essay.small}
             <li
               id={entry.anchor}
-              class="essay relative m-0 flex flex-col items-center text-center"
+              class={[
+                "essay relative m-0 flex flex-col items-center text-center",
+                status === "read" && "read",
+              ]}
             >
               <span class="core" data-crystal>
-                {@render crystal()}
+                {@render crystal(status)}
               </span>
               <a
                 class="group mt-3 block max-w-[34rem] rounded-2xl px-5 py-3.5 text-ink hover:text-ink"
@@ -103,7 +136,8 @@
               >
                 <span class="text-[0.8em] text-ink"
                   ><time datetime={entry.iso}>{entry.day}</time> · {entry.essay
-                    .theme}</span
+                    .theme}
+                  {@render note(status)}</span
                 >
                 <h3
                   class="mt-1 mb-2 font-display text-[clamp(1.45rem,1.2rem+1vw,1.9rem)] leading-[1.15] font-semibold tracking-[-0.025em] text-balance text-ink-strong transition-colors duration-200 group-hover:text-link-hover"
@@ -119,7 +153,11 @@
             {@const spot = spots.get(entry.href)!}
             <li
               id={entry.anchor}
-              class={["scattered", entry.essay && "small-essay"]}
+              class={[
+                "scattered",
+                entry.essay && "small-essay",
+                status === "read" && "read",
+              ]}
               style:--before="{spot.across.toFixed(3)}fr"
               style:--after="{(1 - spot.across).toFixed(3)}fr"
               style:--above={spot.above.toFixed(3)}
@@ -131,12 +169,13 @@
                   data-writing
                 >
                   <span class="small-core">
-                    {@render crystal()}
+                    {@render crystal(status)}
                   </span>
                   <span>
                     <span class="block text-[0.8em] leading-normal"
                       ><time datetime={entry.iso}>{entry.day}</time> · {entry
-                        .essay.theme}</span
+                        .essay.theme}
+                      {@render note(status)}</span
                     >
                     <h3
                       class="mt-0.5 mb-1 font-display text-xl leading-tight font-semibold tracking-tight text-balance text-ink-strong transition-colors duration-200 group-hover:text-link-hover"
@@ -154,11 +193,15 @@
                   href={entry.href}
                   data-writing
                 >
-                  <span class="mote" data-dot aria-hidden="true"></span>
+                  <span
+                    class="mote"
+                    data-dot={status === "read" ? "unlit" : ""}
+                    aria-hidden="true"
+                  ></span>
                   <span>
-                    <time
-                      class="block text-[0.8em] leading-normal"
-                      datetime={entry.iso}>{entry.day}</time
+                    <span class="block text-[0.8em] leading-normal"
+                      ><time datetime={entry.iso}>{entry.day}</time>
+                      {@render note(status)}</span
                     >
                     <span
                       class="block leading-snug text-balance wrap-anywhere underline decoration-transparent decoration-1 underline-offset-4 transition-colors group-hover:decoration-current"
@@ -330,6 +373,23 @@
 
   .small-core::before {
     inset: -1.5rem -1.9rem;
+  }
+
+  /* Everything in an entry takes its color from these. */
+  .read {
+    --color-ink: var(--color-ink-read);
+    --color-ink-strong: var(--color-ink-read);
+  }
+
+  .read .mote {
+    background: none;
+    box-shadow: inset 0 0 0 1.5px var(--color-ink);
+    scale: 1.25;
+  }
+
+  .read .core::before,
+  .read .small-core::before {
+    display: none;
   }
 
   @media (max-width: 720px) {
