@@ -45,6 +45,9 @@ const loaders = Object.fromEntries(
   ),
 );
 
+/** A note's address on the site. */
+export const globalNotePath = (slug: string) => `/global-notes/${slug}`;
+
 /** The slugs of every global note, in no particular order. */
 export const globalNoteSlugs = Object.keys(loaders);
 

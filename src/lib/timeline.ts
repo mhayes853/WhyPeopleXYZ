@@ -6,6 +6,7 @@ export type Writing = {
   title: string;
   /** As written on the site, e.g. "11/16/26" or "2/26/26 (4:26 AM)". */
   date: string;
+  words: number;
   /** The entry's id on the home page, for links to it. */
   anchor?: string;
   /** Set for the essays the timeline highlights. */

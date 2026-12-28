@@ -130,7 +130,7 @@
 </section>
 
 <div class="relative z-10 flex w-full flex-col gap-y-16">
-  <Timeline months={data.timeline} readingMinutes={data.readingMinutes} />
+  <Timeline months={data.timeline} />
 
   <HomeList title="Subscribe">
     <ContactLink href="/rss.xml" label="RSS Feed" alt="RSS" icon={rssIcon} />

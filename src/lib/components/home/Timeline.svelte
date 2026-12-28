@@ -5,6 +5,10 @@
   the same places, and so are the smaller essays, each with a little red
   crystal. The other essays sit in the middle, with a big one.
 
+  What the visitor has opened is quieter, and what they've read also has a
+  check, in place of a note's dot or within an essay's crystal. That's
+  known once the page has started.
+
   The positions are all CSS, so the page is laid out the same before its
   script runs; `TimelineAura` then measures where the entries landed and
   draws the smoke behind them, and lights them up as they're scrolled past.
@@ -16,18 +20,15 @@
 -->
 <script lang="ts">
   import CrystalLogo from "#lib/components/CrystalLogo.svelte";
+  import CrystalChecked from "#lib/components/CrystalChecked.svelte";
+  import { CHECK_PATH } from "#lib/components/check-path.ts";
   import TimelineAura from "#lib/components/effects/TimelineAura.svelte";
+  import { readingHistory, type ReadingStatus } from "#lib/reading-history.ts";
+  import { minutesToRead } from "#lib/reading-time.ts";
   import { scatter } from "#lib/scatter.ts";
   import type { TimelineMonth } from "#lib/timeline.ts";
 
-  let {
-    months,
-    readingMinutes,
-  }: {
-    months: TimelineMonth[];
-    /** How long all of it takes to read together. */
-    readingMinutes: number;
-  } = $props();
+  let { months }: { months: TimelineMonth[] } = $props();
 
   const entries = $derived(months.flatMap((month) => month.entries));
 
@@ -38,16 +39,46 @@
     const scattered = scatter(addresses);
     return new Map(addresses.map((address, i) => [address, scattered[i]]));
   });
+
+  const statuses = $derived(
+    new Map(entries.map(({ href }) => [href, readingHistory.status(href)])),
+  );
+
+  const unread = $derived(
+    entries.filter(({ href }) => statuses.get(href) !== "read"),
+  );
+  const readCount = $derived(entries.length - unread.length);
+  /** How long some of the writings take to read together. */
+  const minutesFor = (writings: { words: number }[]) =>
+    minutesToRead(writings.reduce((sum, { words }) => sum + words, 0));
+
+  // The smoke and halos follow what the entries look like. They're already
+  // measured as the page starts, so only later changes count.
+  let aura: TimelineAura;
+  let measured: typeof statuses | undefined;
+  $effect(() => {
+    if (measured && measured !== statuses) aura.remeasure();
+    measured = statuses;
+  });
 </script>
 
-{#snippet crystal()}
+{#snippet crystal(status: ReadingStatus)}
   <svg
     class="relative block h-full w-auto"
     viewBox="0 0 116.25 168.085"
     aria-hidden="true"
   >
-    <use href="#timeline-crystal" />
+    <use
+      href={status === "read" ? "#timeline-crystal-checked" : "#timeline-crystal"}
+    />
   </svg>
+{/snippet}
+
+<!-- What the color and the mark show, for screen readers. -->
+{#snippet note(status: ReadingStatus)}
+  {#if status !== "unread"}
+    <span class="sr-only">· {status === "read" ? "Read" : "Opened"}</span>
+  {/if}
 {/snippet}
 
 <section class="timeline relative isolate w-full" aria-label="Timeline">
@@ -58,23 +89,31 @@
   <svg class="absolute size-0" aria-hidden="true">
     <defs>
       <g id="timeline-crystal"><CrystalLogo /></g>
+      <g id="timeline-crystal-checked"><CrystalChecked /></g>
     </defs>
   </svg>
   <div class="relative">
-    <TimelineAura />
+    <TimelineAura bind:this={aura} />
     <p
       class="relative mx-auto mt-0 mb-20 w-fit text-center leading-tight text-ink"
       data-writing
     >
       <span
         class="block font-display text-[clamp(3rem,2.2rem+3vw,4.5rem)] leading-none font-semibold tracking-[-0.045em] text-ink-strong tabular-nums"
-        >{readingMinutes}
+        >{minutesFor(entries)}
         <span class="text-[0.45em] font-normal tracking-[-0.02em]">min</span
         ></span
       >
       <span class="mt-2.5 block text-[0.95em]"
         >Total reading time for all writings</span
       >
+      <!-- It takes its line from the space below, so nothing moves when it
+           shows up. -->
+      {#if readCount > 0}
+        <span class="mt-1.5 -mb-[calc(1lh+0.375rem)] block text-[0.95em] tabular-nums"
+          >{minutesFor(unread)} min left · {readCount} of {entries.length} read</span
+        >
+      {/if}
     </p>
     {#each months as month (month.iso)}
       <h2
@@ -88,13 +127,18 @@
       </h2>
       <ol class="mx-auto my-0 max-w-[46rem] list-none p-0">
         {#each month.entries as entry (entry.href)}
+          {@const status = statuses.get(entry.href)!}
           {#if entry.essay && !entry.essay.small}
             <li
               id={entry.anchor}
-              class="essay relative m-0 flex flex-col items-center text-center"
+              class={[
+                "essay relative m-0 flex flex-col items-center text-center",
+                status !== "unread" && "opened",
+                status === "read" && "read",
+              ]}
             >
               <span class="core" data-crystal>
-                {@render crystal()}
+                {@render crystal(status)}
               </span>
               <a
                 class="group mt-3 block max-w-[34rem] rounded-2xl px-5 py-3.5 text-ink hover:text-ink"
@@ -103,7 +147,8 @@
               >
                 <span class="text-[0.8em] text-ink"
                   ><time datetime={entry.iso}>{entry.day}</time> · {entry.essay
-                    .theme}</span
+                    .theme}
+                  {@render note(status)}</span
                 >
                 <h3
                   class="mt-1 mb-2 font-display text-[clamp(1.45rem,1.2rem+1vw,1.9rem)] leading-[1.15] font-semibold tracking-[-0.025em] text-balance text-ink-strong transition-colors duration-200 group-hover:text-link-hover"
@@ -119,7 +164,12 @@
             {@const spot = spots.get(entry.href)!}
             <li
               id={entry.anchor}
-              class={["scattered", entry.essay && "small-essay"]}
+              class={[
+                "scattered",
+                entry.essay && "small-essay",
+                status !== "unread" && "opened",
+                status === "read" && "read",
+              ]}
               style:--before="{spot.across.toFixed(3)}fr"
               style:--after="{(1 - spot.across).toFixed(3)}fr"
               style:--above={spot.above.toFixed(3)}
@@ -131,12 +181,13 @@
                   data-writing
                 >
                   <span class="small-core">
-                    {@render crystal()}
+                    {@render crystal(status)}
                   </span>
                   <span>
                     <span class="block text-[0.8em] leading-normal"
                       ><time datetime={entry.iso}>{entry.day}</time> · {entry
-                        .essay.theme}</span
+                        .essay.theme}
+                      {@render note(status)}</span
                     >
                     <h3
                       class="mt-0.5 mb-1 font-display text-xl leading-tight font-semibold tracking-tight text-balance text-ink-strong transition-colors duration-200 group-hover:text-link-hover"
@@ -154,11 +205,21 @@
                   href={entry.href}
                   data-writing
                 >
-                  <span class="mote" data-dot aria-hidden="true"></span>
+                  <span
+                    class="mote"
+                    data-dot={status === "read" ? "check" : ""}
+                    aria-hidden="true"
+                  >
+                    {#if status === "read"}
+                      <svg class="check" viewBox="0 0 16 16">
+                        <path d={CHECK_PATH} />
+                      </svg>
+                    {/if}
+                  </span>
                   <span>
-                    <time
-                      class="block text-[0.8em] leading-normal"
-                      datetime={entry.iso}>{entry.day}</time
+                    <span class="block text-[0.8em] leading-normal"
+                      ><time datetime={entry.iso}>{entry.day}</time>
+                      {@render note(status)}</span
                     >
                     <span
                       class="block leading-snug text-balance wrap-anywhere underline decoration-transparent decoration-1 underline-offset-4 transition-colors group-hover:decoration-current"
@@ -293,6 +354,10 @@
     margin-top: 5rem;
   }
 
+  .timeline {
+    --color-check: var(--color-ink-strong);
+  }
+
   /* `TimelineAura` draws the halo around it. */
   .mote {
     flex: none;
@@ -330,6 +395,35 @@
 
   .small-core::before {
     inset: -1.5rem -1.9rem;
+  }
+
+  /* Everything in an entry takes its color from these. */
+  .opened {
+    --color-ink: var(--color-ink-read);
+    --color-ink-strong: var(--color-ink-read);
+  }
+
+  /* The check takes up only the dot's space, so the title stays in place. */
+  .read .mote {
+    display: grid;
+    place-content: center;
+    background: none;
+  }
+
+  /* Not faded like the rest, so it stands out from its halo. */
+  .check {
+    width: 15px;
+    height: 15px;
+    fill: none;
+    stroke: var(--color-check);
+    stroke-width: 2.4;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .read .core::before,
+  .read .small-core::before {
+    display: none;
   }
 
   @media (max-width: 720px) {

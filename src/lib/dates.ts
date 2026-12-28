@@ -115,6 +115,17 @@ const MONTHS = [
 ];
 
 /**
+ * A day in the reader's time zone, e.g. "Dec 12", with the year when it
+ * isn't the current one.
+ */
+export const shortDate = (date: Date, now = new Date()): string => {
+  const day = `${MONTHS[date.getMonth()].slice(0, 3)} ${date.getDate()}`;
+  return date.getFullYear() === now.getFullYear()
+    ? day
+    : `${day}, ${date.getFullYear()}`;
+};
+
+/**
  * Spells out a date as written on the site, e.g. "— 1/18/26" -> "January 18,
  * 2026". The date is read and written in the same time zone, so it never
  * shifts a day between the build and the reader's browser.

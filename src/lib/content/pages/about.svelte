@@ -10,6 +10,7 @@
     progressBar: false,
     // The crystal's scene is this page's night sky.
     planet: false,
+    tracked: false,
   };
 </script>
 

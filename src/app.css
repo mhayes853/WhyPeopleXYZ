@@ -40,6 +40,8 @@
   --color-ink-strong: #ffffff;
   --color-ink-muted: #a0a8c4;
   --color-ink-faint: #7a83a3;
+  /* Titles in the timeline of what the visitor has already read. */
+  --color-ink-read: #afb7d1;
   /* The logo's red (#ff2f4f), lifted a touch so links read well on the dark
      background, with a softer tint for small labels. */
   --color-crystal: #ff2f4f;
@@ -128,6 +130,7 @@
     --color-ink-strong: #0b0f1d;
     --color-ink-muted: #242c43;
     --color-ink-faint: #343e56;
+    --color-ink-read: #434e6d;
     --color-accent: #91001c;
     --color-accent-soft: #b01f3c;
     --color-violet: #5b3fd0;

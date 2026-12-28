@@ -22,6 +22,16 @@ export const estimateReadingTime = (text: string): number => {
 export const minutesToRead = (words: number): number =>
   Math.ceil(words / WORDS_PER_MINUTE);
 
+/** The seconds it takes to read a number of words. */
+export const secondsToRead = (words: number): number =>
+  (words / WORDS_PER_MINUTE) * 60;
+
+/** The bottom edge of what's on screen, above any on-screen keyboard. */
+export const visibleBottom = (): number => {
+  const viewport = window.visualViewport;
+  return viewport ? viewport.offsetTop + viewport.height : window.innerHeight;
+};
+
 /** Progress from the top of the page until the end of the article is visible.
  * Both bottom edges are measured relative to the viewport, in CSS pixels. */
 export function readingProgress(
