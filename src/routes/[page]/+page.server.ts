@@ -10,5 +10,12 @@ export const load: PageServerLoad = ({ params }) => {
   if (!page) {
     error(404);
   }
-  return { readingMinutes: page.readingMinutes, date: page.date };
+  return {
+    article: {
+      path: `/${page.slug}`,
+      words: page.words,
+      readingMinutes: page.readingMinutes,
+      date: page.date,
+    },
+  };
 };

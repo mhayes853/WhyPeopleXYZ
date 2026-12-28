@@ -6,10 +6,10 @@
   left while reading is shown by `ReadingBar`.
 -->
 <script lang="ts">
-  import { getReadingMinutes } from "../reading-time-context";
+  import { getArticle } from "../article-context";
   import ArticleDate from "./ArticleDate.svelte";
 
-  const minutes = $derived(getReadingMinutes());
+  const minutes = $derived(getArticle()?.readingMinutes);
 </script>
 
 <p class="article-reading-time">

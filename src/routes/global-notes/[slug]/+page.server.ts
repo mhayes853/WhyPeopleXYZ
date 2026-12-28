@@ -14,8 +14,15 @@ export const load: PageServerLoad = ({ params }) => {
   }
   const link = (i: number) =>
     notes[i] ? { slug: notes[i].slug, title: notes[i].title } : null;
+  const note = notes[index];
   return {
-    note: toNoteSummary(notes[index]),
+    note: toNoteSummary(note),
+    article: {
+      path: `/global-notes/${note.slug}`,
+      words: note.words,
+      readingMinutes: note.readingMinutes,
+      date: note.date,
+    },
     newer: link(index - 1),
     older: link(index + 1),
   };

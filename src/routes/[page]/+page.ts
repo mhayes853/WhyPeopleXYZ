@@ -9,7 +9,6 @@ export const load: PageLoad = async ({ params, data }) => {
   }
   return {
     ...data,
-    slug: params.page,
     metadata: page.metadata,
     content: page.default,
   };

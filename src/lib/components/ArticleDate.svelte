@@ -5,11 +5,11 @@
   page without one shows nothing.
 -->
 <script lang="ts">
-  import { getArticleDate } from "../article-date-context";
+  import { getArticle } from "../article-context";
   import { calendarDate } from "../dates";
 
   const date = $derived.by(() => {
-    const text = getArticleDate();
+    const text = getArticle()?.date;
     return text ? calendarDate(text) : null;
   });
 </script>
