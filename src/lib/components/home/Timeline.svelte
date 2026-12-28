@@ -46,10 +46,9 @@
     entries.filter(({ href }) => statuses.get(href) !== "read"),
   );
   const readCount = $derived(entries.length - unread.length);
-  /** How long what's left takes to read together. */
-  const minutesLeft = $derived(
-    minutesToRead(unread.reduce((sum, { words }) => sum + words, 0)),
-  );
+  /** How long some of the writings take to read together. */
+  const minutesFor = (writings: { words: number }[]) =>
+    minutesToRead(writings.reduce((sum, { words }) => sum + words, 0));
 
   // The smoke and halos follow what the entries look like. They're already
   // measured as the page starts, so only later changes count.
@@ -100,16 +99,20 @@
     >
       <span
         class="block font-display text-[clamp(3rem,2.2rem+3vw,4.5rem)] leading-none font-semibold tracking-[-0.045em] text-ink-strong tabular-nums"
-        >{minutesLeft}
-        <span class="text-[0.45em] font-normal tracking-[-0.02em]"
-          >{readCount > 0 ? "min left" : "min"}</span
+        >{minutesFor(entries)}
+        <span class="text-[0.45em] font-normal tracking-[-0.02em]">min</span
         ></span
       >
       <span class="mt-2.5 block text-[0.95em]"
-        >{readCount > 0
-          ? `${readCount} of ${entries.length} writings read`
-          : "Total reading time for all writings"}</span
+        >Total reading time for all writings</span
       >
+      <!-- It takes its line from the space below, so nothing moves when it
+           shows up. -->
+      {#if readCount > 0}
+        <span class="mt-1.5 -mb-[calc(1lh+0.375rem)] block text-[0.95em] tabular-nums"
+          >{minutesFor(unread)} min left · {readCount} of {entries.length} read</span
+        >
+      {/if}
     </p>
     {#each months as month (month.iso)}
       <h2
