@@ -13,6 +13,7 @@
     readingProgress,
     readingSections,
     shareRead,
+    visibleBottom,
     type ReadingSection,
   } from "../reading-time";
 
@@ -59,9 +60,7 @@
 
     const update = () => {
       const articleBottom = article.getBoundingClientRect().bottom;
-      const viewportBottom = viewport
-        ? viewport.offsetTop + viewport.height
-        : window.innerHeight;
+      const viewportBottom = visibleBottom();
       progress = readingProgress(window.scrollY, articleBottom, viewportBottom);
       end = window.scrollY + articleBottom - viewportBottom;
     };
