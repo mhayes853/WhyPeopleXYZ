@@ -7,7 +7,7 @@
   import { getArticle } from "../article-context";
   import { shortDate } from "../dates";
   import { readingHistory } from "../reading-history";
-  import CrystalOutline from "./CrystalOutline.svelte";
+  import CrystalChecked from "./CrystalChecked.svelte";
 
   const readAt = $derived.by(() => {
     const article = getArticle();
@@ -19,7 +19,7 @@
   <span
     class="ml-3.5 inline-flex items-center gap-1.5 align-middle font-sans text-sm whitespace-nowrap text-ink-muted tabular-nums"
   >
-    <CrystalOutline class="h-[1.1em] w-auto" />
+    <CrystalChecked class="h-[1.5em] w-auto" />
     Read {shortDate(readAt)}
   </span>
 {/if}
