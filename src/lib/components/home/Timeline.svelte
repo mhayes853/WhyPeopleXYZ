@@ -6,8 +6,8 @@
   crystal. The other essays sit in the middle, with a big one.
 
   What the visitor has opened is quieter, and what they've read also has a
-  hollow mark. That's known once the page has started. A note's hollow mark
-  still fills with light as it's scrolled past.
+  check, in place of a note's dot or within an essay's crystal. That's
+  known once the page has started.
 
   The positions are all CSS, so the page is laid out the same before its
   script runs; `TimelineAura` then measures where the entries landed and
@@ -20,7 +20,8 @@
 -->
 <script lang="ts">
   import CrystalLogo from "#lib/components/CrystalLogo.svelte";
-  import CrystalOutline from "#lib/components/CrystalOutline.svelte";
+  import CrystalChecked from "#lib/components/CrystalChecked.svelte";
+  import { CHECK_PATH } from "#lib/components/check-path.ts";
   import TimelineAura from "#lib/components/effects/TimelineAura.svelte";
   import { readingHistory, type ReadingStatus } from "#lib/reading-history.ts";
   import { minutesToRead } from "#lib/reading-time.ts";
@@ -68,7 +69,7 @@
     aria-hidden="true"
   >
     <use
-      href={status === "read" ? "#timeline-crystal-hollow" : "#timeline-crystal"}
+      href={status === "read" ? "#timeline-crystal-checked" : "#timeline-crystal"}
     />
   </svg>
 {/snippet}
@@ -88,7 +89,7 @@
   <svg class="absolute size-0" aria-hidden="true">
     <defs>
       <g id="timeline-crystal"><CrystalLogo /></g>
-      <g id="timeline-crystal-hollow"><CrystalOutline /></g>
+      <g id="timeline-crystal-checked"><CrystalChecked /></g>
     </defs>
   </svg>
   <div class="relative">
@@ -204,7 +205,17 @@
                   href={entry.href}
                   data-writing
                 >
-                  <span class="mote" data-dot aria-hidden="true"></span>
+                  <span
+                    class="mote"
+                    data-dot={status === "read" ? "check" : ""}
+                    aria-hidden="true"
+                  >
+                    {#if status === "read"}
+                      <svg class="check" viewBox="0 0 16 16">
+                        <path d={CHECK_PATH} />
+                      </svg>
+                    {/if}
+                  </span>
                   <span>
                     <span class="block text-[0.8em] leading-normal"
                       ><time datetime={entry.iso}>{entry.day}</time>
@@ -343,6 +354,10 @@
     margin-top: 5rem;
   }
 
+  .timeline {
+    --color-check: var(--color-ink-strong);
+  }
+
   /* `TimelineAura` draws the halo around it. */
   .mote {
     flex: none;
@@ -388,10 +403,22 @@
     --color-ink-strong: var(--color-ink-read);
   }
 
+  /* The check takes up only the dot's space, so the title stays in place. */
   .read .mote {
+    display: grid;
+    place-content: center;
     background: none;
-    box-shadow: inset 0 0 0 1.5px var(--color-ink);
-    scale: 1.25;
+  }
+
+  /* Not faded like the rest, so it stands out from its halo. */
+  .check {
+    width: 15px;
+    height: 15px;
+    fill: none;
+    stroke: var(--color-check);
+    stroke-width: 2.4;
+    stroke-linecap: round;
+    stroke-linejoin: round;
   }
 
   .read .core::before,

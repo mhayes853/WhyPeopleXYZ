@@ -4,7 +4,8 @@
   own (`CrystalScene.svelte`). It runs straight down the middle of its
   positioned parent, gathers around the parent's `[data-crystal]` elements,
   and dims behind its `[data-writing]` elements so they're easy to read. It
-  also draws the halos around the `[data-dot]` elements.
+  also draws the halos around the `[data-dot]` elements, which are wider and
+  deeper in color behind a check, `data-dot="check"`.
 
   Smoke above a reading line, a little below the middle of the screen, is
   bright, and the rest is faint, and halos light up as they pass it. All of
@@ -75,8 +76,8 @@
     if (theme.current) refresh?.();
   });
 
-  // How far a dot's halo reaches. Matches the shader's.
-  const HALO = 13;
+  // The farthest a halo reaches. Matches the shader's.
+  const HALO = 21;
 
   type Crystal = {
     x: number;
@@ -102,7 +103,7 @@
     let rowsTexture: WebGLTexture | null = null;
 
     // Everything here is in CSS pixels from the track's top left.
-    let dots: { x: number; y: number }[] = [];
+    let dots: { x: number; y: number; check: boolean }[] = [];
     let crystals: Crystal[] = [];
     let writing: Writing[] = [];
     let start = 0;
@@ -144,7 +145,12 @@
           y: rect.top + rect.height / 2 - box.top,
         };
       };
-      dots = [...track.querySelectorAll("[data-dot]")].map(middle);
+      dots = [...track.querySelectorAll<HTMLElement>("[data-dot]")].map(
+        (element) => ({
+          ...middle(element),
+          check: element.dataset.dot === "check",
+        }),
+      );
       crystals = [...track.querySelectorAll("[data-crystal]")].map((element) => {
         const { x, y } = middle(element);
         const entry = element.closest("li") ?? element;
@@ -226,7 +232,7 @@
           texels[row * 8 + 4] = across >> 8;
           texels[row * 8 + 5] = across & 255;
           texels[row * 8 + 6] = byte(((dot.y - y) / HALO) * 0.5 + 0.5);
-          texels[row * 8 + 7] = 255;
+          texels[row * 8 + 7] = dot.check ? 255 : 128;
         }
       }
       gl.activeTexture(gl.TEXTURE1);

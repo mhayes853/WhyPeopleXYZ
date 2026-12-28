@@ -33,10 +33,12 @@ uniform vec4 uCores[CORES];
 // right of the writing on that row, as fractions of the canvas's width, and
 // how much the smoke's bright middle should dim behind it. The second has
 // the note's dot, if one is near: how far across it is, split over red and
-// green, how far below this row in blue, and 1 in alpha.
+// green, how far below this row in blue, and in alpha, 1 if it's a check and
+// a half if not.
 uniform sampler2D uRows;
-// Matches the constant of the same name in TimelineAura.svelte.
-const float HALO = 13.0;
+// The farthest a halo reaches. Matches the constant of the same name in
+// TimelineAura.svelte.
+const float HALO = 21.0;
 // Three patterns of fractal noise, baked by tiled-noise.frag.glsl.
 uniform sampler2D uNoise;
 const float CELLS = 8.0;
@@ -276,10 +278,19 @@ void main() {
   // The halo around a note's dot, once it's above the reading line.
   vec4 mark = texture2D(uRows, vec2(0.75, row));
   float halo = 0.0;
-  if (mark.a > 0.5) {
+  vec3 haloNight = vec3(0.84, 0.7, 1.0);
+  vec3 haloDay = vec3(0.49, 0.27, 0.92);
+  if (mark.a > 0.25) {
     float dotX = (mark.r * 256.0 + mark.g) / 257.0 * uResolution.x / uScale;
     float dotY = (mark.b * 2.0 - 1.0) * HALO;
-    float near = max(0.0, 1.0 - length(vec2(css.x - dotX, dotY)) / HALO);
+    float reach = 13.0;
+    // Darker at night and paler by day, for a check to show against.
+    if (mark.a > 0.75) {
+      reach = HALO;
+      haloNight = vec3(0.5, 0.2, 1.0);
+      haloDay = vec3(0.7, 0.48, 1.0);
+    }
+    float near = max(0.0, 1.0 - length(vec2(css.x - dotX, dotY)) / reach);
     halo = near * near * smoothstep(uSpan.z + 10.0, uSpan.z - 50.0, y);
   }
 
@@ -289,10 +300,10 @@ void main() {
     float glow = min(halo * 1.1, 0.75);
     gl_FragColor =
       vec4(smoke.rgb * smoke.a, smoke.a) * (1.0 - glow) +
-      vec4(vec3(0.49, 0.27, 0.92) * glow, glow);
+      vec4(haloDay * glow, glow);
   } else {
     vec4 smoke = night(css, y, t, behind);
-    smoke.rgb += (1.0 - smoke.rgb) * vec3(0.84, 0.7, 1.0) * min(halo * 1.5, 1.0);
+    smoke.rgb += (1.0 - smoke.rgb) * haloNight * min(halo * 1.5, 1.0);
     gl_FragColor = vec4(smoke.rgb, max(smoke.a, halo));
   }
 }
