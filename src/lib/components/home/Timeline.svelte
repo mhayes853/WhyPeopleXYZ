@@ -22,17 +22,11 @@
   import CrystalOutline from "#lib/components/CrystalOutline.svelte";
   import TimelineAura from "#lib/components/effects/TimelineAura.svelte";
   import { readingHistory, type ReadingStatus } from "#lib/reading-history.ts";
+  import { minutesToRead } from "#lib/reading-time.ts";
   import { scatter } from "#lib/scatter.ts";
   import type { TimelineMonth } from "#lib/timeline.ts";
 
-  let {
-    months,
-    readingMinutes,
-  }: {
-    months: TimelineMonth[];
-    /** How long all of it takes to read together. */
-    readingMinutes: number;
-  } = $props();
+  let { months }: { months: TimelineMonth[] } = $props();
 
   const entries = $derived(months.flatMap((month) => month.entries));
 
@@ -46,6 +40,15 @@
 
   const statuses = $derived(
     new Map(entries.map(({ href }) => [href, readingHistory.status(href)])),
+  );
+
+  const unread = $derived(
+    entries.filter(({ href }) => statuses.get(href) !== "read"),
+  );
+  const readCount = $derived(entries.length - unread.length);
+  /** How long what's left takes to read together. */
+  const minutesLeft = $derived(
+    minutesToRead(unread.reduce((sum, { words }) => sum + words, 0)),
   );
 
   // The smoke and halos follow what the entries look like. They're already
@@ -97,12 +100,15 @@
     >
       <span
         class="block font-display text-[clamp(3rem,2.2rem+3vw,4.5rem)] leading-none font-semibold tracking-[-0.045em] text-ink-strong tabular-nums"
-        >{readingMinutes}
-        <span class="text-[0.45em] font-normal tracking-[-0.02em]">min</span
+        >{minutesLeft}
+        <span class="text-[0.45em] font-normal tracking-[-0.02em]"
+          >{readCount > 0 ? "min left" : "min"}</span
         ></span
       >
       <span class="mt-2.5 block text-[0.95em]"
-        >Total reading time for all writings</span
+        >{readCount > 0
+          ? `${readCount} of ${entries.length} writings read`
+          : "Total reading time for all writings"}</span
       >
     </p>
     {#each months as month (month.iso)}

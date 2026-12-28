@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { buildTimeline } from "./timeline";
 
-const note = (title: string, date: string) => ({ href: `/${title}`, title, date });
+const note = (title: string, date: string) => ({
+  href: `/${title}`,
+  title,
+  date,
+  words: 200,
+});
 
 describe("buildTimeline", () => {
   it("groups writings by month, newest first", () => {
@@ -46,6 +51,7 @@ describe("buildTimeline", () => {
     expect(month.entries[0]).toEqual({
       href: "/a",
       title: "a",
+      words: 200,
       essay,
       iso: "2025-06-07",
       day: "Jun 7",

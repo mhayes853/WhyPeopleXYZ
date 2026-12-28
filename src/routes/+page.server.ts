@@ -1,16 +1,13 @@
 import { globalNotePath } from "#lib/content/global-notes.ts";
 import { homeSections, type HomeCard } from "#lib/content/home.ts";
-import { minutesToRead } from "#lib/reading-time.ts";
 import { getGlobalNotes, getPageSummary } from "#lib/server/content.ts";
 import { buildTimeline, type Writing } from "#lib/timeline.ts";
 import type { PageServerLoad } from "./$types";
 
 type Note = ReturnType<typeof getGlobalNotes>[number];
-/** A writing, and how many words it has. */
-type Counted = Writing & { words: number };
 
 /** What the timeline needs to know about a global note. */
-const fromNote = ({ slug, title, date, words, anchor }: Note): Counted => ({
+const fromNote = ({ slug, title, date, words, anchor }: Note): Writing => ({
   href: globalNotePath(slug),
   title,
   date,
@@ -21,7 +18,7 @@ const fromNote = ({ slug, title, date, words, anchor }: Note): Counted => ({
 });
 
 /** The same for the page or note that a card on the home page links to. */
-const fromCard = ({ slug, title, globalNote }: HomeCard): Counted => {
+const fromCard = ({ slug, title, globalNote }: HomeCard): Writing => {
   if (globalNote) {
     const note = getGlobalNotes().find((note) => note.slug === slug);
     if (note) return { ...fromNote(note), title };
@@ -36,7 +33,7 @@ const fromCard = ({ slug, title, globalNote }: HomeCard): Counted => {
 };
 
 export const load: PageServerLoad = () => {
-  const essays: Counted[] = homeSections.flatMap((section) =>
+  const essays: Writing[] = homeSections.flatMap((section) =>
     section.cards.map((card) => ({
       ...fromCard(card),
       essay: {
@@ -50,12 +47,5 @@ export const load: PageServerLoad = () => {
   const notes = getGlobalNotes()
     .map(fromNote)
     .filter(({ href }) => !highlighted.has(href));
-  const writings = [...essays, ...notes];
-  return {
-    timeline: buildTimeline(writings.map(({ words: _, ...writing }) => writing)),
-    /** How long everything in the timeline takes to read together. */
-    readingMinutes: minutesToRead(
-      writings.reduce((sum, { words }) => sum + words, 0),
-    ),
-  };
+  return { timeline: buildTimeline([...essays, ...notes]) };
 };
