@@ -8,6 +8,7 @@
   import Radiance from "#lib/components/effects/Radiance.svelte";
   import Starfield from "#lib/components/effects/Starfield.svelte";
   import Vista from "#lib/components/effects/Vista.svelte";
+  import { readingHistory } from "#lib/reading-history.ts";
   import { theme } from "#lib/theme.svelte.ts";
   import type { LayoutProps } from "./$types";
 
@@ -25,6 +26,8 @@
     };
     theme.start();
   });
+
+  onMount(() => readingHistory.start());
 
   // After a new deploy, a tab that's been open a while still runs the old
   // code, and moving between pages it already loaded keeps it, so new

@@ -19,6 +19,11 @@ export type PageMetadata = {
   progressBar?: boolean;
   /** Whether the planet rises beside the page by night. Defaults to `true`. */
   planet?: boolean;
+  /**
+   * Whether the page is an article, which the site remembers was opened and
+   * read. Defaults to `true`.
+   */
+  tracked?: boolean;
 };
 
 export type PageModule = { default: Component; metadata: PageMetadata };
