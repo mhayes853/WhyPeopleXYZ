@@ -4,8 +4,7 @@
   own (`CrystalScene.svelte`). It runs straight down the middle of its
   positioned parent, gathers around the parent's `[data-crystal]` elements,
   and dims behind its `[data-writing]` elements so they're easy to read. It
-  also draws the halos around the `[data-dot]` elements, other than those
-  set to `data-dot="unlit"`.
+  also draws the halos around the `[data-dot]` elements.
 
   Smoke above a reading line, a little below the middle of the screen, is
   bright, and the rest is faint, and halos light up as they pass it. All of
@@ -103,7 +102,7 @@
     let rowsTexture: WebGLTexture | null = null;
 
     // Everything here is in CSS pixels from the track's top left.
-    let dots: { x: number; y: number; lit: boolean }[] = [];
+    let dots: { x: number; y: number }[] = [];
     let crystals: Crystal[] = [];
     let writing: Writing[] = [];
     let start = 0;
@@ -145,12 +144,7 @@
           y: rect.top + rect.height / 2 - box.top,
         };
       };
-      dots = [...track.querySelectorAll<HTMLElement>("[data-dot]")].map(
-        (element) => ({
-          ...middle(element),
-          lit: element.dataset.dot !== "unlit",
-        }),
-      );
+      dots = [...track.querySelectorAll("[data-dot]")].map(middle);
       crystals = [...track.querySelectorAll("[data-crystal]")].map((element) => {
         const { x, y } = middle(element);
         const entry = element.closest("li") ?? element;
@@ -224,7 +218,6 @@
         }
       }
       for (const dot of dots) {
-        if (!dot.lit) continue;
         const first = Math.max(0, Math.ceil(toRow(dot.y - HALO)));
         const last = Math.min(rows, Math.floor(toRow(dot.y + HALO)));
         const across = Math.round(((dot.x - left) / width) * 65535);

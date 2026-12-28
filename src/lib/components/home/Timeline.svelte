@@ -6,7 +6,8 @@
   crystal. The other essays sit in the middle, with a big one.
 
   What the visitor has read is quieter, with a hollow mark, and what they
-  only opened says so. That's known once the page has started.
+  only opened says so. That's known once the page has started. A note's
+  hollow mark still fills with light as it's scrolled past.
 
   The positions are all CSS, so the page is laid out the same before its
   script runs; `TimelineAura` then measures where the entries landed and
@@ -202,11 +203,7 @@
                   href={entry.href}
                   data-writing
                 >
-                  <span
-                    class="mote"
-                    data-dot={status === "read" ? "unlit" : ""}
-                    aria-hidden="true"
-                  ></span>
+                  <span class="mote" data-dot aria-hidden="true"></span>
                   <span>
                     <span class="block text-[0.8em] leading-normal"
                       ><time datetime={entry.iso}>{entry.day}</time>
