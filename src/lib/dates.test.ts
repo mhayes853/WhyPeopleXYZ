@@ -5,6 +5,7 @@ import {
   findDateLineInHtml,
   hasTimeOfDay,
   parseDateText,
+  shortDate,
 } from "./dates";
 
 describe("findDateLineInHtml", () => {
@@ -92,5 +93,13 @@ describe("calendarDate", () => {
 
   it("returns null for text that isn't a date", () => {
     expect(calendarDate("— soon")).toBeNull();
+  });
+});
+
+describe("shortDate", () => {
+  it("leaves the year out only when it's the current one", () => {
+    const now = new Date(2026, 11, 27);
+    expect(shortDate(new Date(2026, 11, 2, 23, 59), now)).toBe("Dec 2");
+    expect(shortDate(new Date(2025, 0, 18), now)).toBe("Jan 18, 2025");
   });
 });

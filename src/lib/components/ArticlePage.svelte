@@ -4,7 +4,7 @@
   notes: its head tags, header and planet, and the reading bar. It also
   provides the article's details to the components within it, and remembers
   when it's opened and read. The article itself is an `<article>` element
-  among the children, and `footer` goes after it.
+  among the children, and `footer` goes after the line that ends it.
 -->
 <script lang="ts">
   import { untrack, type Snippet } from "svelte";
@@ -12,6 +12,7 @@
   import { readingHistory } from "../reading-history";
   import { theme } from "../theme.svelte.ts";
   import { trackReading } from "../track-reading";
+  import ArticleEnd from "./ArticleEnd.svelte";
   import PlanetBackdrop from "./effects/PlanetBackdrop.svelte";
   import { navLinks, type NavLinkName } from "./nav";
   import PageHead from "./PageHead.svelte";
@@ -81,5 +82,9 @@
 <SiteHeader links={navLinks(nav)} />
 
 {@render children()}
+
+{#if tracked}
+  <ArticleEnd line={footer !== undefined} />
+{/if}
 
 {@render footer?.()}

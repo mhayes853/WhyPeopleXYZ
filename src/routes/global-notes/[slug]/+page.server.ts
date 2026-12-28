@@ -1,5 +1,5 @@
 import { error } from "@sveltejs/kit";
-import { globalNoteSlugs } from "#lib/content/global-notes.ts";
+import { globalNotePath, globalNoteSlugs } from "#lib/content/global-notes.ts";
 import { getGlobalNotes, toNoteSummary } from "#lib/server/content.ts";
 import type { EntryGenerator, PageServerLoad } from "./$types";
 
@@ -13,12 +13,12 @@ export const load: PageServerLoad = ({ params }) => {
     error(404);
   }
   const link = (i: number) =>
-    notes[i] ? { slug: notes[i].slug, title: notes[i].title } : null;
+    notes[i] ? { path: globalNotePath(notes[i].slug), title: notes[i].title } : null;
   const note = notes[index];
   return {
     note: toNoteSummary(note),
     article: {
-      path: `/global-notes/${note.slug}`,
+      path: globalNotePath(note.slug),
       words: note.words,
       readingMinutes: note.readingMinutes,
       date: note.date,

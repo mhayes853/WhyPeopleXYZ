@@ -1,3 +1,4 @@
+import { globalNotePath } from "#lib/content/global-notes.ts";
 import { homeSections, type HomeCard } from "#lib/content/home.ts";
 import { minutesToRead } from "#lib/reading-time.ts";
 import { getGlobalNotes, getPageSummary } from "#lib/server/content.ts";
@@ -8,11 +9,9 @@ type Note = ReturnType<typeof getGlobalNotes>[number];
 /** A writing, and how many words it has. */
 type Counted = Writing & { words: number };
 
-const noteHref = (slug: string) => `/global-notes/${slug}`;
-
 /** What the timeline needs to know about a global note. */
 const fromNote = ({ slug, title, date, words, anchor }: Note): Counted => ({
-  href: noteHref(slug),
+  href: globalNotePath(slug),
   title,
   date,
   words,
