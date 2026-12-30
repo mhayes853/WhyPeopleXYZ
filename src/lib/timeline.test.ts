@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildTimeline } from "./timeline";
+import { buildTimeline, toMark } from "./timeline";
 
 const note = (title: string, date: string) => ({
   href: `/${title}`,
@@ -89,5 +89,20 @@ describe("buildTimeline", () => {
 
   it("throws for a date it can't read", () => {
     expect(() => buildTimeline([note("a", "soon")])).toThrow();
+  });
+});
+
+describe("toMark", () => {
+  it("spells out the date and says whether it's an essay", () => {
+    expect(toMark(note("a", "2/26/26 (4:26 AM)"))).toEqual({
+      href: "/a",
+      title: "a",
+      words: 200,
+      iso: "2026-02-26",
+      date: "Feb 26, 2026",
+      essay: false,
+    });
+    const essay = { subtitle: "Why", theme: "Swift Bits" };
+    expect(toMark({ ...note("b", "6/7/2025"), essay }).essay).toBe(true);
   });
 });

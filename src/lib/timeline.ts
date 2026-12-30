@@ -29,6 +29,31 @@ export type TimelineMonth = {
   entries: TimelineEntry[];
 };
 
+/** What the timeline below an article needs to know about a writing. */
+export type Mark = {
+  href: string;
+  title: string;
+  words: number;
+  /** e.g. "2026-01-18". */
+  iso: string;
+  /** e.g. "Jan 18, 2026". */
+  date: string;
+  essay: boolean;
+};
+
+export const toMark = ({ href, title, words, date, essay }: Writing): Mark => {
+  const day = calendarDate(date);
+  if (!day) throw new Error(`Unparseable date: "${date}"`);
+  return {
+    href,
+    title,
+    words,
+    iso: day.iso,
+    date: day.short,
+    essay: essay !== undefined,
+  };
+};
+
 /**
  * Joins neighboring months of a year that have only essays, which are too
  * few each for a heading of their own.
