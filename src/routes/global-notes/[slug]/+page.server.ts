@@ -1,29 +1,26 @@
 import { error } from "@sveltejs/kit";
 import { globalNotePath, globalNoteSlugs } from "#lib/content/global-notes.ts";
 import { getGlobalNotes, toNoteSummary } from "#lib/server/content.ts";
+import { getNeighbors } from "#lib/server/writings.ts";
 import type { EntryGenerator, PageServerLoad } from "./$types";
 
 export const entries: EntryGenerator = () =>
   globalNoteSlugs.map((slug) => ({ slug }));
 
 export const load: PageServerLoad = ({ params }) => {
-  const notes = getGlobalNotes();
-  const index = notes.findIndex((note) => note.slug === params.slug);
-  if (index === -1) {
+  const note = getGlobalNotes().find((note) => note.slug === params.slug);
+  if (!note) {
     error(404);
   }
-  const link = (i: number) =>
-    notes[i] ? { path: globalNotePath(notes[i].slug), title: notes[i].title } : null;
-  const note = notes[index];
+  const path = globalNotePath(note.slug);
   return {
     note: toNoteSummary(note),
     article: {
-      path: globalNotePath(note.slug),
+      path,
       words: note.words,
       readingMinutes: note.readingMinutes,
       date: note.date,
     },
-    newer: link(index - 1),
-    older: link(index + 1),
+    neighbors: getNeighbors(path),
   };
 };

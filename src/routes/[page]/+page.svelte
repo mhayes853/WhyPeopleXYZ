@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ArticleNeighbors from "#lib/components/ArticleNeighbors.svelte";
   import ArticlePage from "#lib/components/ArticlePage.svelte";
   import type { PageProps } from "./$types";
 
@@ -15,4 +16,10 @@
   tracked={data.metadata.tracked}
 >
   <data.content />
+
+  {#snippet footer()}
+    {#if data.neighbors}
+      <ArticleNeighbors {...data.neighbors} />
+    {/if}
+  {/snippet}
 </ArticlePage>
