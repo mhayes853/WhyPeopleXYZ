@@ -27,8 +27,8 @@ export const random = (seed: number) => () => {
   return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
 };
 
-/** Smooth 2D value noise for the rocks' surfaces. */
-const valueNoise = (rand: () => number) => {
+/** Smooth 2D value noise, from 0 to 1, that repeats every 64 units. */
+export const valueNoise = (rand: () => number) => {
   // A power of two, so the mask below wraps around the grid.
   const size = 64;
   const wrap = size - 1;

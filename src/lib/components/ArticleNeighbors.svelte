@@ -1,17 +1,18 @@
 <!--
   @component
   Links to what was written just before and after an article, essays and
-  global notes alike, shown below it.
+  global notes alike, shown below it, over a timeline of everything written.
 -->
 <script lang="ts">
   import { readingHistory } from "../reading-history";
   import type { Neighbors } from "../server/writings";
+  import ArticleTimeline from "./ArticleTimeline.svelte";
 
   let { newer, older }: Neighbors = $props();
 </script>
 
 <nav
-  class="mx-auto mt-16 flex w-full max-w-[42rem] items-start justify-between gap-6 border-t border-line pt-8 text-left"
+  class="relative z-10 mx-auto mt-16 flex w-full max-w-[42rem] items-start justify-between gap-6 border-t border-line pt-8 text-left"
   aria-label="More writings"
 >
   {#each [{ label: "Newer", writing: newer }, { label: "Older", writing: older }] as link (link.label)}
@@ -38,3 +39,5 @@
     {/if}
   {/each}
 </nav>
+
+<ArticleTimeline />
