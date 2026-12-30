@@ -9,6 +9,15 @@
   import ArticleTimeline from "./ArticleTimeline.svelte";
 
   let { newer, older }: Neighbors = $props();
+
+  // The link being pointed at, which the timeline shows too.
+  let hovered = $state<string | null>(null);
+
+  // A link that's followed is replaced without the pointer leaving it.
+  $effect(() => {
+    void [newer, older];
+    hovered = null;
+  });
 </script>
 
 <nav
@@ -23,6 +32,10 @@
           link.label === "Older" && "ml-auto text-right",
         ]}
         href={link.writing.href}
+        onpointerenter={({ pointerType }) => {
+          if (pointerType !== "touch") hovered = link.writing!.href;
+        }}
+        onpointerleave={() => (hovered = null)}
       >
         <span
           class="font-sans text-[0.75em] font-semibold tracking-[0.12em] text-ink-faint uppercase"
@@ -40,4 +53,4 @@
   {/each}
 </nav>
 
-<ArticleTimeline />
+<ArticleTimeline highlighted={hovered} />
