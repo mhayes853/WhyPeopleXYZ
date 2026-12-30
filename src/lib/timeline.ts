@@ -29,6 +29,31 @@ export type TimelineMonth = {
   entries: TimelineEntry[];
 };
 
+/** What the timeline below an article needs to know about a writing. */
+export type Mark = {
+  href: string;
+  title: string;
+  words: number;
+  /** e.g. "2026-01-18". */
+  iso: string;
+  /** e.g. "Jan 18, 2026". */
+  date: string;
+  essay: boolean;
+};
+
+export const toMark = ({ href, title, words, date, essay }: Writing): Mark => {
+  const day = calendarDate(date);
+  if (!day) throw new Error(`Unparseable date: "${date}"`);
+  return {
+    href,
+    title,
+    words,
+    iso: day.iso,
+    date: day.short,
+    essay: essay !== undefined,
+  };
+};
+
 /**
  * Joins neighboring months of a year that have only essays, which are too
  * few each for a heading of their own.
@@ -50,16 +75,22 @@ const joinEssayMonths = (months: TimelineMonth[]): TimelineMonth[] => {
 };
 
 /**
+ * Sorts writings newest first. Ones of the same date keep the order they
+ * came in.
+ */
+export const newestFirst = (writings: Writing[]): Writing[] =>
+  writings
+    .map((writing) => ({ writing, key: dateSortKey(writing.date) }))
+    .sort((a, b) => b.key - a.key)
+    .map(({ writing }) => writing);
+
+/**
  * Sorts writings newest first and groups them by month. Months without any
- * are left out, ones with only essays are joined, and writings of the same
- * date keep the order they came in.
+ * are left out, and ones with only essays are joined.
  */
 export const buildTimeline = (writings: Writing[]): TimelineMonth[] => {
   const months: TimelineMonth[] = [];
-  const sorted = writings
-    .map((writing) => ({ writing, key: dateSortKey(writing.date) }))
-    .sort((a, b) => b.key - a.key);
-  for (const { writing } of sorted) {
+  for (const writing of newestFirst(writings)) {
     const { date, ...rest } = writing;
     // `dateSortKey` has already thrown if the date can't be read.
     const { iso, long, short } = calendarDate(date)!;

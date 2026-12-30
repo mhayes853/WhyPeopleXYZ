@@ -1,0 +1,39 @@
+import { describe, expect, it } from "vitest";
+import { homeSections } from "../content/home";
+import { dateSortKey } from "../dates";
+import { getNeighbors, getWritings } from "./writings";
+
+describe("getWritings", () => {
+  it("lists every essay and note once, newest first", () => {
+    const writings = getWritings();
+    expect(new Set(writings.map(({ href }) => href)).size).toBe(writings.length);
+    expect(writings.filter(({ essay }) => essay)).toHaveLength(
+      homeSections.flatMap(({ cards }) => cards).length,
+    );
+    const keys = writings.map(({ date }) => dateSortKey(date));
+    expect(keys).toEqual(keys.toSorted((a, b) => b - a));
+  });
+});
+
+describe("getNeighbors", () => {
+  it("leads through every writing, essays and notes alike", () => {
+    const writings = getWritings();
+    const visited: string[] = [];
+    let href: string | undefined = writings[0].href;
+    while (href) {
+      visited.push(href);
+      href = getNeighbors(href)?.older?.href;
+    }
+    expect(visited).toEqual(writings.map(({ href }) => href));
+  });
+
+  it("stops at either end", () => {
+    const writings = getWritings();
+    expect(getNeighbors(writings[0].href)?.newer).toBeNull();
+    expect(getNeighbors(writings.at(-1)!.href)?.older).toBeNull();
+  });
+
+  it("has none for a page that isn't in the timeline", () => {
+    expect(getNeighbors("/about")).toBeNull();
+  });
+});
