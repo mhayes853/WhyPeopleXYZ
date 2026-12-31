@@ -1,10 +1,8 @@
 import { clamp, mix } from "#lib/math.ts";
 
-// Pull back around the middle of the view. The last frame uses the full
-// photograph, with the sea 46% down the screen and the lawn at the bottom.
-const ZOOM = 1.075;
-// The widest shape that shows the photograph's full height.
-const WIDEST = 1.6 * 1.08;
+const START_ZOOM = 1.075;
+const MIN_PULLBACK_SCREENS = 4;
+const WIDEST_UNCROPPED_ASPECT = 1.6 * 1.08;
 
 export function vistaCamera(
   scroll: number,
@@ -13,48 +11,43 @@ export function vistaCamera(
   pageHeight: number,
   mast: number,
 ) {
-  // Logarithmic travel makes the speed fall as 1 / (height + scroll),
-  // leaving some movement even near the end of a long article. Give
-  // short pages at least four screens to spread the full pullback over.
   const maxScroll = Math.max(0, pageHeight - height);
-  const end = Math.max(4 * height, maxScroll);
+  const end = Math.max(MIN_PULLBACK_SCREENS * height, maxScroll);
   const y = clamp(scroll, 0, maxScroll);
+  // Logarithmic travel slows down but never quite stops, even near the end
+  // of a long article.
   const travel = Math.log1p(y / height) / Math.log1p(end / height);
-  const zoom = mix(ZOOM, 1, travel);
-  const needleScale = zoom / ZOOM;
-  // Wider screens crop the photograph's height to keep its proportions. The
-  // railing and lawn make the view an overlook, so give up more of the sky.
-  const crop = Math.min(1, (WIDEST * height) / width);
-  const lift = Math.min(0.07, 0.22 * (1 - crop));
+  const zoom = mix(START_ZOOM, 1, travel);
+  const needleScale = zoom / START_ZOOM;
+  const visibleFraction = Math.min(1, (WIDEST_UNCROPPED_ASPECT * height) / width);
+  // The railing and lawn make the view an overlook, so cropping gives up
+  // more of the sky than of them.
+  const lift = Math.min(0.07, 0.22 * (1 - visibleFraction));
   return {
     travel,
     zoom,
-    /** How much of the photograph's height fits, from 0 to 1. */
-    crop,
+    visibleFraction,
     horizon: 0.49 - 0.03 * travel - lift,
-    // Keep the mast over the same point in the city as the view widens.
+    // Keeps the mast over the same point in the city as the view widens.
     needleX: 0.5 + (mast - 0.5) * needleScale,
     needleScale,
   };
 }
 
-/**
- * Both directions of scrolling speed up the prevailing wind. Accumulate
- * time, so slowing back down never rewinds the clouds.
- */
+// Time accumulates, so slowing back down never rewinds the clouds.
 export function cloudClock() {
   let last: number | undefined;
   let velocity = 0;
   let seconds = 0;
-  return (now: number, screens: number) => {
+  return (now: number, screensScrolled: number) => {
     // Don't catch up after a hidden tab or a long frame.
     const dt = last === undefined ? 0 : Math.min(0.15, (now - last) / 1000);
     last = now;
     if (dt > 0) {
-      const rate = Math.abs(screens) / dt;
-      // The wind picks up faster than it settles. Cap the response to
-      // big jumps like following a link to the end of a long article.
-      const decay = Math.exp(-dt / (rate > velocity ? 0.095 : 0.23));
+      const rate = Math.abs(screensScrolled) / dt;
+      const responseSeconds = rate > velocity ? 0.095 : 0.23;
+      const decay = Math.exp(-dt / responseSeconds);
+      // Capped for big jumps, like a link to the end of a long article.
       velocity = Math.min(2.5, velocity * decay + rate * (1 - decay));
       seconds += dt * (1 + 3.7 * (1 - Math.exp(-1.6 * velocity)));
     }

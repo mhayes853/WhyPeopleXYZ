@@ -1,25 +1,7 @@
-/**
- * A WebGL canvas that draws a whole scene, however many shaders it takes.
- *
- * A scene is a stack of layers: some are a fragment shader run over every
- * pixel, some are drawn into textures of their own, at their own size and
- * pace (`Pass`), and some are batches of sprites (`sprites.ts`). They're all
- * drawn onto one canvas, so the page has one context to set up and the
- * browser one layer to blend with what's around it.
- *
- * Uniforms are set by name, textures included, and each draw sets all the
- * state it needs, so layers can be drawn in any order. The shaders
- * themselves live in `./shaders`.
- */
-
 import NOISE from "./shaders/noise.glsl?raw";
 import FULLSCREEN from "./shaders/fullscreen.vert.glsl?raw";
-import { opening, type Step } from "./startup.ts";
+import { createsContext, type Step } from "./startup.ts";
 
-/**
- * A fragment shader, to run over every pixel, or one with its own vertex
- * shader and the names of its attributes, in the order of their locations.
- */
 export type Source =
   | string
   | { vertex: string; fragment: string; attributes: string[] };
@@ -29,41 +11,24 @@ export type Values = Record<
   number | readonly number[] | Float32Array | WebGLTexture
 >;
 
-/**
- * How a layer lands on what's already drawn. All of them take colors that
- * are multiplied by their alpha.
- * - `none` replaces it.
- * - `over` goes on top.
- * - `under` goes beneath, showing only where the canvas is still clear. A
- *   scene drawn from front to back with it can dim or fade a few layers
- *   together before the ones behind them are drawn.
- * - `multiply` scales it by the layer's color and alpha, to dim or mask it.
- */
 export type Blend = "none" | "over" | "under" | "multiply";
 
-/** Part of the canvas, in its pixels from its top left. */
-export type Box = { x: number; y: number; width: number; height: number };
+export type PixelBox = { x: number; y: number; width: number; height: number };
 
 export type DrawOptions = {
   blend?: Blend;
-  box?: Box;
-  /** Draws into it, instead of onto the canvas. */
-  target?: Target;
+  box?: PixelBox;
+  target?: RenderTarget;
 };
 
 export type TextureOptions = {
-  /** Blends between texels, rather than taking the nearest. */
   smooth?: boolean;
-  /** Repeats across, and with `tile` down too. Sides are powers of two. */
-  repeat?: boolean;
-  tile?: boolean;
-  /** Keeps smaller copies, for an image that's drawn much smaller. */
+  repeatX?: boolean;
+  repeatY?: boolean;
   mipmaps?: boolean;
-  /** Multiplies an image's colors by its alpha as it's uploaded. */
-  premultiply?: boolean;
+  premultiplyAlpha?: boolean;
 };
 
-/** A fragment shader and the program it's linked into. */
 type Linking = { program: WebGLProgram; fragment: WebGLShader };
 
 type Canvas = HTMLCanvasElement | OffscreenCanvas;
@@ -77,11 +42,9 @@ const contextFor = (canvas: Canvas, attributes: WebGLContextAttributes) =>
     ...attributes,
   }) as WebGLRenderingContext | null;
 
-/** Lets go of a context and everything made with it. */
-const release = (gl: WebGLRenderingContext | null) =>
+const releaseContext = (gl: WebGLRenderingContext | null) =>
   gl?.getExtension("WEBGL_lose_context")?.loseContext();
 
-/** Links shaders, which can be started ahead and finished later. */
 class Linker {
   #gl: WebGLRenderingContext;
   #header: string;
@@ -93,11 +56,10 @@ class Linker {
     const highp =
       (gl.getShaderPrecisionFormat(gl.FRAGMENT_SHADER, gl.HIGH_FLOAT)
         ?.precision ?? 0) > 0;
-    // GLSL has no includes, so the noise functions are prepended.
+    // GLSL has no includes.
     this.#header = `precision ${highp ? "highp" : "mediump"} float;\n${NOISE}\n`;
   }
 
-  /** Starts compiling and linking, without waiting for either. */
   start(source: Source): Linking {
     const gl = this.#gl;
     const { vertex, fragment, attributes } =
@@ -120,7 +82,6 @@ class Linker {
     return linking;
   }
 
-  /** Finishes one, starting it now if it wasn't already. */
   finish(source: Source): WebGLProgram {
     const gl = this.#gl;
     const { program, fragment } =
@@ -149,21 +110,21 @@ export class Texture {
   readonly texture: WebGLTexture;
   #gl: WebGLRenderingContext;
   #mipmaps: boolean;
-  #premultiply: boolean;
+  #premultiplyAlpha: boolean;
 
   constructor(
     gl: WebGLRenderingContext,
     {
       smooth = true,
-      repeat = false,
-      tile = false,
+      repeatX = false,
+      repeatY = false,
       mipmaps = false,
-      premultiply = false,
+      premultiplyAlpha = false,
     }: TextureOptions = {},
   ) {
     this.#gl = gl;
     this.#mipmaps = mipmaps;
-    this.#premultiply = premultiply;
+    this.#premultiplyAlpha = premultiplyAlpha;
     this.texture = gl.createTexture()!;
     const filter = smooth ? gl.LINEAR : gl.NEAREST;
     gl.activeTexture(gl.TEXTURE0);
@@ -171,8 +132,8 @@ export class Texture {
     for (const [name, value] of [
       [gl.TEXTURE_MIN_FILTER, mipmaps ? gl.LINEAR_MIPMAP_LINEAR : filter],
       [gl.TEXTURE_MAG_FILTER, filter],
-      [gl.TEXTURE_WRAP_S, repeat || tile ? gl.REPEAT : gl.CLAMP_TO_EDGE],
-      [gl.TEXTURE_WRAP_T, tile ? gl.REPEAT : gl.CLAMP_TO_EDGE],
+      [gl.TEXTURE_WRAP_S, repeatX ? gl.REPEAT : gl.CLAMP_TO_EDGE],
+      [gl.TEXTURE_WRAP_T, repeatY ? gl.REPEAT : gl.CLAMP_TO_EDGE],
     ]) {
       gl.texParameteri(gl.TEXTURE_2D, name, value);
     }
@@ -187,7 +148,7 @@ export class Texture {
     const { TEXTURE_2D, RGBA, UNSIGNED_BYTE } = gl;
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(TEXTURE_2D, this.texture);
-    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, this.#premultiply);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, this.#premultiplyAlpha);
     if ("data" in image && !(image instanceof ImageData)) {
       const { width, height, data } = image;
       // prettier-ignore
@@ -201,8 +162,7 @@ export class Texture {
   }
 }
 
-/** A texture that can be drawn into, sized by `resize`. */
-class Target {
+class RenderTarget {
   readonly framebuffer: WebGLFramebuffer;
   width = 0;
   height = 0;
@@ -224,9 +184,8 @@ class Target {
     this.width = width;
     this.height = height;
     this.#image.upload({ width, height, data: null });
-    // An RGBA texture of bytes, within the maximum size, can always be
-    // drawn to in WebGL 1, so the framebuffer isn't checked: checking
-    // waits for the GPU process, which may be busy with other shaders.
+    // Its completeness isn't checked, because checking waits for the GPU
+    // process. WebGL 1 can always draw to an RGBA texture of bytes.
     const gl = this.#gl;
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.framebuffer);
     gl.framebufferTexture2D(
@@ -242,20 +201,18 @@ class Target {
 export class Shader {
   #gl: WebGLRenderingContext;
   #program: WebGLProgram;
-  /** One triangle that covers the whole viewport, which clips it. */
-  #triangle: WebGLBuffer;
+  #viewportTriangle: WebGLBuffer;
   #setters = new Map<string, (value: Values[string]) => void>();
-  /** The texture each of its samplers reads, on the unit of its index. */
-  #textures: (WebGLTexture | null)[] = [];
+  #texturesByUnit: (WebGLTexture | null)[] = [];
 
   constructor(
     gl: WebGLRenderingContext,
     program: WebGLProgram,
-    triangle: WebGLBuffer,
+    viewportTriangle: WebGLBuffer,
   ) {
     this.#gl = gl;
     this.#program = program;
-    this.#triangle = triangle;
+    this.#viewportTriangle = viewportTriangle;
 
     gl.useProgram(program);
     const count = gl.getProgramParameter(program, gl.ACTIVE_UNIFORMS);
@@ -271,14 +228,14 @@ export class Shader {
           gl.uniformMatrix3fv(at, false, value),
       }[type];
       if (type === gl.SAMPLER_2D) {
-        const unit = this.#textures.push(null) - 1;
+        const unit = this.#texturesByUnit.push(null) - 1;
         gl.uniform1i(at, unit);
         this.#setters.set(
           name,
-          (value) => (this.#textures[unit] = value as WebGLTexture),
+          (value) => (this.#texturesByUnit[unit] = value as WebGLTexture),
         );
       } else if (setter) {
-        // An array's name comes with its first index.
+        // WebGL names an array uniform after its first element.
         this.#setters.set(
           name.replace("[0]", ""),
           setter as (value: unknown) => void,
@@ -287,20 +244,11 @@ export class Shader {
     }
   }
 
-  /**
-   * Sets uniforms by name. They keep their values between draws. Names the
-   * shader doesn't use are ignored.
-   */
   set(values: Values) {
     this.#gl.useProgram(this.#program);
     for (const name in values) this.#setters.get(name)?.(values[name]);
   }
 
-  /**
-   * Gets ready to draw with it: to the canvas, or `box` within it, with its
-   * textures bound. `uniform vec2 uSize` gets the size of what's drawn on,
-   * and `uniform vec4 uBox` the box, as gl_FragCoord counts.
-   */
   begin({ blend = "none", box, target }: DrawOptions = {}) {
     const gl = this.#gl;
     const width = target?.width ?? gl.drawingBufferWidth;
@@ -312,22 +260,20 @@ export class Shader {
     gl.viewport(area[0], area[1], area[2], area[3]);
     this.#blendWith(blend);
     this.set({ uSize: [width, height], uBox: area });
-    this.#textures.forEach((texture, unit) => {
+    this.#texturesByUnit.forEach((texture, unit) => {
       gl.activeTexture(gl.TEXTURE0 + unit);
       gl.bindTexture(gl.TEXTURE_2D, texture);
     });
   }
 
-  /** Runs it over every pixel of the canvas, or of `box`. */
   draw(options?: DrawOptions) {
     const gl = this.#gl;
     this.begin(options);
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.#triangle);
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.#viewportTriangle);
     gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
 
-  /** Lets go of it, for one that's only drawn once. */
   dispose() {
     this.#gl.deleteProgram(this.#program);
   }
@@ -345,26 +291,23 @@ export class Shader {
   }
 }
 
-/** A layer in a texture of its own, for one that's smaller or slower. */
 export class Pass {
   #shader: Shader;
-  #target: Target;
+  #target: RenderTarget;
 
   constructor(gl: WebGLRenderingContext, shader: Shader) {
     this.#shader = shader;
-    this.#target = new Target(gl);
+    this.#target = new RenderTarget(gl);
   }
 
   get texture(): WebGLTexture {
     return this.#target.texture;
   }
 
-  /** Sets the shader's uniforms, as `Shader.set` does. */
   set(values: Values) {
     this.#shader.set(values);
   }
 
-  /** Draws it again at the given size. */
   render(width: number, height: number, values: Values = {}) {
     this.#target.resize(
       Math.max(1, Math.round(width)),
@@ -375,20 +318,18 @@ export class Pass {
   }
 }
 
-/**
- * Makes everything a scene draws with. All of it throws if it can't be made,
- * which fails a startup step.
- */
+// One canvas draws a whole scene, because each WebGL context takes a while to
+// set up, and each canvas is another layer for the browser to blend.
 export class Stage {
   readonly gl: WebGLRenderingContext;
   #linker: Linker;
-  #triangle: WebGLBuffer;
+  #viewportTriangle: WebGLBuffer;
 
   constructor(gl: WebGLRenderingContext, linker: Linker) {
     this.gl = gl;
     this.#linker = linker;
-    this.#triangle = gl.createBuffer()!;
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.#triangle);
+    this.#viewportTriangle = gl.createBuffer()!;
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.#viewportTriangle);
     gl.bufferData(
       gl.ARRAY_BUFFER,
       new Float32Array([-1, -1, 3, -1, -1, 3]),
@@ -397,28 +338,19 @@ export class Stage {
     gl.enableVertexAttribArray(0);
   }
 
-  /**
-   * Sets up a stage right away, or returns `null` without WebGL. Finishing
-   * its shaders holds up the page; the scenes use `PreparedStage` instead.
-   */
-  static open(canvas: Canvas, attributes: WebGLContextAttributes): Stage | null {
+  static openSync(canvas: Canvas, attributes: WebGLContextAttributes): Stage | null {
     const gl = contextFor(canvas, attributes);
     return gl && new Stage(gl, new Linker(gl));
   }
 
   shader(source: Source): Shader {
-    return new Shader(this.gl, this.#linker.finish(source), this.#triangle);
+    return new Shader(this.gl, this.#linker.finish(source), this.#viewportTriangle);
   }
 
-  /** Sets up a fragment shader that draws into a texture of its own. */
   pass(fragment: string): Pass {
     return new Pass(this.gl, this.shader(fragment));
   }
 
-  /**
-   * Runs a fragment shader once into a texture, so a pattern that never
-   * changes can be looked up each frame instead of worked out again.
-   */
   bake(
     fragment: string,
     width: number,
@@ -430,7 +362,7 @@ export class Stage {
       throw new Error(`Can't bake a texture ${width} pixels wide`);
     }
     const shader = this.shader(fragment);
-    const target = new Target(gl, { repeat: true, tile });
+    const target = new RenderTarget(gl, { repeatX: true, repeatY: tile });
     target.resize(width, height);
     shader.draw({ target });
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
@@ -443,29 +375,16 @@ export class Stage {
     return new Texture(this.gl, options);
   }
 
-  /** Lets go of the context and everything made with it. */
   dispose() {
-    release(this.gl);
+    releaseContext(this.gl);
   }
 }
 
-/**
- * Sets up a stage in steps for the startup queue (`startup.ts`): creating
- * the context, which runs alone in its frame; starting `shaders`, everything
- * the scene is going to use; and waiting for the browser to prepare them.
- * Where it supports `KHR_parallel_shader_compile`, it prepares them in the
- * background and the waiting step only checks; elsewhere the waiting
- * happens when the scene first asks for one.
- *
- * `size` sizes the canvas (see `fit`) right before its context is created.
- * `meanwhile` has more of the scene's steps, to run while the shaders are
- * being prepared.
- */
 export class PreparedStage {
-  /** The steps that set the stage up, for the startup queue. */
   readonly steps: Step[];
   #gl: WebGLRenderingContext | null = null;
   #parallel: { COMPLETION_STATUS_KHR: number } | null = null;
+  // The first step sets these, and the others only run if it succeeds.
   #linker!: Linker;
   #stage!: Stage;
 
@@ -474,14 +393,14 @@ export class PreparedStage {
     attributes: WebGLContextAttributes,
     {
       shaders,
-      size,
+      fitCanvas,
       meanwhile,
-    }: { shaders: Source[]; size?: () => void; meanwhile?: Step[] },
+    }: { shaders: Source[]; fitCanvas?: () => void; meanwhile?: Step[] },
   ) {
-    // Each step runs only once the one before it has succeeded.
     this.steps = [
-      opening(() => {
-        size?.();
+      createsContext(() => {
+        // Resizing a canvas that has a context waits for the GPU process.
+        fitCanvas?.();
         const gl = contextFor(canvas, attributes);
         if (!gl) return "fail";
         this.#gl = gl;
@@ -493,38 +412,31 @@ export class PreparedStage {
     ];
   }
 
-  /** The stage. Only for once the steps are done. */
   get stage(): Stage {
     return this.#stage;
   }
 
-  /**
-   * Steps that prepare more shaders, once the stage is set up, for part of
-   * the scene that can come in later. `meanwhile` has steps to run while the
-   * browser works on them.
-   */
   prepare(shaders: Source[], meanwhile: Step[] = []): Step[] {
-    // The programs the browser is still working on.
-    let working: WebGLProgram[] = [];
+    let compiling: WebGLProgram[] = [];
     return [
       () => {
-        working = shaders.map((source) => this.#linker.start(source).program);
+        compiling = shaders.map((source) => this.#linker.start(source).program);
       },
       ...meanwhile,
       () => {
+        // Without the extension, asking would wait for the shaders.
         if (!this.#parallel) return;
         const { COMPLETION_STATUS_KHR } = this.#parallel;
-        working = working.filter(
+        compiling = compiling.filter(
           (program) =>
             !this.#gl!.getProgramParameter(program, COMPLETION_STATUS_KHR),
         );
-        return working.length > 0 ? "wait" : "done";
+        return compiling.length > 0 ? "wait" : "done";
       },
     ];
   }
 
-  /** Lets go of the stage, or of whatever of it has been set up. */
   dispose() {
-    release(this.#gl);
+    releaseContext(this.#gl);
   }
 }

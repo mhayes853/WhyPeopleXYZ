@@ -1,9 +1,4 @@
-/**
- * Pre-shaded rock sprites, painted once onto a sheet: the planet's asteroid
- * belt and the rocks around the crystal.
- */
-
-import { random, valueNoise } from "./random.ts";
+import { seededRandom, valueNoise } from "./random.ts";
 import type { Sprite, SpriteSheet } from "./sprites.ts";
 import type { Step } from "./startup.ts";
 import { smooth } from "#lib/math.ts";
@@ -11,30 +6,20 @@ import { smooth } from "#lib/math.ts";
 type Vec3 = [number, number, number];
 
 export type Lighting = {
-  /**
-   * Direction to the light, in the sprite's space: x right, y up, z toward
-   * the viewer. Normalized.
-   */
-  direction: Vec3;
-  /** The light's color, in linear light. */
-  color: Vec3;
-  /** Light reaching every side, in linear light. */
-  ambient: Vec3;
+  towardLight: Vec3;
+  linearColor: Vec3;
+  linearAmbient: Vec3;
 };
 
-/**
- * Paints one lumpy, cratered rock, `size` pixels square, lit by `lighting`.
- * Every pixel's surface normal comes from an irregular ellipsoid roughened
- * with noise.
- */
+const EDGE = 1.06;
+
 const paintRock = (size: number, seed: number, lighting: Lighting) => {
-  const { direction: light, color, ambient } = lighting;
-  const rand = random(seed);
+  const { towardLight, linearColor: color, linearAmbient: ambient } = lighting;
+  const rand = seededRandom(seed);
   const noise = valueNoise(rand);
   const image = new ImageData(size, size);
   const { data } = image;
 
-  // An irregular outline: the radius wobbles with the angle.
   const lobes = [2, 3, 4, 5, 7].map((k) => ({
     k,
     amplitude: ((0.3 + rand() * 0.7) * 0.22) / Math.sqrt(k - 1),
@@ -72,9 +57,10 @@ const paintRock = (size: number, seed: number, lighting: Lighting) => {
       const cy = (y - c.y) / c.radius;
       const squared = cx * cx + cy * cy;
       if (squared < 1.3 * 1.3) {
-        const dd = Math.sqrt(squared);
-        // A bowl with a slightly raised rim.
-        h += dd < 1 ? -(1 - dd * dd) * c.radius * 0.9 : (1.3 - dd) * c.radius * 0.6;
+        const fromCenter = Math.sqrt(squared);
+        const bowl = -(1 - fromCenter * fromCenter) * c.radius * 0.9;
+        const raisedRim = (1.3 - fromCenter) * c.radius * 0.6;
+        h += fromCenter < 1 ? bowl : raisedRim;
       }
     }
     return h;
@@ -86,13 +72,12 @@ const paintRock = (size: number, seed: number, lighting: Lighting) => {
   const sinT = Math.sin(tilt);
   const step = 1 / scale;
 
-  // The surface's slope at a pixel comes from the heights of the pixels
-  // around it, so each height is kept for its neighbors to use. The grid is
-  // a pixel larger than the sprite on every side.
-  const across = size + 2;
-  const heights = new Float64Array(across * across).fill(NaN);
+  // A pixel's slope comes from its neighbors' heights, so each height is kept
+  // for the others to use.
+  const gridWidth = size + 2;
+  const heights = new Float64Array(gridWidth * gridWidth).fill(NaN);
   const heightAt = (px: number, py: number) => {
-    const i = (py + 1) * across + px + 1;
+    const i = (py + 1) * gridWidth + px + 1;
     if (Number.isNaN(heights[i])) {
       heights[i] = height((px + 0.5 - half) / scale, (half - py - 0.5) / scale);
     }
@@ -101,58 +86,54 @@ const paintRock = (size: number, seed: number, lighting: Lighting) => {
 
   for (let py = 0; py < size; py++) {
     for (let px = 0; px < size; px++) {
-      // Rock space, y up, before the outline's tilt and squash.
       const sx = (px + 0.5 - half) / scale;
       const sy = (half - py - 0.5) / scale;
-      const rx = sx * cosT + sy * sinT;
-      const ry = (-sx * sinT + sy * cosT) / stretch;
-      const distance = Math.sqrt(rx * rx + ry * ry);
-      // Clear of the rock wherever its outline is.
-      if (distance >= 1.06 * maxOutline) continue;
-      const reach = outline(Math.atan2(ry, rx));
+      const untiltedX = sx * cosT + sy * sinT;
+      const untiltedY = (-sx * sinT + sy * cosT) / stretch;
+      const distance = Math.sqrt(untiltedX * untiltedX + untiltedY * untiltedY);
+      // Skips the slower outline for pixels clear of the rock whatever its shape.
+      if (distance >= EDGE * maxOutline) continue;
+      const reach = outline(Math.atan2(untiltedY, untiltedX));
       const d = distance / reach;
-      if (d >= 1.06) continue;
+      if (d >= EDGE) continue;
 
       const z = Math.sqrt(Math.max(0, 1 - d * d));
-      // The base ellipsoid's normal, roughened by the height field.
-      const gx = (heightAt(px + 1, py) - heightAt(px - 1, py)) / (2 * step);
-      const gy = (heightAt(px, py - 1) - heightAt(px, py + 1)) / (2 * step);
-      let nx = sx / reach - gx * 0.68;
-      let ny = sy / reach - gy * 0.68;
+      const slopeX = (heightAt(px + 1, py) - heightAt(px - 1, py)) / (2 * step);
+      const slopeY = (heightAt(px, py - 1) - heightAt(px, py + 1)) / (2 * step);
+      let nx = sx / reach - slopeX * 0.68;
+      let ny = sy / reach - slopeY * 0.68;
       let nz = z + 0.15;
       const length = Math.sqrt(nx * nx + ny * ny + nz * nz);
       nx /= length;
       ny /= length;
       nz /= length;
 
-      const diffuse = Math.max(0, nx * light[0] + ny * light[1] + nz * light[2]);
+      const facingLight =
+        nx * towardLight[0] + ny * towardLight[1] + nz * towardLight[2];
+      const diffuse = Math.max(0, facingLight);
       const grain = 0.85 + noise(sx * 18 + offset, sy * 18) * 0.3;
       const a = albedo * grain;
-      // Linear light.
-      const r = a * (diffuse * color[0] + ambient[0]) * (1 + warmth);
-      const g = a * (diffuse * color[1] + ambient[1]);
-      const b = a * (diffuse * color[2] + ambient[2]) * (1 - warmth);
-      // Feather the silhouette before making the smaller copies, so the
-      // edge stays soft as the rock moves between pixels.
-      const alpha = smooth(Math.min(1, (1.06 - d) / 0.24));
+      const linearRed = a * (diffuse * color[0] + ambient[0]) * (1 + warmth);
+      const linearGreen = a * (diffuse * color[1] + ambient[1]);
+      const linearBlue = a * (diffuse * color[2] + ambient[2]) * (1 - warmth);
+      // Feathered before the smaller copies are made, so the edge stays soft
+      // as the rock moves between pixels.
+      const alpha = smooth(Math.min(1, (EDGE - d) / 0.24));
 
       const i = (py * size + px) * 4;
-      data[i] = Math.sqrt(Math.min(1, r)) * 255;
-      data[i + 1] = Math.sqrt(Math.min(1, g)) * 255;
-      data[i + 2] = Math.sqrt(Math.min(1, b)) * 255;
+      data[i] = Math.sqrt(Math.min(1, linearRed)) * 255;
+      data[i + 1] = Math.sqrt(Math.min(1, linearGreen)) * 255;
+      data[i + 2] = Math.sqrt(Math.min(1, linearBlue)) * 255;
       data[i + 3] = alpha * 255;
     }
   }
   return image;
 };
 
-/** Rocks painted onto `sheet`, whose sprites are `size` pixels across. */
 export class RockSprites {
   readonly sheet: SpriteSheet;
-  /** The rocks painted so far. */
   readonly sprites: Sprite[] = [];
-  /** Steps for the startup queue that paint them, one each. */
-  readonly steps: Step[];
+  readonly paintSteps: Step[];
 
   constructor(
     sheet: SpriteSheet,
@@ -162,7 +143,7 @@ export class RockSprites {
     lighting: Lighting,
   ) {
     this.sheet = sheet;
-    this.steps = Array.from({ length: count }, (_, i) => () => {
+    this.paintSteps = Array.from({ length: count }, (_, i) => () => {
       const rock = paintRock(size, seed + i * 7919, lighting);
       this.sprites.push(
         sheet.add((ctx, x, y) => ctx.putImageData(rock, x, y)),

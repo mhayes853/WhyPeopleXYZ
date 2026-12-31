@@ -22,8 +22,8 @@ describe("layOut", () => {
   });
 
   it("spreads out the lines under the lens", () => {
-    const { across, near } = layOut(COUNT, 672, 70.5);
-    expect(near[70]).toBe(1);
+    const { across, magnification } = layOut(COUNT, 672, 70.5);
+    expect(magnification[70]).toBe(1);
     expect(across[71] - across[70]).toBeGreaterThan(20);
     expect(across[11] - across[10]).toBeLessThan(5);
   });
@@ -36,10 +36,9 @@ describe("focusAt", () => {
         const focus = focusAt(COUNT, width, x);
         const { across } = layOut(COUNT, width, focus);
         const pointed = Math.floor(focus);
-        // Past the outermost lines, it stays on them.
-        const reachable = Math.max(across[0], Math.min(across.at(-1)!, x));
-        const nearest = Math.min(...across.map((a) => Math.abs(a - reachable)));
-        expect(Math.abs(across[pointed] - reachable) - nearest).toBeLessThan(2);
+        const xWithinLines = Math.max(across[0], Math.min(across.at(-1)!, x));
+        const nearest = Math.min(...across.map((a) => Math.abs(a - xWithinLines)));
+        expect(Math.abs(across[pointed] - xWithinLines) - nearest).toBeLessThan(2);
       }
     }
   });
@@ -83,10 +82,10 @@ describe("monthStarts", () => {
         { iso: "2025-02-01", date: "Feb 1, 2025" },
       ]),
     ).toEqual([
-      { index: 0, label: "Feb 2026", year: true },
-      { index: 2, label: "Jan", year: false },
-      { index: 3, label: "Dec 2025", year: true },
-      { index: 4, label: "Feb", year: false },
+      { index: 0, label: "Feb 2026", hasYear: true },
+      { index: 2, label: "Jan", hasYear: false },
+      { index: 3, label: "Dec 2025", hasYear: true },
+      { index: 4, label: "Feb", hasYear: false },
     ]);
   });
 });

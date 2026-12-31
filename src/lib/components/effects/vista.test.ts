@@ -17,26 +17,27 @@ it("keeps the needle fixed to the same spot in the city as the camera pulls back
       (top.needleX - 0.5) / top.zoom,
     );
     expect(view.needleScale).toBeCloseTo(view.zoom / top.zoom);
-    // No exposed edges at the top or bottom of the photograph.
-    expect(Math.max(view.horizon, 1 - view.horizon)).toBeLessThanOrEqual(
-      0.54 * view.zoom,
-    );
+    const toFarthestEdge = Math.max(view.horizon, 1 - view.horizon);
+    expect(toFarthestEdge).toBeLessThanOrEqual(0.54 * view.zoom);
   }
   expect(camera(-100)).toEqual(top);
   expect(camera(6500)).toEqual(bottom);
 });
 
+const HIGHEST_RING = 0.38;
+
 it("crops the photograph on wide screens, without exposing its edges", () => {
   for (const width of [1280, 1920, 2560, 3440, 5120]) {
     for (const y of [0, 800, 6400]) {
-      const { crop, horizon, zoom } = vistaCamera(y, width, 1440, 9000, 0.1);
+      const { visibleFraction, horizon, zoom } = vistaCamera(y, width, 1440, 9000, 0.1);
       // Its width fills the screen, so its height has to follow.
-      if (crop < 1) expect(crop * width).toBeCloseTo(1.6 * 1.08 * 1440);
-      expect(Math.max(horizon, 1 - horizon) * crop).toBeLessThanOrEqual(
+      if (visibleFraction < 1) {
+        expect(visibleFraction * width).toBeCloseTo(1.6 * 1.08 * 1440);
+      }
+      expect(Math.max(horizon, 1 - horizon) * visibleFraction).toBeLessThanOrEqual(
         0.54 * zoom,
       );
-      // The highest ring stays on the screen.
-      expect(horizon).toBeGreaterThan(0.38);
+      expect(horizon).toBeGreaterThan(HIGHEST_RING);
     }
   }
 });

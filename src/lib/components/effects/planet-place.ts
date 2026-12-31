@@ -1,34 +1,26 @@
-/** Where the planet sits in the night sky, and how it dims behind writing. */
 import type { PlanetGeometry } from "./planet.ts";
 
-/**
- * Where a shade starts and ends, in CSS pixels, and how much shows through
- * where it's deepest.
- */
-export type Shade = readonly [start: number, end: number, floor: number];
+export type Shade = readonly [
+  start: number,
+  end: number,
+  lowestBrightness: number,
+];
 
 export type PlanetPlace = PlanetGeometry & {
-  /** Deepens down the screen. */
   down: Shade;
-  /** Deepest on the left, and gone by its end on the right. */
   across: Shade;
 };
 
 type Size = { width: number; height: number };
 
-// Narrower than this, the pages are one column across the whole screen.
-const WIDE = 860;
+const ONE_COLUMN_MAX_WIDTH = 860;
 
-/**
- * On an article, low on the right, beside the column of writing, which ends
- * at `columnRight`.
- */
 export const besideArticle = (
   { width, height }: Size,
   columnRight: number,
 ): PlanetPlace => {
   const down: Shade = [0, height, 1];
-  if (width > WIDE) {
+  if (width > ONE_COLUMN_MAX_WIDTH) {
     const radius = height * 0.62;
     return {
       x: Math.max(columnRight + radius * 0.75, width - radius * 0.32),
@@ -48,17 +40,12 @@ export const besideArticle = (
   };
 };
 
-/**
- * On the home page, rising behind the portrait, which is where it is with
- * the page at the top.
- */
 export const behindPortrait = (
   { width, height }: Size,
   portrait: { top: number; right: number } & Size,
 ): PlanetPlace => {
   const bottom = portrait.top + portrait.height;
-  if (width > WIDE) {
-    // A giant beside the text column.
+  if (width > ONE_COLUMN_MAX_WIDTH) {
     const radius = portrait.height * 1.02;
     const x = portrait.right + portrait.width * 0.02;
     const limb = x - radius;
@@ -66,20 +53,18 @@ export const behindPortrait = (
       x,
       y: portrait.top + portrait.height * 0.82,
       radius,
-      // A long, gentle falloff toward the bottom of the screen, so the
-      // content below the hero reads clearly without the planet looking cut
-      // off.
+      // A long, gentle falloff, so the content below the hero reads clearly
+      // without the planet looking cut off.
       down: [
         bottom - portrait.height * 0.1,
         Math.max(bottom + portrait.height * 0.6, height),
         0.5,
       ],
-      // The belt recedes behind the text, so it stays easy to read.
+      // The belt is behind the text, which has to stay easy to read.
       across: [limb - 200, limb + 70, 0.28],
     };
   }
-  // Stacked: the planet frames the portrait from behind, its top just
-  // clearing the header.
+  // Its top just clears the header.
   return {
     x: portrait.right - portrait.width * 0.25,
     y: portrait.top + portrait.height * 0.72,

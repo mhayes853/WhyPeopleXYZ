@@ -6,9 +6,9 @@ const portrait = { top: 200, right: 1200, width: 340, height: 450 };
 test("the planet stays clear of an article's column", () => {
   const { x, radius, across } = besideArticle({ width: 1440, height: 900 }, 1056);
   expect(x - radius * 0.75).toBeGreaterThanOrEqual(1056);
-  // By the right of the column, some of the shade still covers it.
-  expect(across[0]).toBeLessThan(1056);
-  expect(across[1]).toBeGreaterThan(1056);
+  const [shadeStart, shadeEnd] = across;
+  expect(shadeStart).toBeLessThan(1056);
+  expect(shadeEnd).toBeGreaterThan(1056);
 });
 
 test("on a phone, all of the planet is dim behind an article", () => {

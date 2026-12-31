@@ -1,83 +1,69 @@
-/**
- * Draws the timeline below an article: a planet's horizon with a line for
- * each piece of writing, each giving off a faint aurora. The sun rises at
- * the open article, warming the lines next to it and throwing their
- * shadows across the ground.
- *
- * It's drawn with a 2D canvas, as most of it is a line per writing. The
- * aurora is added up in memory and drawn as one image, since a gradient or
- * an image for each writing takes the browser several times as long. The
- * ground's texture is painted once and kept, and lit again only when the
- * sun moves over it.
- */
 import { Horizon, type Lens, type MonthStart } from "#lib/horizon.ts";
 import { fit } from "./canvas.ts";
-import { random, valueNoise } from "./random.ts";
+import { seededRandom, valueNoise } from "./random.ts";
 import { clamp, mix, smoothstep } from "#lib/math.ts";
 
-/** How tall the timeline is, and how far down it the horizon peaks. */
 export const HEIGHT = 96;
-const TOP = 48;
-const GROUND = HEIGHT - TOP;
-/** How far the glow reaches past the timeline, above and below it. */
+const HORIZON_TOP = 48;
+const GROUND = HEIGHT - HORIZON_TOP;
 export const OVERFLOW = 70;
 
 type Color = readonly [number, number, number];
 
-/** A writing's line. */
 export type Line = {
-  /** From 0 to 1, by how much was written. */
   length: number;
   essay: boolean;
-  /** Whether the visitor has already opened it. */
   opened: boolean;
 };
 
 export type Scene = {
   width: number;
-  /** How far the glow can reach to either side before it's cut off. */
   overflow: number;
   day: boolean;
-  /** In seconds. The aurora drifts with it. */
-  time: number;
+  seconds: number;
   lines: Line[];
   months: MonthStart[];
   lens: Lens;
-  /** How far across the sun is. */
-  sun: number;
-  /** The index of the open article. */
-  current: number;
-  /** The index of the writing being pointed at, or -1. */
-  pointed: number;
+  sunX: number;
+  currentIndex: number;
+  pointedIndex: number;
+};
+
+type Look = {
+  x: number;
+  magnification: number;
+  color: Color;
+  height: number;
+};
+
+type Frame = Scene & {
+  palette: Palette;
+  horizon: Horizon;
+  sunY: number;
+  sunReach: number;
+  looks: Look[];
 };
 
 type Palette = {
-  /** The aurora's colors, which it drifts between. */
   aurora: readonly [Color, Color, Color];
-  /** What the lines next to the sun turn to. */
   sunlit: Color;
-  /** The open article's line, and the one being pointed at. */
   current: Color;
   pointed: Color;
-  crystal: Color;
+  essay: Color;
   glow: Color;
-  /** The ground's darker and lighter bands. */
   ground: readonly [Color, Color];
   shadow: Color;
   shadowStrength: number;
-  /** The light around the sun, and its strength, wide and close. */
   dawn: Color;
   dawnStrength: number;
   sun: Color;
-  /** The horizon's edge, and where the sun meets it. */
   rim: Color;
-  rimLit: Color;
-  /** How strongly the aurora shows. */
+  rimAtSun: Color;
   auroraStrength: number;
   year: Color;
   month: Color;
-  /** Light adds up at night, but by day it can only tint. */
-  light: GlobalCompositeOperation;
+  // Light adds up at night, but by day it can only tint.
+  glowBlend: GlobalCompositeOperation;
 };
 
 const NIGHT: Palette = {
@@ -89,7 +75,7 @@ const NIGHT: Palette = {
   sunlit: [255, 214, 140],
   current: [255, 250, 242],
   pointed: [255, 255, 255],
-  crystal: [255, 47, 79],
+  essay: [255, 47, 79],
   glow: [190, 160, 255],
   ground: [
     [80, 58, 91],
@@ -101,11 +87,11 @@ const NIGHT: Palette = {
   dawnStrength: 0.4,
   sun: [255, 214, 170],
   rim: [190, 170, 255],
-  rimLit: [255, 236, 214],
+  rimAtSun: [255, 236, 214],
   auroraStrength: 1,
   year: [255, 255, 255],
   month: [168, 174, 200],
-  light: "lighter",
+  glowBlend: "lighter",
 };
 
 const DAY: Palette = {
@@ -117,7 +103,7 @@ const DAY: Palette = {
   sunlit: [176, 78, 24],
   current: [110, 34, 10],
   pointed: [11, 15, 29],
-  crystal: [224, 24, 58],
+  essay: [224, 24, 58],
   glow: [91, 63, 208],
   ground: [
     [126, 135, 180],
@@ -129,11 +115,11 @@ const DAY: Palette = {
   dawnStrength: 0.65,
   sun: [255, 176, 72],
   rim: [70, 84, 140],
-  rimLit: [150, 60, 20],
+  rimAtSun: [150, 60, 20],
   auroraStrength: 0.8,
   year: [11, 15, 29],
   month: [52, 62, 86],
-  light: "source-over",
+  glowBlend: "source-over",
 };
 
 const blend = (a: Color, b: Color, t: number): Color => [
@@ -144,9 +130,8 @@ const blend = (a: Color, b: Color, t: number): Color => [
 const rgba = ([r, g, b]: Color, alpha: number) =>
   `rgba(${Math.round(r)},${Math.round(g)},${Math.round(b)},${clamp(alpha).toFixed(3)})`;
 
-/** Finer and finer noise added up, mostly between 0.25 and 0.7. */
-const createNoise = () => {
-  const layer = valueNoise(random(7));
+const createLayeredNoise = () => {
+  const layer = valueNoise(seededRandom(7));
   return (x: number, y: number) =>
     layer(x, y) * 0.5 +
     layer(x * 2, y * 2) * 0.25 +
@@ -154,7 +139,6 @@ const createNoise = () => {
     layer(x * 8, y * 8) * 0.0625;
 };
 
-/** A soft round glow. */
 const glow = (
   ctx: CanvasRenderingContext2D,
   x: number,
@@ -171,23 +155,17 @@ const glow = (
   ctx.fillRect(x - radius, y - radius, radius * 2, radius * 2);
 };
 
-/** How far down the aurora's light on the ground reaches. */
-const BELOW = 15;
-// The aurora's image starts this far above the timeline, over the tallest
-// aurora, and reaches this far past its sides, for those that lean out.
-const SKY = 24;
-const SIDE = 12;
-// It's so soft that few pixels do: this many across for each writing, and
-// one down for every two CSS pixels.
+const GROUND_LIGHT_DEPTH = 15;
+const GROUND_LIGHT_WIDENING = 1.15;
+const ROOM_ABOVE = 24;
+const ROOM_BESIDE = 12;
+// The auroras are so soft that few pixels are enough.
 const COLUMNS_PER_LINE = 2.5;
-const ROW = 2;
+const CSS_PIXELS_PER_ROW = 2;
 
-/** One writing's aurora. It fades out toward its sides and its top. */
 type Plume = {
   x: number;
-  /** Where it stands on the ground. */
   y: number;
-  /** How far it leans to the right for each pixel up. */
   slope: number;
   spread: number;
   rise: number;
@@ -195,58 +173,58 @@ type Plume = {
   strength: number;
 };
 
-/** Adds up auroras into an image. */
+// Adding the auroras up in memory and drawing one image is several times quicker
+// than having the browser draw a gradient or an image for each.
 class AuroraImage {
-  #light: GlobalCompositeOperation;
+  #blend: GlobalCompositeOperation;
   #width: number;
   #count: number;
   #canvas = document.createElement("canvas");
   #ctx: CanvasRenderingContext2D;
   #image: ImageData;
-  // Red, green, blue and alpha, with the colors multiplied by the alpha.
-  #sums: Float32Array;
+  #premultipliedSums: Float32Array;
 
-  constructor(light: GlobalCompositeOperation, width: number, count: number) {
-    this.#light = light;
+  constructor(blend: GlobalCompositeOperation, width: number, count: number) {
+    this.#blend = blend;
     this.#width = width;
     this.#count = count;
     this.#canvas.width = Math.ceil(COLUMNS_PER_LINE * count);
-    this.#canvas.height = (HEIGHT + SKY) / ROW;
+    this.#canvas.height = (HEIGHT + ROOM_ABOVE) / CSS_PIXELS_PER_ROW;
     this.#ctx = this.#canvas.getContext("2d")!;
     const { width: columns, height: rows } = this.#canvas;
     this.#image = this.#ctx.createImageData(columns, rows);
-    this.#sums = new Float32Array(columns * rows * 4);
+    this.#premultipliedSums = new Float32Array(columns * rows * 4);
   }
 
-  /** Whether it can be used again for these. */
-  suits(light: GlobalCompositeOperation, width: number, count: number) {
+  suits(blend: GlobalCompositeOperation, width: number, count: number) {
     return (
-      this.#light === light && this.#width === width && this.#count === count
+      this.#blend === blend && this.#width === width && this.#count === count
     );
   }
 
   add({ x, y, slope, spread, rise, color, strength }: Plume) {
-    const sums = this.#sums;
+    const sums = this.#premultipliedSums;
     const { width: columns, height: rows } = this.#image;
-    const column = (this.#width + SIDE * 2) / columns;
-    const addsUp = this.#light === "lighter";
+    const column = (this.#width + ROOM_BESIDE * 2) / columns;
+    const addsUp = this.#blend === "lighter";
     const [red, green, blue] = color;
-    // Each pixel stands for the spot at its middle.
-    const first = Math.max(0, Math.ceil((y - rise + SKY) / ROW - 0.5));
-    const last = Math.min(rows - 1, Math.floor((y + BELOW + SKY) / ROW - 0.5));
+    const pixelMiddle = 0.5;
+    const rowAt = (y: number) =>
+      (y + ROOM_ABOVE) / CSS_PIXELS_PER_ROW - pixelMiddle;
+    const first = Math.max(0, Math.ceil(rowAt(y - rise)));
+    const last = Math.min(rows - 1, Math.floor(rowAt(y + GROUND_LIGHT_DEPTH)));
     for (let row = first; row <= last; row++) {
-      const up = y + SKY - (row + 0.5) * ROW;
+      const up = y + ROOM_ABOVE - (row + pixelMiddle) * CSS_PIXELS_PER_ROW;
       let middle: number;
       let half = spread / column / 2;
       if (up > 0) {
         const t = up / rise;
         middle = strength * 0.265 * (t < 0.5 ? 1 - 0.8 * t : 1.2 * (1 - t));
       } else {
-        // Its light on the ground is a little wider.
-        middle = strength * 0.228 * (1 + up / BELOW);
-        half *= 1.15;
+        middle = strength * 0.228 * (1 + up / GROUND_LIGHT_DEPTH);
+        half *= GROUND_LIGHT_WIDENING;
       }
-      const center = (x + slope * up + SIDE) / column - 0.5;
+      const center = (x + slope * up + ROOM_BESIDE) / column - pixelMiddle;
       const from = Math.max(0, Math.ceil(center - half));
       const to = Math.min(columns - 1, Math.floor(center + half));
       for (let i = from; i <= to; i++) {
@@ -262,9 +240,8 @@ class AuroraImage {
     }
   }
 
-  /** Draws what's been added, and starts over. */
   drawOn(target: CanvasRenderingContext2D) {
-    const sums = this.#sums;
+    const sums = this.#premultipliedSums;
     const { data } = this.#image;
     for (let at = 0; at < sums.length; at += 4) {
       const alpha = sums[at + 3];
@@ -276,25 +253,23 @@ class AuroraImage {
     }
     sums.fill(0);
     this.#ctx.putImageData(this.#image, 0, 0);
-    target.globalCompositeOperation = this.#light;
+    target.globalCompositeOperation = this.#blend;
     target.drawImage(
       this.#canvas,
-      -SIDE,
-      -SKY,
-      this.#width + SIDE * 2,
-      HEIGHT + SKY,
+      -ROOM_BESIDE,
+      -ROOM_ABOVE,
+      this.#width + ROOM_BESIDE * 2,
+      HEIGHT + ROOM_ABOVE,
     );
     target.globalCompositeOperation = "source-over";
   }
 }
 
-/** Draws the horizon, and what stands on it, on a canvas. */
 export class AuroraHorizon {
   #ctx: CanvasRenderingContext2D;
   #texture: CanvasRenderingContext2D;
   #lit: CanvasRenderingContext2D;
-  #noise = createNoise();
-  // What the texture and the lit ground were last drawn for.
+  #noise = createLayeredNoise();
   #textured = "";
   #litFor: number | undefined;
   #aurora: AuroraImage | undefined;
@@ -309,7 +284,6 @@ export class AuroraHorizon {
     this.#lit = lit;
   }
 
-  /** Gets ready to draw on `canvas`, or returns `null` if it can't. */
   static open(canvas: HTMLCanvasElement): AuroraHorizon | null {
     const ctx = canvas.getContext("2d");
     const texture = document.createElement("canvas").getContext("2d");
@@ -319,102 +293,133 @@ export class AuroraHorizon {
 
   draw(scene: Scene) {
     const ctx = this.#ctx;
-    const noise = this.#noise;
-    const { width, overflow, day, time, lines, lens, sun } = scene;
-    const { current, pointed } = scene;
+    const { width, overflow, day, sunX } = scene;
     const palette = day ? DAY : NIGHT;
-    const horizon = new Horizon(width, TOP);
-    const sunY = horizon.heightAt(sun);
-    // How far its light reaches along the ground.
+    const horizon = new Horizon(width, HORIZON_TOP);
     const sunReach = Math.max(50, width * 0.126);
+    const frame: Frame = {
+      ...scene,
+      palette,
+      horizon,
+      sunY: horizon.heightAt(sunX),
+      sunReach,
+      looks: this.#looksOf(scene, palette, sunReach),
+    };
+
     const scale = Math.min(devicePixelRatio || 1, 3);
-    fit(ctx.canvas, (width + overflow * 2) * scale, (HEIGHT + OVERFLOW * 2) * scale);
+    const fullWidth = width + overflow * 2;
+    const fullHeight = HEIGHT + OVERFLOW * 2;
+    fit(ctx.canvas, fullWidth * scale, fullHeight * scale);
     ctx.setTransform(scale, 0, 0, scale, overflow * scale, OVERFLOW * scale);
     ctx.globalCompositeOperation = "source-over";
-    ctx.clearRect(-overflow, -OVERFLOW, width + overflow * 2, HEIGHT + OVERFLOW * 2);
+    ctx.clearRect(-overflow, -OVERFLOW, fullWidth, fullHeight);
 
-    // Dawn, and a cooler light around what's being pointed at.
-    ctx.globalCompositeOperation = palette.light;
-    glow(ctx, sun, sunY, 96, palette.dawn, palette.dawnStrength);
-    if (pointed >= 0 && pointed !== current) {
-      const x = lens.across[pointed];
-      glow(ctx, x, horizon.heightAt(x) - 10, 56, palette.glow, day ? 0.16 : 0.3);
-    }
-    ctx.globalCompositeOperation = "source-over";
-
+    this.#drawDawn(frame);
     this.#paintTexture(scene, palette, horizon, scale);
-    this.#lightGround(scene, sunY, scale);
-    ctx.drawImage(this.#lit.canvas, 0, TOP, width, GROUND);
+    this.#lightGround(scene, frame.sunY, scale);
+    ctx.drawImage(this.#lit.canvas, 0, HORIZON_TOP, width, GROUND);
+    this.#drawAuroras(frame);
+    this.#drawShadows(frame);
+    this.#drawRim(frame);
+    this.#drawSun(frame);
+    this.#drawLines(frame);
+    this.#drawMonths(scene, palette, horizon);
+  }
 
-    // What each line looks like.
-    const looks = lines.map((line, i) => {
+  #looksOf(
+    { lines, lens, seconds, sunX }: Scene,
+    palette: Palette,
+    sunReach: number,
+  ): Look[] {
+    return lines.map((line, i) => {
       const x = lens.across[i];
-      const near = lens.near[i];
-      const hue = smoothstep(0.3, 0.62, noise(i / 16, 2.2 + time * 0.03)) * 2;
+      const magnification = lens.magnification[i];
+      const drift = this.#noise(i / 16, 2.2 + seconds * 0.03);
+      const hue = smoothstep(0.3, 0.62, drift) * 2;
       const [blue, violet, magenta] = palette.aurora;
-      const color = line.essay
-        ? palette.crystal
-        : blend(
-            hue < 1 ? blend(blue, violet, hue) : blend(violet, magenta, hue - 1),
-            palette.sunlit,
-            Math.min(1, Math.exp(-(((x - sun) / sunReach) ** 2)) * 1.15),
-          );
+      const auroraColor =
+        hue < 1 ? blend(blue, violet, hue) : blend(violet, magenta, hue - 1);
+      const sunlight = Math.exp(-(((x - sunX) / sunReach) ** 2)) * 1.15;
       return {
         x,
-        near,
-        color,
-        height: (6 + 25 * line.length) * (1 + 0.4 * near),
+        magnification,
+        color: line.essay
+          ? palette.essay
+          : blend(auroraColor, palette.sunlit, Math.min(1, sunlight)),
+        height: (6 + 25 * line.length) * (1 + 0.4 * magnification),
       };
     });
+  }
 
-    // The aurora over each, and its light on the ground.
-    if (!this.#aurora?.suits(palette.light, width, lines.length)) {
-      this.#aurora = new AuroraImage(palette.light, width, lines.length);
+  #drawDawn(frame: Frame) {
+    const ctx = this.#ctx;
+    const { palette, horizon, lens, day, sunX, sunY } = frame;
+    const { currentIndex, pointedIndex } = frame;
+    ctx.globalCompositeOperation = palette.glowBlend;
+    glow(ctx, sunX, sunY, 96, palette.dawn, palette.dawnStrength);
+    if (pointedIndex >= 0 && pointedIndex !== currentIndex) {
+      const x = lens.across[pointedIndex];
+      const y = horizon.heightAt(x) - 10;
+      glow(ctx, x, y, 56, palette.glow, day ? 0.16 : 0.3);
+    }
+    ctx.globalCompositeOperation = "source-over";
+  }
+
+  #drawAuroras(frame: Frame) {
+    const { width, lines, palette, horizon, looks, seconds } = frame;
+    if (!this.#aurora?.suits(palette.glowBlend, width, lines.length)) {
+      this.#aurora = new AuroraImage(palette.glowBlend, width, lines.length);
     }
     const aurora = this.#aurora;
-    for (const [i, { x, near, color, height }] of looks.entries()) {
-      if (i === current) continue;
-      const wave = noise(i / 9 + time * 0.12, time * 0.1);
+    for (const [i, { x, magnification, color, height }] of looks.entries()) {
+      if (i === frame.currentIndex) continue;
+      const wave = this.#noise(i / 9 + seconds * 0.12, seconds * 0.1);
       aurora.add({
         x,
         y: horizon.heightAt(x),
         slope: Math.tan(horizon.leanAt(x)),
-        spread: (width / lines.length) * 3 + near * 4,
+        spread: (width / lines.length) * 3 + magnification * 4,
         rise: height * 1.15 + 12 * wave + 4,
         color,
         strength: palette.auroraStrength * (lines[i].opened ? 0.5 : 1),
       });
     }
-    aurora.drawOn(ctx);
+    aurora.drawOn(this.#ctx);
+  }
 
-    // Shadows, away from the sun and only near it.
+  #drawShadows(frame: Frame) {
+    const ctx = this.#ctx;
+    const { lines, looks, palette, horizon, sunX, sunReach } = frame;
     lines.forEach((line, i) => {
-      const { x, near } = looks[i];
-      const light = Math.exp(-(((x - sun) / (sunReach * 1.4)) ** 2));
-      if (light < 0.05 || i === current) return;
+      const { x, magnification } = looks[i];
+      const light = Math.exp(-(((x - sunX) / (sunReach * 1.4)) ** 2));
+      if (light < 0.05 || i === frame.currentIndex) return;
       const y = horizon.heightAt(x) + 1;
+      const awayFromSun = (x - sunX) * 0.16;
       ctx.strokeStyle = rgba(palette.shadow, palette.shadowStrength * light);
-      ctx.lineWidth = mix(1.2, 2.6, near);
+      ctx.lineWidth = mix(1.2, 2.6, magnification);
       ctx.beginPath();
       ctx.moveTo(x, y);
-      ctx.lineTo(x + (x - sun) * 0.16, y + 5 + 11 * line.length);
+      ctx.lineTo(x + awayFromSun, y + 5 + 11 * line.length);
       ctx.stroke();
     });
+  }
 
-    // The horizon's edge, brightest at the sun.
-    const at = clamp(sun / width, 0.02, 0.98);
+  #drawRim({ width, palette, horizon, sunX }: Frame) {
+    const ctx = this.#ctx;
+    const at = clamp(sunX / width, 0.02, 0.98);
     const reach = Math.min(0.22, at, 1 - at) * 0.98;
-    const edge = ctx.createLinearGradient(0, 0, width, 0);
-    edge.addColorStop(0, rgba(palette.rim, 0.1));
-    edge.addColorStop(at - reach, rgba(palette.rim, 0.5));
-    edge.addColorStop(at, rgba(palette.rimLit, 1));
-    edge.addColorStop(at + reach, rgba(palette.rim, 0.5));
-    edge.addColorStop(1, rgba(palette.rim, 0.1));
-    ctx.strokeStyle = edge;
+    const brightestAtSun = ctx.createLinearGradient(0, 0, width, 0);
+    brightestAtSun.addColorStop(0, rgba(palette.rim, 0.1));
+    brightestAtSun.addColorStop(at - reach, rgba(palette.rim, 0.5));
+    brightestAtSun.addColorStop(at, rgba(palette.rimAtSun, 1));
+    brightestAtSun.addColorStop(at + reach, rgba(palette.rim, 0.5));
+    brightestAtSun.addColorStop(1, rgba(palette.rim, 0.1));
+    ctx.strokeStyle = brightestAtSun;
     ctx.beginPath();
     ctx.arc(
       width / 2,
-      TOP + horizon.radius,
+      HORIZON_TOP + horizon.radius,
       horizon.radius,
       horizon.leanAt(0) - Math.PI / 2,
       horizon.leanAt(width) - Math.PI / 2,
@@ -425,73 +430,71 @@ export class AuroraHorizon {
     ctx.lineWidth = 1.2;
     ctx.globalAlpha = 1;
     ctx.stroke();
+  }
 
-    // The sun, with a flare that ends before the canvas does.
-    ctx.globalCompositeOperation = palette.light;
-    glow(ctx, sun, sunY - 1, 32, palette.sun, 0.95);
-    const from = Math.max(-overflow, sun - 96);
-    const to = Math.min(width + overflow, sun + 96);
+  #drawSun({ width, overflow, palette, sunX, sunY }: Frame) {
+    const ctx = this.#ctx;
+    ctx.globalCompositeOperation = palette.glowBlend;
+    glow(ctx, sunX, sunY - 1, 32, palette.sun, 0.95);
+    const from = Math.max(-overflow, sunX - 96);
+    const to = Math.min(width + overflow, sunX + 96);
     const flare = ctx.createLinearGradient(from, 0, to, 0);
     flare.addColorStop(0, rgba([255, 200, 150], 0));
-    flare.addColorStop((sun - from) / (to - from), rgba([255, 240, 225], 0.85));
+    flare.addColorStop((sunX - from) / (to - from), rgba([255, 240, 225], 0.85));
     flare.addColorStop(1, rgba([255, 200, 150], 0));
     ctx.fillStyle = flare;
     ctx.fillRect(from, sunY - 1.6, to - from, 1.2);
     ctx.globalCompositeOperation = "source-over";
+  }
 
-    // The lines themselves.
+  #drawLines(frame: Frame) {
+    const ctx = this.#ctx;
+    const { width, lines, looks, palette, horizon } = frame;
     ctx.lineCap = "round";
     lines.forEach((line, i) => {
-      const { x, near, height } = looks[i];
-      const isCurrent = i === current;
-      const isPointed = i === pointed;
+      const { x, magnification, height } = looks[i];
+      const isCurrent = i === frame.currentIndex;
+      const isPointed = i === frame.pointedIndex;
       let { color } = looks[i];
       if (!line.essay) {
         if (isCurrent) color = palette.current;
         else if (isPointed) color = palette.pointed;
       }
       const thickness =
-        mix(width < 480 ? 1.2 : 2, 3.6, near) + (isCurrent ? 0.6 : 0);
+        mix(width < 480 ? 1.2 : 2, 3.6, magnification) + (isCurrent ? 0.6 : 0);
       const alpha =
         isCurrent || isPointed
           ? 1
-          : (0.86 + 0.14 * near) * (line.opened ? 0.45 : 1);
-      // Up from the ground isn't quite straight up.
+          : (0.86 + 0.14 * magnification) * (line.opened ? 0.45 : 1);
       const lean = horizon.leanAt(x);
-      const right = Math.sin(lean);
-      const down = -Math.cos(lean);
+      const upX = Math.sin(lean);
+      const upY = -Math.cos(lean);
       const y = horizon.heightAt(x);
       if (isCurrent || isPointed || (line.essay && !line.opened)) {
-        ctx.globalCompositeOperation = palette.light;
+        ctx.globalCompositeOperation = palette.glowBlend;
         glow(
           ctx,
-          x + right * height * 0.7,
-          y + down * height * 0.7,
+          x + upX * height * 0.7,
+          y + upY * height * 0.7,
           isPointed ? 18 : 9,
-          line.essay ? palette.crystal : palette.glow,
+          line.essay ? palette.essay : palette.glow,
           isPointed ? 0.6 : 0.35,
         );
         ctx.globalCompositeOperation = "source-over";
       }
-      // Its round ends are part of its height.
+      // The line's round ends are part of its height.
       const from = 1 + thickness / 2;
       const to = 1 + height - thickness / 2;
       ctx.strokeStyle = rgba(color, alpha);
       ctx.lineWidth = thickness;
       ctx.beginPath();
-      ctx.moveTo(x + right * from, y + down * from);
-      ctx.lineTo(x + right * to, y + down * to);
+      ctx.moveTo(x + upX * from, y + upY * from);
+      ctx.lineTo(x + upX * to, y + upY * to);
       ctx.stroke();
     });
     ctx.lineCap = "butt";
-
-    this.#drawMonths(scene, palette, horizon);
   }
 
-  /**
-   * The ground's bands, following the horizon down and fading out at its
-   * other edges. The canvas starts at the horizon's highest point.
-   */
   #paintTexture(
     { width, day }: Scene,
     palette: Palette,
@@ -505,8 +508,8 @@ export class AuroraHorizon {
     this.#textured = key;
     this.#litFor = undefined;
     fit(ctx.canvas, width * scale, GROUND * scale);
-    ctx.setTransform(scale, 0, 0, scale, 0, -TOP * scale);
-    ctx.clearRect(0, TOP, width, GROUND);
+    ctx.setTransform(scale, 0, 0, scale, 0, -HORIZON_TOP * scale);
+    ctx.clearRect(0, HORIZON_TOP, width, GROUND);
     ctx.save();
     ctx.beginPath();
     ctx.moveTo(0, HEIGHT);
@@ -536,7 +539,7 @@ export class AuroraHorizon {
     ctx.restore();
 
     ctx.globalCompositeOperation = "destination-in";
-    const down = ctx.createLinearGradient(0, TOP, 0, HEIGHT);
+    const down = ctx.createLinearGradient(0, HORIZON_TOP, 0, HEIGHT);
     down.addColorStop(0, "#000");
     down.addColorStop(0.45, "rgb(0 0 0 / 0.62)");
     down.addColorStop(1, "transparent");
@@ -547,35 +550,33 @@ export class AuroraHorizon {
     sides.addColorStop(1, "transparent");
     for (const mask of [down, sides]) {
       ctx.fillStyle = mask;
-      ctx.fillRect(0, TOP, width, GROUND);
+      ctx.fillRect(0, HORIZON_TOP, width, GROUND);
     }
     ctx.globalCompositeOperation = "source-over";
   }
 
-  /** Lights the ground around the sun. */
-  #lightGround({ width, sun }: Scene, sunY: number, scale: number) {
+  #lightGround({ width, sunX }: Scene, sunY: number, scale: number) {
     const ctx = this.#lit;
     const texture = this.#texture.canvas;
     // The light falls off too gradually for less than this to show.
-    const key = Math.round(sun / 2);
+    const key = Math.round(sunX / 2);
     if (this.#litFor === key) return;
     this.#litFor = key;
     fit(ctx.canvas, texture.width, texture.height);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.globalCompositeOperation = "copy";
     ctx.drawImage(texture, 0, 0);
-    ctx.setTransform(scale, 0, 0, scale, 0, -TOP * scale);
+    ctx.setTransform(scale, 0, 0, scale, 0, -HORIZON_TOP * scale);
     ctx.globalCompositeOperation = "destination-in";
     const reach = Math.max(200, width * 0.45);
-    const around = ctx.createRadialGradient(sun, sunY, 0, sun, sunY, reach);
+    const around = ctx.createRadialGradient(sunX, sunY, 0, sunX, sunY, reach);
     around.addColorStop(0, "#000");
     around.addColorStop(0.35, "rgb(0 0 0 / 0.71)");
     around.addColorStop(1, "rgb(0 0 0 / 0.42)");
     ctx.fillStyle = around;
-    ctx.fillRect(0, TOP, width, GROUND);
+    ctx.fillRect(0, HORIZON_TOP, width, GROUND);
   }
 
-  /** A tick where each month begins, and names for those with the room. */
   #drawMonths(
     { width, months, lens }: Scene,
     palette: Palette,
@@ -587,8 +588,7 @@ export class AuroraHorizon {
     ctx.lineWidth = 1;
     ctx.strokeStyle = rgba(palette.year, 0.3);
     let free = 0;
-    for (const { index, label, year } of months) {
-      // Halfway between its newest writing and the one before that.
+    for (const { index, label, hasYear } of months) {
       const x =
         index > 0 ? (lens.across[index - 1] + lens.across[index]) / 2 : 0;
       if (index > 0) {
@@ -601,7 +601,9 @@ export class AuroraHorizon {
       const labelWidth = ctx.measureText(label).width;
       if (x < free || x + labelWidth > width) continue;
       free = x + labelWidth + 12;
-      ctx.fillStyle = rgba(year ? palette.year : palette.month, year ? 0.85 : 0.95);
+      ctx.fillStyle = hasYear
+        ? rgba(palette.year, 0.85)
+        : rgba(palette.month, 0.95);
       ctx.fillText(label, x, horizon.heightAt(x + labelWidth / 2) + 24);
     }
   }

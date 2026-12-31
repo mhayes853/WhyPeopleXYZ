@@ -1,6 +1,3 @@
-// Smooth 3D value noise, and fractal noise built on it. Prepended to every
-// fragment shader by stage.ts.
-
 float hash(vec3 p) {
   p = fract(p * 0.3183099 + 0.1);
   p *= 17.0;
@@ -35,4 +32,17 @@ float fbm(vec3 p) {
     amplitude *= 0.5;
   }
   return sum;
+}
+
+const float BAKED_NOISE_CELLS = 8.0;
+
+vec3 bakedNoise(sampler2D baked, vec2 p) {
+  return texture2D(baked, p / BAKED_NOISE_CELLS).rgb;
+}
+
+// The two patterns that bend the third drift different ways, so the shapes churn
+// rather than slide.
+float billows(sampler2D baked, vec2 p, float t) {
+  vec2 warp = bakedNoise(baked, p + vec2(t, -0.6 * t)).rg;
+  return bakedNoise(baked, p + warp * 1.7 + vec2(-0.8 * t, 1.3 * t)).b;
 }

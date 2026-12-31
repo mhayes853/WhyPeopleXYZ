@@ -1,12 +1,5 @@
-/** Sizing for the canvases, whichever way they're drawn. */
-
-/**
- * Sizes a canvas, in whole pixels and at least one, unless it's already
- * that size. Setting a WebGL canvas's size, even to the same size, makes a
- * new drawing buffer, which waits for the GPU process; so WebGL canvases
- * are sized before their context is created, and only resized when the
- * size changes.
- */
+// Setting a WebGL canvas's size, even to the same size, makes a new drawing
+// buffer, which waits for the GPU process.
 export const fit = (
   canvas: HTMLCanvasElement,
   width: number,
@@ -18,6 +11,5 @@ export const fit = (
   if (canvas.height !== height) canvas.height = height;
 };
 
-/** Screen pixels to each CSS pixel, or `most`, past which more don't show. */
-export const pixelRatio = (most = 2) =>
-  Math.min(window.devicePixelRatio || 1, most);
+export const pixelRatio = (max = 2) =>
+  Math.min(window.devicePixelRatio || 1, max);

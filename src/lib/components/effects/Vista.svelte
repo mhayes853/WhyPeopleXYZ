@@ -1,15 +1,3 @@
-<!--
-  @component
-  One view over the bay throughout the day. The lighting pass works in
-  the original image's coordinates so that fog and light stay put as the
-  view is cropped. The clouds, planet and breeze follow, with the wind
-  worked out in a small texture first.
-
-  It's one WebGL canvas. The view changes slowly and its photograph only has
-  so much detail, so it's kept in a texture of its own and drawn again 10
-  times a second. The tower and its rings are finer, and the rings faster,
-  so they're drawn over it, at the screen's resolution, 20 times a second.
--->
 <script lang="ts">
   import { onMount } from "svelte";
   import { scrollY } from "svelte/reactivity/window";
@@ -18,20 +6,21 @@
   import { daylight, fixedDaylight } from "./daylight.ts";
   import { cloudClock, vistaCamera } from "./vista.ts";
   import { sceneTime } from "./scene-time.svelte.ts";
-  import { onFrame, sceneClock } from "./frame-clock.ts";
+  import { EVERY_FRAME, onFrame, sceneClock } from "./frame-clock.ts";
   import { fit, pixelRatio } from "./canvas.ts";
   import {
     bakePlanetSurface,
     PLANET_COLOR,
     SURFACE_FRAGMENT,
   } from "./planet.ts";
-  import { holdUntil } from "./settle.ts";
-  import { PreparedStage, type Box, type Pass, type Shader } from "./stage.ts";
+  import { holdLightUntil } from "./settle.ts";
+  import { PreparedStage, type PixelBox, type Pass, type Shader } from "./stage.ts";
   import { alone, enqueue } from "./startup.ts";
   import LAYER from "./shaders/layer.frag.glsl?raw";
   import BREEZE from "./shaders/vista-breeze.frag.glsl?raw";
   import LIGHT from "./shaders/vista-light.frag.glsl?raw";
   import NEEDLE from "./shaders/vista-needle.glsl?raw";
+  import WIND_SCALES from "./shaders/vista-wind.glsl?raw";
   import VIEW from "./shaders/vista.frag.glsl?raw";
   import TOWER from "./shaders/vista-tower.frag.glsl?raw";
   import RINGS from "./shaders/vista-rings.frag.glsl?raw";
@@ -39,38 +28,33 @@
 
   let { pathname }: { pathname: string } = $props();
 
-  // Canvas pixels per CSS pixel, at most. The tower and its rings are the
-  // only things with finer detail than the photograph, and any more doesn't
-  // show on them.
-  const SHARPEST = 1.5;
-  // The most pixels the view is drawn with: about as many as the photograph
-  // has. A large monitor scales them up.
-  const VIEW_PIXELS = 1_600_000;
-  // How often the view is drawn again while it stands still, in seconds. It's
-  // every other tick of the 20 Hz clock, with some room for rounding.
-  const VIEW_EVERY = 0.1 - 0.01;
+  // Only the tower and its rings are finer than the photograph, and any more
+  // detail doesn't show on them.
+  const MAX_PIXEL_RATIO = 1.5;
+  // About as many as the photograph has.
+  const VIEW_MAX_PIXELS = 1_600_000;
+  // Keeps a rounding error from putting a redraw off by a whole tick.
+  const CLOCK_ROUNDING = 0.01;
+  const VIEW_REDRAW_SECONDS = 0.1 - CLOCK_ROUNDING;
+  const OUTDATED = -Infinity;
   const WIND = 0.7;
-  // Pixels of the photograph to each texel of wind, few enough for the
-  // smallest ripples, about 12 pixels long.
-  const BREEZE_TEXEL = 4;
-  // How wide the tower's picture is, in screen heights, and its rings.
-  const TOWER_WIDTH = 0.36 * 1.45;
-  const RINGS_WIDTH = 0.18;
+  // Few enough for the smallest ripples, about 12 pixels long.
+  const PHOTO_PIXELS_PER_BREEZE_TEXEL = 4;
+  const TOWER_WIDTH_IN_SCREENS = 0.36 * 1.45;
+  const RINGS_WIDTH_IN_SCREENS = 0.18;
   const RINGS_ABOVE_HORIZON = 0.075;
 
   let image: HTMLImageElement;
   let canvas: HTMLCanvasElement;
   let status = $state<"loading" | "ready" | "fallback">("loading");
   let intro = $state.raw<{ top: number; end: number; timeline: number }>();
-  // Only the offset changes during a scroll. Stop updating the mask
-  // altogether once the timeline fills the viewport.
+  // Only the offset changes during a scroll, and nothing does once the timeline
+  // fills the viewport.
   const offset = $derived(intro && Math.min(scrollY.current ?? 0, intro.timeline));
   const light = $derived(
     sceneTime.automatic ? daylight(sceneTime.now) : fixedDaylight(sceneTime.minutes),
   );
 
-  // The homepage starts with writing beside (or below) the portrait.
-  // As it scrolls out, open up the soft focus to the whole timeline.
   $effect(() => {
     if (pathname !== "/") return;
     const copy = document.querySelector("[data-intro]");
@@ -100,7 +84,8 @@
     const { signal } = setup;
     const reducedMotion = prefersReducedMotion();
     const seconds = sceneClock(60, reducedMotion);
-    const VIEW_SHADER = PLANET_COLOR + VIEW;
+    const VIEW_SHADER = PLANET_COLOR + WIND_SCALES + VIEW;
+    const BREEZE_SHADER = WIND_SCALES + BREEZE;
     const TOWER_SHADER = NEEDLE + TOWER;
     const RINGS_SHADER = NEEDLE + RINGS;
     const shaders = [
@@ -112,11 +97,11 @@
       LAYER,
     ];
     // With zero wind the view never looks up the breeze.
-    if (!reducedMotion) shaders.push(BREEZE);
+    if (!reducedMotion) shaders.push(BREEZE_SHADER);
     const prepared = new PreparedStage(
       canvas,
       { alpha: false },
-      { shaders, size: () => fitCanvas() },
+      { shaders, fitCanvas: () => fitCanvas() },
     );
     let lighting: Pass;
     let breeze: Pass | undefined;
@@ -134,13 +119,11 @@
     let pageHeight = 1;
     let mast = 0;
     let camera: ReturnType<typeof vistaCamera>;
-    // What the view was last drawn from, and when.
     let viewCamera: typeof camera | undefined;
-    let viewedAt = -Infinity;
-    let blownAt = -Infinity;
-    // The parts of the canvas that have the tower and the rings in them.
-    let towerBox: Box;
-    let ringsBox: Box;
+    let viewDrawnAt = OUTDATED;
+    let breezeDrawnAt = OUTDATED;
+    let towerBox: PixelBox;
+    let ringsBox: PixelBox;
 
     const placeCamera = () => {
       drawnScroll = reducedMotion ? 0 : window.scrollY;
@@ -148,41 +131,40 @@
     };
 
     const drawView = (time: number) => {
-      viewedAt = time;
-      // Scrolling needs a frame for each new position. The leaves can
-      // still move at their usual ten frames a second.
-      if (breeze && time - blownAt >= VIEW_EVERY) {
-        blownAt = time;
+      viewDrawnAt = time;
+      // Scrolling needs a frame for each new position, but the leaves can keep to
+      // their usual pace.
+      if (breeze && time - breezeDrawnAt >= VIEW_REDRAW_SECONDS) {
+        breezeDrawnAt = time;
         breeze.render(
-          Math.ceil(image.naturalWidth / BREEZE_TEXEL),
-          Math.ceil(image.naturalHeight / BREEZE_TEXEL),
+          Math.ceil(image.naturalWidth / PHOTO_PIXELS_PER_BREEZE_TEXEL),
+          Math.ceil(image.naturalHeight / PHOTO_PIXELS_PER_BREEZE_TEXEL),
           { uTime: time },
         );
       }
-      // The camera changes only on scroll or resize.
       if (viewCamera !== camera) {
         viewCamera = camera;
         view.set({
           uHorizon: camera.horizon,
-          uCrop: camera.crop,
+          uVisibleFraction: camera.visibleFraction,
           uTowerX: camera.needleX,
           uNeedleScale: camera.needleScale,
           uZoom: camera.zoom,
           uTravel: camera.travel,
         });
         const place = {
-          uFoot: [
+          uNeedleFoot: [
             camera.needleX * canvas.width,
             canvas.height * (1 - camera.horizon),
           ],
-          uHeight: canvas.height * camera.needleScale,
+          uPixelsPerScreenHeight: canvas.height * camera.needleScale,
         };
         tower.set(place);
         rings.set(place);
       }
       const scale = Math.min(
         pixelRatio(),
-        Math.sqrt(VIEW_PIXELS / (width * height)),
+        Math.sqrt(VIEW_MAX_PIXELS / (width * height)),
       );
       view.render(width * scale, height * scale, {
         uCloudTime: cloudTime,
@@ -190,10 +172,10 @@
       });
     };
 
-    /** Draws the scene, and first the view if it's due or `stale`. */
-    const draw = (stale = false) => {
+    const draw = (viewOutdated = false) => {
       const time = seconds();
-      if (stale || viewCamera !== camera || time - viewedAt >= VIEW_EVERY) {
+      const viewDue = time - viewDrawnAt >= VIEW_REDRAW_SECONDS;
+      if (viewOutdated || viewDue || viewCamera !== camera) {
         drawView(time);
       }
       layer.draw();
@@ -202,17 +184,17 @@
       rings.draw({ blend: "over", box: ringsBox });
     };
 
-    // The slider and clock change the lighting independently of motion.
-    // Skip the expensive pass when the clock holds the same lighting.
-    let painted: typeof light | undefined;
+    let drawnLight: typeof light | undefined;
     const relight = () => {
-      if (painted?.morning === light.morning && painted.evening === light.evening) {
+      // The clock ticks without always changing the light, and this pass is
+      // expensive.
+      if (drawnLight?.morning === light.morning && drawnLight.evening === light.evening) {
         return;
       }
-      painted = light;
-      const uLight = [light.morning, light.evening];
-      lighting.render(image.naturalWidth, image.naturalHeight, { uLight });
-      tower.set({ uLight });
+      drawnLight = light;
+      const timeOfDay = { uMorning: light.morning, uEvening: light.evening };
+      lighting.render(image.naturalWidth, image.naturalHeight, timeOfDay);
+      tower.set(timeOfDay);
       view.set({
         uPlanet: 0.75 - 0.07 * light.morning - 0.18 * light.evening,
       });
@@ -222,20 +204,19 @@
       if (status === "ready") relight();
     });
 
-    const fitCanvas = () =>
-      fit(canvas, width * pixelRatio(SHARPEST), height * pixelRatio(SHARPEST));
+    const fitCanvas = () => {
+      const ratio = pixelRatio(MAX_PIXEL_RATIO);
+      fit(canvas, width * ratio, height * ratio);
+    };
 
     const page = document.querySelector(".page");
     const resize = () => {
       ({ width, height } = canvas.getBoundingClientRect());
-      // Use the same left margin on every page. Keep the rings in view
-      // even when the page fills the screen.
+      // The rings have to stay in view even when the page fills the screen.
       const box = page?.getBoundingClientRect();
       pageHeight = box?.height ?? height;
-      mast = Math.max(box?.left ?? 0, RINGS_WIDTH * height) / (2 * width);
+      mast = Math.max(box?.left ?? 0, RINGS_WIDTH_IN_SCREENS * height) / (2 * width);
       placeCamera();
-      // Make room for the rings through the whole trip. The leftmost
-      // ring is at the top of the page, the rightmost at the bottom.
       const top = vistaCamera(0, width, height, pageHeight, mast);
       const bottom = vistaCamera(
         pageHeight - height,
@@ -245,15 +226,18 @@
         mast,
       );
       const travel = (bottom.needleX - top.needleX) * width;
-      const ratio = pixelRatio(SHARPEST);
-      const above = (across: number, horizon: number): Box => ({
-        x: Math.floor((mast * width - (across * height) / 2) * ratio),
+      const ratio = pixelRatio(MAX_PIXEL_RATIO);
+      const fromTopToHorizon = (widthInScreens: number, horizon: number): PixelBox => ({
+        x: Math.floor((mast * width - (widthInScreens * height) / 2) * ratio),
         y: 0,
-        width: Math.ceil((across * height + travel) * ratio),
+        width: Math.ceil((widthInScreens * height + travel) * ratio),
         height: Math.ceil(horizon * height * ratio),
       });
-      towerBox = above(TOWER_WIDTH, top.horizon);
-      ringsBox = above(RINGS_WIDTH, top.horizon - RINGS_ABOVE_HORIZON);
+      towerBox = fromTopToHorizon(TOWER_WIDTH_IN_SCREENS, top.horizon);
+      ringsBox = fromTopToHorizon(
+        RINGS_WIDTH_IN_SCREENS,
+        top.horizon - RINGS_ABOVE_HORIZON,
+      );
       if (status === "ready") {
         fitCanvas();
         draw(true);
@@ -264,8 +248,6 @@
     observer.observe(canvas);
     if (page) observer.observe(page);
 
-    // Decode alongside shader compilation. The image itself remains the
-    // fallback if the browser can't draw the WebGL scene.
     const steel = new Image();
     steel.src = elevator;
     const decode = Promise.all([image.decode(), steel.decode()]).then(
@@ -280,8 +262,8 @@
       const { stage } = prepared;
       const photograph = stage.texture();
       photograph.upload(image);
-      // Premultiply before downsampling so fine cables keep their color.
-      const structure = stage.texture({ premultiply: true, mipmaps: true });
+      // Premultiplied before downsampling so fine cables keep their color.
+      const structure = stage.texture({ premultiplyAlpha: true, mipmaps: true });
       structure.upload(steel);
       lighting = stage.pass(LIGHT);
       lighting.set({ uOverlook: photograph.texture });
@@ -291,7 +273,7 @@
         uWind: reducedMotion ? 0 : WIND,
       });
       if (!reducedMotion) {
-        breeze = stage.pass(BREEZE);
+        breeze = stage.pass(BREEZE_SHADER);
         view.set({ uBreeze: breeze.texture });
       }
       layer = stage.shader(LAYER);
@@ -320,7 +302,7 @@
         (now) => {
           const moved = window.scrollY - drawnScroll;
           if (moved !== 0) placeCamera();
-          if (moved !== 0 || seconds() - viewedAt >= VIEW_EVERY) {
+          if (moved !== 0 || seconds() - viewDrawnAt >= VIEW_REDRAW_SECONDS) {
             // A restored position on navigation isn't a gust of wind.
             const gust = pathname === drawnPath ? moved : 0;
             drawnPath = pathname;
@@ -328,10 +310,10 @@
           }
           draw();
         },
-        () => (window.scrollY !== drawnScroll ? 0 : 1),
+        () => (window.scrollY !== drawnScroll ? EVERY_FRAME : 1),
       );
     };
-    holdUntil(start());
+    holdLightUntil(start());
 
     return () => {
       setup.abort();
@@ -371,8 +353,6 @@
   ></div>
 </div>
 
-<!-- Blend the sky into the iOS status bar. The bottom edge is shared
-     by both themes in the root layout. -->
 <div class="edge-top" aria-hidden="true"></div>
 
 <style>
@@ -394,13 +374,12 @@
     }
   }
 
-  /* Filter the scene as a whole, including the rings and the still-image
-     fallback. Lift the shadows after blurring so dark ink stays legible
-     even over the trees at dusk. Leave the view sharp in the margins. */
+  /* Shadows are lifted after blurring so dark ink stays legible even over the
+     trees at dusk. */
   .focus {
     --column: 31rem;
-    /* Keep the filter surface inside the mask's outer edges, even
-       when the monitor is much wider than the page. */
+    /* Keeps the filter surface inside the mask's outer edges on a monitor much
+       wider than the page. */
     --edge: calc(var(--column) + 12rem);
     max-width: calc(2 * var(--edge));
     margin-inline: auto;
@@ -412,8 +391,8 @@
       transparent calc(50% + var(--edge))
     );
     --sky: linear-gradient(rgb(0 0 0 / 0.84) 20%, #000 44%);
-    /* Map black to about 61% and white to 100%, keeping the pale
-       colors near the horizon instead of clipping them to white. */
+    /* Maps black to about 61% and white to 100%, so the pale colors near the
+       horizon aren't clipped to white. */
     --lens: blur(16px) saturate(1.35) contrast(0.24) brightness(1.61);
     -webkit-backdrop-filter: var(--lens);
     backdrop-filter: var(--lens);
@@ -436,8 +415,8 @@
     --top: calc(var(--intro-top) - var(--offset));
     --right: calc(50% + var(--intro-end));
     --timeline-y: calc(var(--timeline-top) - var(--offset));
-    /* The name can take more detail than the body copy. Let the clouds
-       show through here, then soften them as the text moves up. */
+    /* The name can take more detail than the body copy, so the clouds show
+       through at the top. */
     --sky: linear-gradient(
       rgb(0 0 0 / 0.52) min(var(--top), 12%),
       rgb(0 0 0 / 0.84) clamp(20%, var(--top) + 11rem, 31%),
@@ -452,14 +431,12 @@
       transparent calc(var(--timeline-y) - 8rem),
       #000 var(--timeline-y)
     );
-    /* Soften the union of the narrow intro and the wide timeline. */
     mask-image: var(--across), var(--sky), var(--copy), var(--timeline);
     mask-composite: intersect, intersect, add;
   }
 
   @media (max-width: 860px) {
     .focus.intro {
-      /* The portrait takes the whole row above the writing. */
       mask-image:
         var(--sky),
         linear-gradient(

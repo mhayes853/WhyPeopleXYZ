@@ -1,28 +1,17 @@
-/**
- * The stars in the night sky, and what else drifts among them.
- *
- * They sit on three depth layers that drift slowly and shift with scrolling
- * for a sense of parallax. Some twinkle, the brightest carry small
- * diffraction spikes, and the occasional shooting star crosses the sky. Soft
- * motes of light also float through the view, like drifting memories.
- *
- * They're all sprites in one batch, drawn under what's in front of them.
- */
 import { clamp } from "#lib/math.ts";
 import {
-  middleOf,
-  paintGlow,
-  sizeFor,
+  middlePixelOf,
+  glowPainter,
+  smallestSizeAtLeast,
   SpriteSheet,
   type SpriteBatch,
   type SpriteRenderer,
 } from "./sprites.ts";
 
 type Star = {
-  /** Where it is, as fractions of the screen. */
-  x: number;
-  y: number;
-  layer: (typeof LAYERS)[number];
+  xFraction: number;
+  yFraction: number;
+  layer: (typeof DEPTH_LAYERS)[number];
   radius: number;
   alpha: number;
   color: number;
@@ -42,7 +31,6 @@ type Drifter = {
 
 type Mote = Drifter & { radius: number; color: number; phase: number };
 
-// Blue-white, white, pale gold, warm orange and deep blue starlight.
 const STAR_COLORS = [
   [206, 222, 255],
   [255, 255, 255],
@@ -54,7 +42,6 @@ const STAR_TINTS = STAR_COLORS.map(
   ([r, g, b]) => [r / 255, g / 255, b / 255] as const,
 );
 const STAR_WEIGHTS = [0.34, 0.36, 0.16, 0.05, 0.09];
-// Starlight gold, memory cyan and nebula violet.
 const MOTE_COLORS = [
   [255, 214, 140],
   [140, 220, 255],
@@ -62,21 +49,20 @@ const MOTE_COLORS = [
 ] as const;
 const MOTE_WEIGHTS = [0.5, 0.32, 0.18];
 
-// Depth layers: how far each one drifts and shifts with scrolling.
-const LAYERS = [
-  { scale: 0.55, drift: 1.2, parallax: 0.04 },
-  { scale: 0.85, drift: 2.6, parallax: 0.09 },
-  { scale: 1.25, drift: 5, parallax: 0.16 },
+const DEPTH_LAYERS = [
+  { size: 0.55, drift: 1.2, parallax: 0.04 },
+  { size: 0.85, drift: 2.6, parallax: 0.09 },
+  { size: 1.25, drift: 5, parallax: 0.16 },
 ];
 const LAYER_WEIGHTS = [0.55, 0.32, 0.13];
 
-const MOST_STARS = 900;
+const MAX_STARS = 900;
 const SPRITE_SIZE = 96;
 const METEOR_LENGTH = 140;
 const METEOR_WIDTH = 1.4;
+const SPIKE_WIDTH = 0.6;
 
-/** Picks an index at random, each as often as its weight. */
-const weighted = (weights: number[]) => {
+const randomWeightedIndex = (weights: number[]) => {
   let roll = Math.random();
   for (let i = 0; i < weights.length; i++) {
     roll -= weights[i];
@@ -86,19 +72,19 @@ const weighted = (weights: number[]) => {
 };
 
 const createStar = (): Star => {
-  const depth = weighted(LAYER_WEIGHTS);
-  const layer = LAYERS[depth];
+  const depth = randomWeightedIndex(LAYER_WEIGHTS);
+  const layer = DEPTH_LAYERS[depth];
   const bright = depth === 2 && Math.random() < 0.12;
   return {
-    x: Math.random(),
-    y: Math.random(),
+    xFraction: Math.random(),
+    yFraction: Math.random(),
     layer,
     radius:
       (0.35 + Math.pow(Math.random(), 2.5) * 0.9) *
-      layer.scale *
+      layer.size *
       (bright ? 1.6 : 1),
     alpha: 0.35 + Math.random() * 0.65,
-    color: weighted(STAR_WEIGHTS),
+    color: randomWeightedIndex(STAR_WEIGHTS),
     twinkleSpeed: Math.random() < 0.4 ? 0.6 + Math.random() * 2.4 : 0,
     phase: Math.random() * Math.PI * 2,
     bright,
@@ -111,7 +97,7 @@ const createMote = (width: number, height: number): Mote => ({
   vx: (Math.random() - 0.5) * 10,
   vy: -(3 + Math.random() * 9),
   radius: 6 + Math.random() * 16,
-  color: weighted(MOTE_WEIGHTS),
+  color: randomWeightedIndex(MOTE_WEIGHTS),
   phase: Math.random() * Math.PI * 2,
   age: 0,
   life: 10 + Math.random() * 14,
@@ -146,7 +132,7 @@ const paintLights = () => {
   );
   const glow = ([r, g, b]: readonly [number, number, number]) =>
     sheet.add(
-      paintGlow(SPRITE_SIZE, [
+      glowPainter(SPRITE_SIZE, [
         [0, "#fff"],
         [0.08, `rgb(${r} ${g} ${b} / 0.9)`],
         [0.3, `rgb(${r} ${g} ${b} / 0.22)`],
@@ -159,7 +145,6 @@ const paintLights = () => {
     ctx.fillStyle = "#fff";
     ctx.fillRect(x, y, SPRITE_SIZE, SPRITE_SIZE);
   });
-  // A shooting star's trail, from its head on the left.
   const trail = sheet.add((ctx, x, y) => {
     const fade = ctx.createLinearGradient(x, 0, x + SPRITE_SIZE, 0);
     fade.addColorStop(0, "#fff");
@@ -172,8 +157,8 @@ const paintLights = () => {
     canvas: sheet.canvas,
     stars,
     motes,
-    dot: middleOf(plain),
-    // It's stretched far thinner than it's painted, so just its middle row.
+    dot: middlePixelOf(plain),
+    // Just its middle row, since it's drawn far thinner than it's painted.
     trail: {
       ...trail.at(-1)!,
       y: trail.at(-1)!.y + SPRITE_SIZE / 2,
@@ -182,15 +167,13 @@ const paintLights = () => {
   };
 };
 
-/** The stars, motes and shooting stars, and where they've drifted to. */
 export class Stars {
   #lights = paintLights();
   #batch: SpriteBatch;
-  #stars = Array.from({ length: MOST_STARS }, createStar);
+  #stars = Array.from({ length: MAX_STARS }, createStar);
   #motes: Mote[] = [];
   #meteors: Drifter[] = [];
-  // Seconds until the next shooting star.
-  #nextMeteor = 4 + Math.random() * 6;
+  #secondsToNextMeteor = 4 + Math.random() * 6;
   #elapsed = 0;
   #width = 0;
   #height = 0;
@@ -199,11 +182,10 @@ export class Stars {
   constructor(renderer: SpriteRenderer) {
     const sheet = renderer.load();
     sheet.upload(this.#lights.canvas);
-    this.#batch = sheet.batch(MOST_STARS);
+    this.#batch = sheet.batch(MAX_STARS);
   }
 
-  /** Whether a shooting star is crossing. */
-  get shooting(): boolean {
+  get hasMeteor(): boolean {
     return this.#meteors.length > 0;
   }
 
@@ -212,40 +194,37 @@ export class Stars {
     this.#height = height;
   }
 
-  /** Sets how thick the stars are, up to 1, and how many motes there are. */
   fill(density: number, moteCount: number) {
     this.#density = density;
     while (this.#motes.length < moteCount) {
       const mote = createMote(this.#width, this.#height);
-      // They've been drifting for a while already.
+      // So they don't all fade in together.
       mote.age = Math.random() * mote.life;
       this.#motes.push(mote);
     }
     this.#motes.length = moteCount;
   }
 
-  /** Moves everything along. */
-  pass(seconds: number) {
+  advance(seconds: number) {
     this.#elapsed += seconds;
     for (const mote of this.#motes) drift(mote, seconds);
     this.#motes = this.#motes.map((mote) =>
       mote.age < mote.life ? mote : createMote(this.#width, this.#height),
     );
-    this.#nextMeteor -= seconds;
-    if (this.#nextMeteor <= 0) {
+    this.#secondsToNextMeteor -= seconds;
+    if (this.#secondsToNextMeteor <= 0) {
       this.#meteors.push(createMeteor(this.#width, this.#height));
-      this.#nextMeteor = 7 + Math.random() * 10;
+      this.#secondsToNextMeteor = 7 + Math.random() * 10;
     }
     for (const meteor of this.#meteors) drift(meteor, seconds);
     this.#meteors = this.#meteors.filter(({ age, life }) => age < life);
   }
 
-  /** Draws the sky as it looks from `scroll` down the page. */
-  draw(scroll: number, scale: number) {
+  draw(scroll: number, pixelRatio: number) {
     this.#batch.clear();
     this.#addMeteors();
-    this.#addMotes(scale);
-    this.#addStars(scroll, scale);
+    this.#addMotes(pixelRatio);
+    this.#addStars(scroll, pixelRatio);
     this.#batch.draw({ blend: "under" });
   }
 
@@ -265,13 +244,13 @@ export class Stars {
     }
   }
 
-  #addMotes(scale: number) {
+  #addMotes(pixelRatio: number) {
     const elapsed = this.#elapsed;
     for (const { x, y, radius, color, phase, age, life } of this.#motes) {
       const fade = Math.sin(Math.PI * clamp(age / life));
       const size = radius * 2;
       this.#batch.add(
-        sizeFor(this.#lights.motes[color], size * scale),
+        smallestSizeAtLeast(this.#lights.motes[color], size * pixelRatio),
         x + Math.sin(elapsed * 0.4 + phase) * 14,
         y,
         size,
@@ -281,20 +260,20 @@ export class Stars {
     }
   }
 
-  #addStars(scroll: number, scale: number) {
+  #addStars(scroll: number, pixelRatio: number) {
     const batch = this.#batch;
     const elapsed = this.#elapsed;
     const width = this.#width;
     const height = this.#height;
     const { stars: glows, dot } = this.#lights;
     const count = Math.round(
-      Math.min(MOST_STARS, (width * height) / 2600) * this.#density,
+      Math.min(MAX_STARS, (width * height) / 2600) * this.#density,
     );
     for (let i = 0; i < count; i++) {
       const { layer, radius, color, twinkleSpeed, phase, bright, ...star } =
         this.#stars[i];
-      const x = wrap(star.x * width - elapsed * layer.drift, width);
-      const y = wrap(star.y * height - scroll * layer.parallax, height);
+      const x = wrap(star.xFraction * width - elapsed * layer.drift, width);
+      const y = wrap(star.yFraction * height - scroll * layer.parallax, height);
       const alpha =
         star.alpha *
         (twinkleSpeed
@@ -306,12 +285,13 @@ export class Stars {
         continue;
       }
       const size = radius * (bright ? 14 : 7);
-      batch.add(sizeFor(glows[color], size * scale), x, y, size, size, alpha);
+      const cell = smallestSizeAtLeast(glows[color], size * pixelRatio);
+      batch.add(cell, x, y, size, size, alpha);
       if (bright) {
-        // Faint diffraction spikes.
-        const spike = radius * 18;
-        batch.add(dot, x, y, spike, 0.6, alpha * 0.45, look);
-        batch.add(dot, x, y, 0.6, spike, alpha * 0.45, look);
+        const spikeLength = radius * 18;
+        const spikeAlpha = alpha * 0.45;
+        batch.add(dot, x, y, spikeLength, SPIKE_WIDTH, spikeAlpha, look);
+        batch.add(dot, x, y, SPIKE_WIDTH, spikeLength, spikeAlpha, look);
       }
     }
   }
