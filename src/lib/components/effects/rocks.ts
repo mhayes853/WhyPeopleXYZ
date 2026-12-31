@@ -1,10 +1,12 @@
 /**
- * Pre-shaded rock sprites, painted once onto a 2D canvas and then drawn as
- * images: the home page's asteroid belt and the rocks around the crystal.
+ * Pre-shaded rock sprites, painted once onto a sheet: the planet's asteroid
+ * belt and the rocks around the crystal.
  */
 
+import { random, valueNoise } from "./random.ts";
+import type { Sprite, SpriteSheet } from "./sprites.ts";
 import type { Step } from "./startup.ts";
-import { mix, smooth } from "#lib/math.ts";
+import { smooth } from "#lib/math.ts";
 
 type Vec3 = [number, number, number];
 
@@ -20,50 +22,16 @@ export type Lighting = {
   ambient: Vec3;
 };
 
-/** A small seeded random number generator, so rocks look the same each visit. */
-export const random = (seed: number) => () => {
-  seed = (seed + 0x6d2b79f5) | 0;
-  let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
-  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-};
-
-/** Smooth 2D value noise, from 0 to 1, that repeats every 64 units. */
-export const valueNoise = (rand: () => number) => {
-  // A power of two, so the mask below wraps around the grid.
-  const size = 64;
-  const wrap = size - 1;
-  const grid = Float32Array.from({ length: size * size }, rand);
-  return (x: number, y: number) => {
-    const xi = Math.floor(x);
-    const yi = Math.floor(y);
-    let fx = x - xi;
-    let fy = y - yi;
-    fx = smooth(fx);
-    fy = smooth(fy);
-    const left = xi & wrap;
-    const right = (xi + 1) & wrap;
-    const upper = (yi & wrap) * size;
-    const lower = ((yi + 1) & wrap) * size;
-    const top = mix(grid[upper + left], grid[upper + right], fx);
-    const bottom = mix(grid[lower + left], grid[lower + right], fx);
-    return mix(top, bottom, fy);
-  };
-};
-
 /**
  * Paints one lumpy, cratered rock, `size` pixels square, lit by `lighting`.
  * Every pixel's surface normal comes from an irregular ellipsoid roughened
  * with noise.
  */
-export const paintRock = (size: number, seed: number, lighting: Lighting) => {
+const paintRock = (size: number, seed: number, lighting: Lighting) => {
   const { direction: light, color, ambient } = lighting;
   const rand = random(seed);
   const noise = valueNoise(rand);
-  const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = size;
-  const ctx = canvas.getContext("2d")!;
-  const image = ctx.createImageData(size, size);
+  const image = new ImageData(size, size);
   const { data } = image;
 
   // An irregular outline: the radius wobbles with the angle.
@@ -175,122 +143,25 @@ export const paintRock = (size: number, seed: number, lighting: Lighting) => {
       data[i + 3] = alpha * 255;
     }
   }
-  ctx.putImageData(image, 0, 0);
-  return canvas;
+  return image;
 };
 
-const SMALLEST_SPRITE = 3;
-
 /**
- * Halves a sprite down to `SMALLEST_SPRITE`, smallest first, so rocks drawn
- * a few pixels wide come from a copy near their size. Shrinking the full
- * sprite that far skips most of its pixels and makes small rocks sparkle as
- * they move.
+ * Steps for the startup queue that paint `count` rocks, one each, onto
+ * `sheet`, whose sprites are `size` pixels across. They're in `rocks` once
+ * they're painted.
  */
-export const spriteSizes = (sprite: HTMLCanvasElement) => {
-  const sizes = [sprite];
-  while (sizes[0].width > SMALLEST_SPRITE) {
-    const larger = sizes[0];
-    const smaller = document.createElement("canvas");
-    smaller.width = smaller.height = larger.width / 2;
-    const ctx = smaller.getContext("2d")!;
-    ctx.imageSmoothingQuality = "high";
-    ctx.drawImage(larger, 0, 0, smaller.width, smaller.height);
-    sizes.unshift(smaller);
-  }
-  return sizes;
-};
-
-/** Where one size of a sprite is on its sheet: a square, in pixels. */
-export type SpriteCell = { x: number; y: number; size: number };
-
-/**
- * Every sprite in every size, on one canvas. A scene draws hundreds of
- * rocks a frame, and the browser can draw a run of images from the same
- * canvas in one go, where each image from a canvas of its own is a
- * separate piece of work for the GPU.
- */
-export type SpriteSheet = {
-  canvas: HTMLCanvasElement;
-  /** Each sprite's sizes, smallest first. */
-  sprites: SpriteCell[][];
-};
-
-// Clear pixels between the sprites on a sheet, so none shows at the edge
-// of its neighbor when it's drawn smaller.
-const SHEET_GAP = 2;
-
-/**
- * Steps for the startup queue that paint `count` rock sprites, one each,
- * onto the returned `sheet`, each in all its sizes.
- */
-export const spriteSteps = (
+export const paintRocks = (
+  sheet: SpriteSheet,
   count: number,
   size: number,
   seed: number,
   lighting: Lighting,
 ) => {
-  // A sprite's sizes sit side by side in a strip, smallest first, and the
-  // strips are stacked in columns that make the sheet roughly square.
-  const sizes: number[] = [];
-  for (let s = size; s >= SMALLEST_SPRITE; s /= 2) sizes.unshift(s);
-  const stripWidth = sizes.reduce((sum, s) => sum + s + SHEET_GAP, 0);
-  const stripHeight = size + SHEET_GAP;
-  const columns = Math.max(
-    1,
-    Math.round(Math.sqrt((count * stripHeight) / stripWidth)),
-  );
-  const canvas = document.createElement("canvas");
-  canvas.width = columns * stripWidth;
-  canvas.height = Math.ceil(count / columns) * stripHeight;
-  const ctx = canvas.getContext("2d")!;
-
-  const sprites: SpriteCell[][] = [];
+  const rocks: Sprite[] = [];
   const steps: Step[] = Array.from({ length: count }, (_, i) => () => {
-    let x = (i % columns) * stripWidth;
-    const y = Math.floor(i / columns) * stripHeight;
-    sprites[i] = spriteSizes(paintRock(size, seed + i * 7919, lighting)).map(
-      (copy) => {
-        ctx.drawImage(copy, x, y);
-        const cell = { x, y, size: copy.width };
-        x += copy.width + SHEET_GAP;
-        return cell;
-      },
-    );
+    const rock = paintRock(size, seed + i * 7919, lighting);
+    rocks.push(sheet.add((ctx, x, y) => ctx.putImageData(rock, x, y)));
   });
-  const sheet: SpriteSheet = { canvas, sprites };
-  return { sheet, steps };
-};
-
-/**
- * Draws a sprite `width` CSS pixels wide with its top-left at (`x`, `y`),
- * from the smallest of its sizes at least as wide as it is on the canvas,
- * where `scale` is the canvas's pixels per CSS pixel.
- */
-export const drawSprite = (
-  ctx: CanvasRenderingContext2D,
-  sheet: SpriteSheet,
-  sprite: number,
-  x: number,
-  y: number,
-  width: number,
-  scale: number,
-) => {
-  const sizes = sheet.sprites[sprite];
-  let level = 0;
-  while (level < sizes.length - 1 && sizes[level].size < width * scale) {
-    level++;
-  }
-  const cell = sizes[level];
-  ctx.drawImage(
-    sheet.canvas,
-    cell.x,
-    cell.y,
-    cell.size,
-    cell.size,
-    x,
-    y,
-    width,
-    width,
-  );
+  return { rocks, steps };
 };

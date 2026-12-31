@@ -65,6 +65,7 @@ export type Shader = {
 /** A layer in a texture of its own, for one that's smaller or slower. */
 export type Pass = {
   texture: WebGLTexture;
+  set: Shader["set"];
   /** Draws it again at the given size. */
   render: (width: number, height: number, values?: Values) => void;
 };
@@ -351,6 +352,7 @@ const createStage = (
       const { target, texture, resize } = createTarget();
       return {
         texture,
+        set,
         render: (width, height, values = {}) => {
           resize(Math.max(1, Math.round(width)), Math.max(1, Math.round(height)));
           set(values);
@@ -407,11 +409,17 @@ export type PreparedStage = {
  * happens when the scene first asks for one.
  *
  * `size` sizes the canvas (see `fit`) right before its context is created.
+ * `meanwhile` has more of the scene's steps, to run while the shaders are
+ * being prepared.
  */
 export const prepareStage = (
   canvas: Canvas,
   attributes: WebGLContextAttributes,
-  { shaders, size }: { shaders: Source[]; size?: () => void },
+  {
+    shaders,
+    size,
+    meanwhile = [],
+  }: { shaders: Source[]; size?: () => void; meanwhile?: Step[] },
 ): PreparedStage => {
   let gl: WebGLRenderingContext | null = null;
   let linker: Linker;
@@ -433,6 +441,7 @@ export const prepareStage = (
     () => {
       preparing = shaders.map((source) => linker.start(source).program);
     },
+    ...meanwhile,
     () => {
       if (!parallel) return;
       const { COMPLETION_STATUS_KHR } = parallel;

@@ -7,7 +7,9 @@
  * Each is set up in steps for the startup queue (`startup.ts`).
  */
 import { prepareFullscreenShader, type FullscreenShader } from "./gl.ts";
-import { drawSprite, random, spriteSteps, type Lighting } from "./rocks.ts";
+import { random } from "./random.ts";
+import { paintRocks, type Lighting } from "./rocks.ts";
+import { createSheet, sizeFor } from "./sprites.ts";
 import { alone } from "./startup.ts";
 import PLANET_FRAGMENT from "./shaders/planet.frag.glsl?raw";
 import PLANET_COLOR from "./shaders/planet-color.glsl?raw";
@@ -220,7 +222,9 @@ export const createAsteroidBelt = (canvas: HTMLCanvasElement) => {
   const ctx = canvas.getContext("2d");
   if (!ctx) return null;
 
-  const { sheet, steps } = spriteSteps(
+  const sheet = createSheet(SPRITE_COUNT, SPRITE_SIZE);
+  const { rocks: sprites, steps } = paintRocks(
+    sheet,
     SPRITE_COUNT,
     SPRITE_SIZE,
     1000,
@@ -316,7 +320,12 @@ export const createAsteroidBelt = (canvas: HTMLCanvasElement) => {
       ctx.globalAlpha =
         (0.43 + 0.44 * Math.min(1, (rock.z + 2.75) / 4.5)) *
         (rock.shadow ? 0.12 : 1);
-      drawSprite(ctx, sheet, rock.sprite, rock.x - s / 2, rock.y - s / 2, s, scale);
+      const cell = sizeFor(sprites[rock.sprite], s * scale);
+      // prettier-ignore
+      ctx.drawImage(
+        sheet.canvas, cell.x, cell.y, cell.width, cell.height,
+        rock.x - s / 2, rock.y - s / 2, s, s,
+      );
     };
 
     // Rocks behind the planet are hidden where it covers them. Cutting the

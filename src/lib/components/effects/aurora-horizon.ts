@@ -17,7 +17,7 @@ import {
   type MonthStart,
 } from "#lib/horizon.ts";
 import { fit } from "./canvas.ts";
-import { random, valueNoise } from "./rocks.ts";
+import { random, valueNoise } from "./random.ts";
 import { clamp, mix, smoothstep } from "#lib/math.ts";
 
 /** How tall the timeline is, and how far down it the horizon peaks. */

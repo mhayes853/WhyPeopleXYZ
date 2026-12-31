@@ -1,7 +1,7 @@
 // The smoke behind the crystal: a violet plume rising from its top and
 // amber smoke billowing out from its middle, over a deep violet sky.
 
-uniform vec2 uResolution;
+uniform vec2 uSize;
 // Canvas pixels per CSS pixel.
 uniform float uScale;
 uniform float uTime;
@@ -39,7 +39,7 @@ float streaming(vec2 p, vec2 flow, float t, float cyclesPerSecond) {
 }
 
 void main() {
-  vec2 css = vec2(gl_FragCoord.x, uResolution.y - gl_FragCoord.y) / uScale;
+  vec2 css = vec2(gl_FragCoord.x, uSize.y - gl_FragCoord.y) / uScale;
   // Crystal heights from its center, y up.
   vec2 p = (css - uCenter) / uUnit * vec2(1.0, -1.0);
 
