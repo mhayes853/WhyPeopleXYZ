@@ -87,11 +87,23 @@
     Math.max(0, Math.min(SIDE_OVERFLOW, (screenWidth - width) / 2)),
   );
 
+  // Many visitors never get this far down, so nothing is loaded until
+  // they're close.
   onMount(() => {
-    load().then(
-      (loaded) => (writings = loaded),
-      () => (failed = true),
+    if (!root) return;
+    const approaching = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry.isIntersecting) return;
+        approaching.disconnect();
+        load().then(
+          (loaded) => (writings = loaded),
+          () => (failed = true),
+        );
+      },
+      { rootMargin: "1000px 0px" },
     );
+    approaching.observe(root);
+    return () => approaching.disconnect();
   });
 
   // Where the visitor is looking, in lines from the left, or null when they
