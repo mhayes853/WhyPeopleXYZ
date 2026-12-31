@@ -22,7 +22,7 @@
   import { afterNavigate } from "$app/navigation";
   import { tick } from "svelte";
   import { on } from "svelte/events";
-  import { createClosing } from "#lib/closing.svelte.ts";
+  import { Closing } from "#lib/closing.svelte.ts";
   import { clamp } from "#lib/math.ts";
 
   type Point = { x: number; y: number };
@@ -43,7 +43,7 @@
 
   let src = $state("");
   let alt = $state("");
-  const closing = createClosing(() => dialog);
+  const closing = new Closing(() => dialog);
   // Whether the toolbar and description are showing.
   let chrome = $state(true);
 
@@ -426,7 +426,7 @@
       aria-label="Close"
       title="Close (Esc)"
       autofocus
-      onclick={closing.start}
+      onclick={() => closing.start()}
     >
       <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9" /></svg>
     </button>

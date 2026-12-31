@@ -11,7 +11,7 @@
 -->
 <script lang="ts">
   import type { Snippet } from "svelte";
-  import { createClosing } from "#lib/closing.svelte.ts";
+  import { Closing } from "#lib/closing.svelte.ts";
 
   let {
     open = $bindable(false),
@@ -28,7 +28,7 @@
   } = $props();
 
   let dialog: HTMLDialogElement;
-  const closing = createClosing(() => dialog);
+  const closing = new Closing(() => dialog);
   // Whatever had focus before the dialog opened, to hand focus back to.
   let opener: HTMLElement | null = null;
 
