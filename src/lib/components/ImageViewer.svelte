@@ -315,15 +315,37 @@
     } else return;
     event.preventDefault();
   };
+  const tool =
+    "box-border inline-flex h-11 shrink-0 items-center justify-center rounded-full border border-white/14 bg-white/6 text-ink-strong transition-[background-color,border-color,opacity] duration-150 not-disabled:hover:border-white/28 not-disabled:hover:bg-white/12 not-disabled:hover:text-ink-strong disabled:cursor-default disabled:opacity-35";
+  const iconTool = `${tool} w-11 p-0`;
 </script>
+
+{#snippet icon(path: string)}
+  <svg
+    class="size-4"
+    viewBox="0 0 16 16"
+    fill="none"
+    stroke="currentColor"
+    stroke-width="1.6"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+    aria-hidden="true"
+  >
+    <path d={path} />
+  </svg>
+{/snippet}
 
 <svelte:document onclick={onDocumentClick} onkeydown={onDocumentKeydown} />
 <svelte:window onresize={measure} />
 
 <dialog
   bind:this={dialog}
-  class="lightbox theme-dark fixed inset-0 m-0 h-dvh max-h-none w-dvw max-w-none flex-col overflow-hidden border-0 bg-transparent p-0 text-ink open:flex"
-  class:closing={closing.closing}
+  class={[
+    "theme-dark fixed inset-0 m-0 h-dvh max-h-none w-dvw max-w-none flex-col overflow-hidden border-0 bg-transparent p-0 text-ink backdrop:bg-[rgb(2_3_8/0.95)] backdrop:backdrop-blur-lg open:flex",
+    closing.closing
+      ? "animate-fade-out backdrop:animate-fade-out"
+      : "animate-fade-in backdrop:animate-fade-in",
+  ]}
   aria-label={alt ? `Image: ${alt}` : "Image"}
   oncancel={(event) => {
     // Escape would close it at once; fade it out instead.
@@ -333,36 +355,37 @@
   onclose={onClose}
   onkeydown={onKeydown}
 >
+  <!-- The image reaches under the bars once it's zoomed in. -->
   <div
-    class="bar relative z-10 flex shrink-0 items-center gap-2 px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3"
-    class:hidden-chrome={!controlsShown}
+    class={[
+      "relative z-10 flex shrink-0 items-center gap-2 bg-[rgb(2_3_8/0.72)] px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 backdrop-blur-md transition-opacity duration-200",
+      !controlsShown && "pointer-events-none opacity-0",
+    ]}
     onfocusin={() => (controlsShown = true)}
   >
     <a
-      class="tool mr-auto"
+      class="{iconTool} mr-auto"
       href={src}
       target="_blank"
       rel="noopener"
       aria-label="Open the original image in a new tab"
       title="Open original"
     >
-      <svg viewBox="0 0 16 16" aria-hidden="true">
-        <path d="M9 2.75h4.25V7M13 3L7.5 8.5M11.5 9.5v3a.75.75 0 0 1-.75.75h-7a.75.75 0 0 1-.75-.75v-7a.75.75 0 0 1 .75-.75h3" />
-      </svg>
+      {@render icon("M9 2.75h4.25V7M13 3L7.5 8.5M11.5 9.5v3a.75.75 0 0 1-.75.75h-7a.75.75 0 0 1-.75-.75v-7a.75.75 0 0 1 .75-.75h3")}
     </a>
     <button
       type="button"
-      class="tool"
+      class={iconTool}
       aria-label="Zoom out"
       title="Zoom out (−)"
       disabled={!zoomed}
       onclick={() => zoomAt(scale / STEP_ZOOM)}
     >
-      <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8h9" /></svg>
+      {@render icon("M3.5 8h9")}
     </button>
     <button
       type="button"
-      class="tool wide font-label text-[0.72rem] tracking-[0.08em]"
+      class="{tool} min-w-17 px-3 py-0 font-label text-[0.72rem] tracking-[0.08em]"
       aria-label="Fit to screen, now at {percent}%"
       title="Fit to screen (0)"
       onclick={() => zoomAt(1)}
@@ -371,31 +394,31 @@
     </button>
     <button
       type="button"
-      class="tool"
+      class={iconTool}
       aria-label="Zoom in"
       title="Zoom in (+)"
       disabled={scale >= maxScale - 0.01}
       onclick={() => zoomAt(scale * STEP_ZOOM)}
     >
-      <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8h9M8 3.5v9" /></svg>
+      {@render icon("M3.5 8h9M8 3.5v9")}
     </button>
     <!-- Svelte only allows autofocus directly inside a dialog. -->
     <!-- svelte-ignore a11y_autofocus -->
     <button
       type="button"
-      class="tool ml-2"
+      class="{iconTool} ml-2"
       aria-label="Close"
       title="Close (Esc)"
       autofocus
       onclick={() => closing.start()}
     >
-      <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9" /></svg>
+      {@render icon("M3.5 3.5l9 9M12.5 3.5l-9 9")}
     </button>
   </div>
 
   <div
     bind:this={stage}
-    class="stage relative min-h-0 flex-1 touch-none select-none"
+    class="relative min-h-0 flex-1 animate-stage-in touch-none select-none"
     onpointerdown={onPointerDown}
     onpointermove={onPointerMove}
     onpointerup={onPointerUp}
@@ -404,8 +427,11 @@
   >
     <img
       bind:this={picture}
-      class="absolute inset-0 m-auto max-h-full max-w-full"
-      class:settling
+      class={[
+        "absolute inset-0 m-auto max-h-full max-w-full origin-center will-change-transform",
+        settling &&
+          "transition-transform duration-240 ease-settle motion-reduce:transition-none",
+      ]}
       style:transform="translate3d({x}px, {y}px, 0) scale({scale})"
       style:cursor={panning ? "grabbing" : zoomed ? "grab" : "zoom-in"}
       draggable="false"
@@ -417,122 +443,12 @@
 
   {#if alt}
     <p
-      class="bar relative z-10 m-0 max-h-[28dvh] shrink-0 overflow-y-auto overscroll-contain px-5 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] text-center text-[0.9em] leading-relaxed text-ink-muted"
-      class:hidden-chrome={!controlsShown}
+      class={[
+        "relative z-10 m-0 max-h-[28dvh] shrink-0 overflow-y-auto overscroll-contain bg-[rgb(2_3_8/0.72)] px-5 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] text-center text-[0.9em] leading-relaxed text-ink-muted backdrop-blur-md transition-opacity duration-200",
+        !controlsShown && "pointer-events-none opacity-0",
+      ]}
     >
       <span class="mx-auto block max-w-[42rem]">{alt}</span>
     </p>
   {/if}
 </dialog>
-
-<style>
-  .lightbox::backdrop {
-    background: rgb(2 3 8 / 0.95);
-    backdrop-filter: blur(16px);
-  }
-
-  .lightbox[open],
-  .lightbox[open]::backdrop {
-    animation: lightbox-in 240ms ease-out;
-  }
-
-  .lightbox[open] .stage {
-    animation: stage-in 320ms cubic-bezier(0.2, 0.7, 0.1, 1);
-  }
-
-  .lightbox.closing,
-  .lightbox.closing::backdrop {
-    animation: lightbox-out 200ms ease-in forwards;
-  }
-
-  /* The image reaches under these once it's zoomed in. */
-  .bar {
-    background: rgb(2 3 8 / 0.72);
-    backdrop-filter: blur(12px);
-    transition: opacity 200ms ease;
-  }
-
-  .bar.hidden-chrome {
-    opacity: 0;
-    pointer-events: none;
-  }
-
-  .tool {
-    display: inline-flex;
-    flex-shrink: 0;
-    align-items: center;
-    justify-content: center;
-    box-sizing: border-box;
-    width: 2.75rem;
-    height: 2.75rem;
-    padding: 0;
-    border-radius: 999px;
-    border: 1px solid rgb(255 255 255 / 0.14);
-    background: rgb(255 255 255 / 0.06);
-    color: var(--color-ink-strong);
-    transition:
-      background-color 150ms ease,
-      border-color 150ms ease,
-      opacity 150ms ease;
-  }
-
-  .tool.wide {
-    width: auto;
-    min-width: 4.25rem;
-    padding: 0 0.75rem;
-  }
-
-  .tool:hover:not(:disabled) {
-    color: var(--color-ink-strong);
-    background: rgb(255 255 255 / 0.12);
-    border-color: rgb(255 255 255 / 0.28);
-  }
-
-  .tool:disabled {
-    opacity: 0.35;
-    cursor: default;
-  }
-
-  .tool svg {
-    width: 1rem;
-    height: 1rem;
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 1.6;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-  }
-
-  img {
-    transform-origin: center;
-    will-change: transform;
-  }
-
-  img.settling {
-    transition: transform 240ms cubic-bezier(0.2, 0.7, 0.1, 1);
-  }
-
-  @keyframes lightbox-in {
-    from {
-      opacity: 0;
-    }
-  }
-
-  @keyframes stage-in {
-    from {
-      transform: scale(0.96);
-    }
-  }
-
-  @keyframes lightbox-out {
-    to {
-      opacity: 0;
-    }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    img.settling {
-      transition: none;
-    }
-  }
-</style>
