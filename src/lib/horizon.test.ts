@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  createHorizon,
+  Horizon,
   focusAt,
   layOut,
   lengthOf,
@@ -52,14 +52,14 @@ describe("focusAt", () => {
   });
 });
 
-describe("createHorizon", () => {
+describe("Horizon", () => {
   it("is highest in the middle, and falls off evenly", () => {
-    const { heightAt, leanAt } = createHorizon(672, 40);
-    expect(heightAt(336)).toBeCloseTo(40);
-    expect(heightAt(0)).toBeCloseTo(40 + 10 + 672 * 0.02);
-    expect(heightAt(0)).toBeCloseTo(heightAt(672));
-    expect(leanAt(336)).toBe(0);
-    expect(leanAt(0)).toBeCloseTo(-leanAt(672));
+    const horizon = new Horizon(672, 40);
+    expect(horizon.heightAt(336)).toBeCloseTo(40);
+    expect(horizon.heightAt(0)).toBeCloseTo(40 + 10 + 672 * 0.02);
+    expect(horizon.heightAt(0)).toBeCloseTo(horizon.heightAt(672));
+    expect(horizon.leanAt(336)).toBe(0);
+    expect(horizon.leanAt(0)).toBeCloseTo(-horizon.leanAt(672));
   });
 });
 

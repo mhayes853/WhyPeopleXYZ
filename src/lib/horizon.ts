@@ -79,26 +79,33 @@ export const focusAt = (count: number, width: number, x: number): number => {
   return high;
 };
 
-export type Horizon = {
-  /** The planet's radius. */
-  radius: number;
-  /** How far down the horizon is at `x`. */
-  heightAt: (x: number) => number;
-  /** How far something upright at `x` leans, in radians. */
-  leanAt: (x: number) => number;
-};
-
 /** A shallow arc across the width, with its highest point at `top`. */
-export const createHorizon = (width: number, top: number): Horizon => {
-  const drop = 10 + width * 0.02;
-  const radius = (width ** 2 / 4 + drop ** 2) / (2 * drop);
-  return {
-    radius,
-    heightAt: (x) =>
-      top + radius - Math.sqrt(radius ** 2 - (x - width / 2) ** 2),
-    leanAt: (x) => Math.asin((x - width / 2) / radius),
-  };
-};
+export class Horizon {
+  /** The planet's radius. */
+  readonly radius: number;
+  #middle: number;
+  #top: number;
+
+  constructor(width: number, top: number) {
+    const drop = 10 + width * 0.02;
+    this.radius = (width ** 2 / 4 + drop ** 2) / (2 * drop);
+    this.#middle = width / 2;
+    this.#top = top;
+  }
+
+  /** How far down the horizon is at `x`. */
+  heightAt(x: number): number {
+    const { radius } = this;
+    return (
+      this.#top + radius - Math.sqrt(radius ** 2 - (x - this.#middle) ** 2)
+    );
+  }
+
+  /** How far something upright at `x` leans, in radians. */
+  leanAt(x: number): number {
+    return Math.asin((x - this.#middle) / this.radius);
+  }
+}
 
 /** How tall a line is, from 0 to 1, given how much was written. */
 export const lengthOf = (words: number) => Math.sqrt(Math.min(words / 2400, 1));

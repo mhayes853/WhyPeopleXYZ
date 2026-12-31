@@ -40,12 +40,7 @@
   import { readingHistory } from "../reading-history";
   import { minutesToRead } from "../reading-time";
   import { theme } from "../theme.svelte.ts";
-  import {
-    createAuroraHorizon,
-    HEIGHT,
-    OVERFLOW,
-    type AuroraHorizon,
-  } from "./effects/aurora-horizon.ts";
+  import { AuroraHorizon, HEIGHT, OVERFLOW } from "./effects/aurora-horizon.ts";
   import { onFrame } from "./effects/frame-clock.ts";
   import { clamp } from "#lib/math.ts";
   import { whileOnScreen } from "#lib/on-screen.ts";
@@ -217,7 +212,7 @@
 
   $effect(() => {
     if (!canvas) return;
-    const horizon: AuroraHorizon | null = createAuroraHorizon(canvas);
+    const horizon = AuroraHorizon.open(canvas);
     if (!horizon) return;
     const reducedMotion = prefersReducedMotion();
     let moving = false;
