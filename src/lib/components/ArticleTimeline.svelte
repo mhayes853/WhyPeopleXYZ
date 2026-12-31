@@ -19,6 +19,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { getArticle } from "../article-context";
+  import { shortDate } from "../dates";
   import { focusAt, layOut, lengthOf, monthStarts } from "../horizon";
   import { readingHistory } from "../reading-history";
   import { minutesToRead } from "../reading-time";
@@ -28,6 +29,7 @@
   import { clamp } from "#lib/math.ts";
   import { whileOnScreen } from "#lib/on-screen.ts";
   import { prefersReducedMotion } from "#lib/motion.ts";
+  import ReadingMark from "./ReadingMark.svelte";
 
   let {
     highlighted = null,
@@ -100,6 +102,14 @@
         : writings.findIndex(({ href }) => href === highlighted),
   );
   const shown = $derived(writings[pointed === -1 ? current : pointed]);
+  const shownStatus = $derived(
+    shown ? readingHistory.status(shown.href) : "unread",
+  );
+  const shownStatusText = $derived.by(() => {
+    if (shownStatus === "unread") return "Unread";
+    if (shownStatus === "viewed") return "Opened";
+    return `Read ${shortDate(readingHistory.readAt(shown.href)!)}`;
+  });
   const lensGoal = $derived(lookingAt ?? (pointed === -1 ? current : pointed) + 0.5);
 
   type StripEvent = PointerEvent & { currentTarget: HTMLElement };
@@ -284,7 +294,7 @@
           class="strip absolute inset-0 touch-pan-y rounded-lg select-none"
           href={shown.href}
           draggable="false"
-          aria-label="Timeline of everything written: {shown.title}, {shown.date}"
+          aria-label="Timeline of everything written: {shown.title}, {shown.date}, {shownStatusText}"
           aria-describedby="article-timeline-keys"
           {onpointerdown}
           {onpointermove}
@@ -311,19 +321,24 @@
           href={shown.href}
           tabindex="-1"
         >
-          <span
-            class={[
-              "max-w-full min-w-0 truncate font-medium text-ink-strong underline-offset-4",
-              lookingWith === "touch" && "underline decoration-1",
-            ]}>{shown.title}</span
-          >
+          <span class="flex max-w-full min-w-0 items-baseline gap-2.5">
+            <ReadingMark status={shownStatus} essay={shown.essay} />
+            <span
+              class={[
+                "min-w-0 truncate font-medium text-ink-strong underline-offset-4",
+                lookingWith === "touch" && "underline decoration-1",
+              ]}>{shown.title}</span
+            >
+          </span>
           <span class="shrink-0"
-            >{shown.date} · {minutesToRead(shown.words)} min{#if readingHistory.status(shown.href) === "read"}{" "}·
-              Read{/if}</span
+            >{shown.date} · {minutesToRead(shown.words)} min · {shownStatusText}</span
           >
         </a>
       {:else if shown}
-        <span>{shown.date} · {writings.length - current} of {writings.length}</span>
+        <span
+          >{shown.date} · {writings.length - current} of {writings.length}{#if shownStatus === "read"}{" "}·
+            {shownStatusText}{/if}</span
+        >
       {/if}
     </div>
   </div>
