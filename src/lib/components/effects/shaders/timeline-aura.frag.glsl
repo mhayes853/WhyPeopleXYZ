@@ -8,7 +8,7 @@
 // day that can't show, so it's drawn as thicker smoke that the sun shines on,
 // pale on the side facing the sun and deep on the other.
 
-uniform vec2 uResolution;
+uniform vec2 uSize;
 // Canvas pixels per CSS pixel.
 uniform float uScale;
 uniform float uTime;
@@ -263,14 +263,14 @@ vec4 day(vec2 css, float y, float t, float behind) {
 }
 
 void main() {
-  vec2 css = vec2(gl_FragCoord.x, uResolution.y - gl_FragCoord.y) / uScale;
+  vec2 css = vec2(gl_FragCoord.x, uSize.y - gl_FragCoord.y) / uScale;
   float y = css.y + uTop;
   float t = uTime * 0.05;
 
   // How far this is behind some writing.
-  float row = css.y * uScale / uResolution.y;
+  float row = css.y * uScale / uSize.y;
   vec3 writing = texture2D(uRows, vec2(0.25, row)).rgb;
-  vec2 sides = writing.rg * uResolution.x / uScale;
+  vec2 sides = writing.rg * uSize.x / uScale;
   float behind = writing.b *
     smoothstep(sides.x - 60.0, sides.x - 5.0, css.x) *
     smoothstep(sides.y + 60.0, sides.y + 5.0, css.x);
@@ -281,7 +281,7 @@ void main() {
   vec3 haloNight = vec3(0.84, 0.7, 1.0);
   vec3 haloDay = vec3(0.49, 0.27, 0.92);
   if (mark.a > 0.25) {
-    float dotX = (mark.r * 256.0 + mark.g) / 257.0 * uResolution.x / uScale;
+    float dotX = (mark.r * 256.0 + mark.g) / 257.0 * uSize.x / uScale;
     float dotY = (mark.b * 2.0 - 1.0) * HALO;
     float reach = 13.0;
     // Darker at night and paler by day, for a check to show against.

@@ -30,14 +30,11 @@
   import { onMount } from "svelte";
   import { theme } from "#lib/theme.svelte.ts";
   import { onFrame } from "./frame-clock.ts";
-  import {
-    fit,
-    prepareFullscreenShader,
-    type FullscreenShader,
-  } from "./gl.ts";
-  import NOISE from "./shaders/tiled-noise.frag.glsl?raw";
+  import { fit } from "./canvas.ts";
+  import { prepareStage, type Shader, type Texture } from "./stage.ts";
   import FRAGMENT from "./shaders/timeline-aura.frag.glsl?raw";
   import { alone, enqueue, hurry } from "./startup.ts";
+  import { bakeNoise, TILED_NOISE } from "./tiled-noise.ts";
   import { clamp, smooth } from "#lib/math.ts";
   import { prefersReducedMotion } from "#lib/motion.ts";
   import { whileOnScreen } from "#lib/on-screen.ts";
@@ -47,8 +44,6 @@
   // A moment in the smoke's flow to start from, and to hold for reduced
   // motion.
   const START = 30;
-  // The baked noise's size. It tiles, so each side is a power of two.
-  const NOISE_SIZE = 512;
   // Matches the constant of the same name in the shader.
   const CORES = 6;
   // How far above and below writing the smoke takes to dim, where the
@@ -102,8 +97,8 @@
   onMount(() => {
     const track = canvas.parentElement!;
     const reducedMotion = prefersReducedMotion();
-    let shader: FullscreenShader | null = null;
-    let rowsTexture: WebGLTexture | null = null;
+    let smoke: Shader | undefined;
+    let rowsTexture: Texture;
 
     // Everything here is in CSS pixels from the track's top left.
     let dots: { x: number; y: number; check: boolean }[] = [];
@@ -200,11 +195,9 @@
       // canvas would make it scroll on.
       top = clamp(centered, -200, trackHeight + 100 - height);
       canvas.style.transform = `translateY(${top}px)`;
-      if (!shader) return;
+      if (!smoke) return;
 
       fit(canvas, width * SCALE, height * SCALE);
-      const { gl } = shader;
-      gl.viewport(0, 0, canvas.width, canvas.height);
       const rows = canvas.height;
       const texels = new Uint8Array(rows * 8);
       const toRow = (y: number) => ((y - top) / height) * rows;
@@ -238,84 +231,62 @@
           texels[row * 8 + 7] = dot.check ? 255 : 128;
         }
       }
-      gl.activeTexture(gl.TEXTURE1);
-      gl.bindTexture(gl.TEXTURE_2D, rowsTexture);
-      gl.texImage2D(
-        gl.TEXTURE_2D, 0, gl.RGBA, 2, rows, 0, gl.RGBA, gl.UNSIGNED_BYTE, texels,
-      );
+      rowsTexture.upload({ width: 2, height: rows, data: texels });
     };
 
     const render = (now = performance.now()) => {
       drawnAt = scrollY;
       const scrolled = scrollY - trackTop;
       if (strayed() > 0.4) place(scrolled);
-      if (!shader) return;
+      if (!smoke) return;
 
       const remaining = scrollEnd - scrollY;
       const sunk = clamp(1 - remaining / LINE_SINKS_OVER);
       const line =
         scrolled + innerHeight * (LINE + (LINE_END - LINE) * sunk);
-      const { gl, uniform, draw } = shader;
       const narrow = width < 720;
       const cores = new Float32Array(CORES * 4);
       crystals
         .filter(({ y, drop }) => y + drop * 2 > top && y - drop < top + height)
         .slice(0, CORES)
         .forEach(({ x, y, drop }, i) => cores.set([x - left, y, drop, 1], i * 4));
-      gl.uniform2f(uniform("uResolution"), canvas.width, canvas.height);
-      gl.uniform1f(uniform("uScale"), canvas.height / height);
-      gl.uniform1f(
-        uniform("uTime"),
-        START + (reducedMotion ? 0 : now / 1000),
-      );
-      gl.uniform1f(uniform("uTop"), top);
-      gl.uniform4f(uniform("uSpan"), start, end, line, trackHeight);
-      gl.uniform1f(uniform("uMiddle"), track.clientWidth / 2 - left);
-      gl.uniform1f(uniform("uWidth"), narrow ? 22 : 38);
-      gl.uniform1f(uniform("uReach"), narrow ? 200 : 330);
-      gl.uniform1f(uniform("uDay"), theme.current === "light" ? 1 : 0);
-      gl.uniform4fv(uniform("uCores[0]"), cores);
-      draw();
+      smoke.set({
+        uScale: canvas.height / height,
+        uTime: START + (reducedMotion ? 0 : now / 1000),
+        uTop: top,
+        uSpan: [start, end, line, trackHeight],
+        uMiddle: track.clientWidth / 2 - left,
+        uWidth: narrow ? 22 : 38,
+        uReach: narrow ? 200 : 330,
+        uDay: theme.current === "light" ? 1 : 0,
+        uCores: cores,
+      });
+      smoke.draw();
     };
 
-    const prepared = prepareFullscreenShader(
+    const prepared = prepareStage(
       canvas,
-      FRAGMENT,
       { alpha: true, premultipliedAlpha: true },
       {
-        extras: [NOISE],
+        shaders: [FRAGMENT, TILED_NOISE],
         size: () => fit(canvas, width * SCALE, height * SCALE),
       },
     );
-    const bakeNoise = alone(() => {
-      const { gl, uniform, bake } = prepared.shader!;
-      const noise = bake(NOISE, NOISE_SIZE, NOISE_SIZE, { tile: true });
-      rowsTexture = gl.createTexture();
-      if (!noise || !rowsTexture) return "fail";
-      gl.activeTexture(gl.TEXTURE0);
-      gl.bindTexture(gl.TEXTURE_2D, noise);
-      gl.uniform1i(uniform("uNoise"), 0);
-      gl.activeTexture(gl.TEXTURE1);
-      gl.bindTexture(gl.TEXTURE_2D, rowsTexture);
-      for (const [name, value] of [
-        [gl.TEXTURE_MIN_FILTER, gl.NEAREST],
-        [gl.TEXTURE_MAG_FILTER, gl.NEAREST],
-        [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE],
-        [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE],
-      ]) {
-        gl.texParameteri(gl.TEXTURE_2D, name, value);
-      }
-      gl.uniform1i(uniform("uRows"), 1);
+    const mixSmoke = alone(() => {
+      const { stage } = prepared;
+      rowsTexture = stage.texture({ smooth: false });
+      const shader = stage.shader(FRAGMENT);
+      shader.set({ uNoise: bakeNoise(stage), uRows: rowsTexture.texture });
+      smoke = shader;
     });
     const setup = new AbortController();
     const ready = enqueue(
       "hidden",
-      [...prepared.steps, bakeNoise],
+      [...prepared.steps, mixSmoke],
       setup.signal,
     );
     ready.then((done) => {
       if (!done || setup.signal.aborted) return;
-      shader = prepared.shader;
       place(scrollY - trackTop);
       render();
       revealed = true;

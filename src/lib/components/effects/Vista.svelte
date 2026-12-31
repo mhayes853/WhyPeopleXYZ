@@ -15,7 +15,8 @@
   import { cloudClock, vistaCamera } from "./vista.ts";
   import { sceneTime } from "./scene-time.svelte.ts";
   import { onFrame, sceneClock } from "./frame-clock.ts";
-  import { fit, prepareFullscreenShader, type Pass } from "./gl.ts";
+  import { fit } from "./canvas.ts";
+  import { prepareFullscreenShader, type Pass } from "./gl.ts";
   import {
     bindPlanetSurface,
     PLANET_COLOR,

@@ -15,11 +15,8 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { onFrame, sceneClock } from "./frame-clock.ts";
-  import {
-    fit,
-    prepareFullscreenShader,
-    type FullscreenShader,
-  } from "./gl.ts";
+  import { fit } from "./canvas.ts";
+  import { prepareFullscreenShader, type FullscreenShader } from "./gl.ts";
   import NOISE from "./shaders/tiled-noise.frag.glsl?raw";
   import { alone, enqueue } from "./startup.ts";
   import FRAGMENT from "./shaders/nebula.frag.glsl?raw";

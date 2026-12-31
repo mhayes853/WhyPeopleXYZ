@@ -16,7 +16,7 @@ import {
   type Lens,
   type MonthStart,
 } from "#lib/horizon.ts";
-import { fit } from "./gl.ts";
+import { fit } from "./canvas.ts";
 import { random, valueNoise } from "./rocks.ts";
 import { clamp, mix, smoothstep } from "#lib/math.ts";
 

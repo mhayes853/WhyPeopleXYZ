@@ -19,7 +19,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { onFrame, sceneClock } from "./frame-clock.ts";
-  import { fit } from "./gl.ts";
+  import { fit } from "./canvas.ts";
   import {
     createAsteroidBelt,
     preparePlanet,

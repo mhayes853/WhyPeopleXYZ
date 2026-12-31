@@ -1,5 +1,5 @@
 // Smooth 3D value noise, and fractal noise built on it. Prepended to every
-// fragment shader by createFullscreenShader in gl.ts.
+// fragment shader by stage.ts.
 
 float hash(vec3 p) {
   p = fract(p * 0.3183099 + 0.1);

@@ -3,13 +3,13 @@
 // embers, and swells until everything is white. hash, noise and fbm come
 // from noise.glsl, which is prepended.
 
-uniform vec2 uResolution;
+uniform vec2 uSize;
 uniform float uTime;
 // How far the burst has grown, from 0 to 1, when it fills the screen.
 uniform float uProgress;
 
 void main() {
-  vec2 p = (gl_FragCoord.xy - 0.5 * uResolution) / uResolution.y;
+  vec2 p = (gl_FragCoord.xy - 0.5 * uSize) / uSize.y;
   float r = length(p);
   vec2 dir = p / max(r, 0.0001);
   float grow = uProgress * uProgress * (1.6 - 0.6 * uProgress);

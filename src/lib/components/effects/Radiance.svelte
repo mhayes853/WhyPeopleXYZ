@@ -7,7 +7,8 @@
 <script lang="ts">
   import { tick } from "svelte";
   import { onFrame } from "./frame-clock.ts";
-  import { createFullscreenShader } from "./gl.ts";
+  import { fit } from "./canvas.ts";
+  import { openStage, type Shader } from "./stage.ts";
   import { settled } from "./settle.ts";
   import FRAGMENT from "./shaders/radiance.frag.glsl?raw";
   import { clamp, smooth } from "#lib/math.ts";
@@ -48,29 +49,24 @@
     await tick();
     if (!canvas) return;
 
-    canvas.width = Math.max(1, Math.round(innerWidth * SCALE));
-    canvas.height = Math.max(1, Math.round(innerHeight * SCALE));
-    const shader = createFullscreenShader(canvas, FRAGMENT, {
-      alpha: true,
-      premultipliedAlpha: true,
-    });
-    if (shader) {
-      const { gl, uniform } = shader;
-      gl.uniform2f(uniform("uResolution"), canvas.width, canvas.height);
+    fit(canvas, innerWidth * SCALE, innerHeight * SCALE);
+    const opened = openStage(canvas, { alpha: true, premultipliedAlpha: true });
+    let burst: Shader | undefined;
+    try {
+      burst = opened?.stage.shader(FRAGMENT);
+    } catch (error) {
+      // The veil still covers the change by itself.
+      console.warn(error);
     }
 
     await animate(BURST, (t) => {
-      if (shader) {
-        const { gl, uniform, draw } = shader;
-        gl.uniform1f(uniform("uTime"), (t * BURST) / 1000);
-        gl.uniform1f(uniform("uProgress"), t);
-        draw();
-      }
+      burst?.set({ uTime: (t * BURST) / 1000, uProgress: t });
+      burst?.draw();
       // Blend into the veil over the second half of the burst.
-      opacity = smooth(shader ? Math.max(0, 2 * t - 1) : t);
+      opacity = smooth(burst ? Math.max(0, 2 * t - 1) : t);
     });
     burning = false;
-    shader?.dispose();
+    opened?.dispose();
   };
 
   /** Begin revealing immediately, easing up to full speed as the new

@@ -161,24 +161,6 @@ export const createFullscreenShader = (
   return compiler && build(compiler, fragmentSource);
 };
 
-/**
- * Sizes a canvas, in whole pixels and at least one, unless it's already
- * that size. Setting a WebGL canvas's size, even to the same size, makes a
- * new drawing buffer, which waits for the GPU process; so WebGL canvases
- * are sized before their context is created, and only resized when the
- * size changes.
- */
-export const fit = (
-  canvas: HTMLCanvasElement,
-  width: number,
-  height: number,
-) => {
-  width = Math.max(1, Math.round(width));
-  height = Math.max(1, Math.round(height));
-  if (canvas.width !== width) canvas.width = width;
-  if (canvas.height !== height) canvas.height = height;
-};
-
 export type PreparedShader = {
   /** The steps that set the shader up, for the startup queue. */
   steps: Step[];

@@ -32,11 +32,8 @@
   import { onMount } from "svelte";
   import CrystalLogo from "./CrystalLogo.svelte";
   import { onFrame } from "./effects/frame-clock.ts";
-  import {
-    fit,
-    prepareFullscreenShader,
-    type FullscreenShader,
-  } from "./effects/gl.ts";
+  import { fit } from "./effects/canvas.ts";
+  import { prepareFullscreenShader, type FullscreenShader } from "./effects/gl.ts";
   import {
     drawSprite,
     random,
