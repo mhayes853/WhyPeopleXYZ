@@ -470,6 +470,11 @@
     margin: 1.1em 0 2.25em;
   }
 
+  /* Keep the page from scrolling behind an open dialog. */
+  html:has(dialog:modal) {
+    overflow: hidden;
+  }
+
   /* Keep headings and footnotes clear of the reading bar. */
   html:has(.reading-bar) {
     scroll-padding-top: 1.5rem;

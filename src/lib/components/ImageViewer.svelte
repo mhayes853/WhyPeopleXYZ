@@ -22,14 +22,12 @@
   import { afterNavigate } from "$app/navigation";
   import { tick } from "svelte";
   import { on } from "svelte/events";
+  import { createClosing } from "#lib/closing.svelte.ts";
   import { clamp } from "#lib/math.ts";
-  import { prefersReducedMotion } from "#lib/motion.ts";
 
   type Point = { x: number; y: number };
 
   const CENTER: Point = { x: 0, y: 0 };
-  // Matches the length of the closing animation below.
-  const CLOSE_DURATION = 200;
   // How soon a second tap counts as a double-tap, and how far apart.
   const DOUBLE_TAP_TIME = 280;
   const DOUBLE_TAP_DISTANCE = 30;
@@ -45,8 +43,7 @@
 
   let src = $state("");
   let alt = $state("");
-  let closing = $state(false);
-  let closeTimer: ReturnType<typeof setTimeout> | undefined;
+  const closing = createClosing(() => dialog);
   // Whether the toolbar and description are showing.
   let chrome = $state(true);
 
@@ -105,17 +102,8 @@
     if (picture.complete) measure();
   };
 
-  // Fade out first, then close for real.
-  const close = () => {
-    if (!dialog.open || closing) return;
-    closing = true;
-    const instant = prefersReducedMotion();
-    closeTimer = setTimeout(() => dialog.close(), instant ? 0 : CLOSE_DURATION);
-  };
-
   const onClose = () => {
-    clearTimeout(closeTimer);
-    closing = false;
+    closing.reset();
     pointers.clear();
     gesture = null;
     clearTimeout(tapTimer);
@@ -268,7 +256,7 @@
     // A mouse click acts at once; there's no double-tap to wait for.
     if (event.pointerType === "mouse") {
       if (onImage) toggleZoom();
-      else close();
+      else closing.start();
       return;
     }
 
@@ -285,7 +273,7 @@
     lastTap = { time: now, ...point };
     tapTimer = setTimeout(() => {
       if (onImage) chrome = !chrome;
-      else close();
+      else closing.start();
     }, DOUBLE_TAP_TIME);
   };
 
@@ -373,12 +361,12 @@
 <dialog
   bind:this={dialog}
   class="lightbox theme-dark fixed inset-0 m-0 h-dvh max-h-none w-dvw max-w-none flex-col overflow-hidden border-0 bg-transparent p-0 text-ink open:flex"
-  class:closing
+  class:closing={closing.closing}
   aria-label={alt ? `Image: ${alt}` : "Image"}
   oncancel={(event) => {
     // Escape would close it at once; fade it out instead.
     event.preventDefault();
-    close();
+    closing.start();
   }}
   onclose={onClose}
   onkeydown={onKeydown}
@@ -438,7 +426,7 @@
       aria-label="Close"
       title="Close (Esc)"
       autofocus
-      onclick={close}
+      onclick={closing.start}
     >
       <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9" /></svg>
     </button>
@@ -562,11 +550,6 @@
 
   img.settling {
     transition: transform 240ms cubic-bezier(0.2, 0.7, 0.1, 1);
-  }
-
-  /* Keep the page behind from scrolling while the viewer is open. */
-  :global(html:has(dialog.lightbox[open])) {
-    overflow: hidden;
   }
 
   @keyframes lightbox-in {

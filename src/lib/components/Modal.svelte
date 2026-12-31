@@ -11,7 +11,7 @@
 -->
 <script lang="ts">
   import type { Snippet } from "svelte";
-  import { prefersReducedMotion } from "#lib/motion.ts";
+  import { createClosing } from "#lib/closing.svelte.ts";
 
   let {
     open = $bindable(false),
@@ -27,19 +27,14 @@
     children: Snippet;
   } = $props();
 
-  // Matches the length of the closing animation below.
-  const CLOSE_DURATION = 200;
-
   let dialog: HTMLDialogElement;
-  let closing = $state(false);
-  let closeTimer: ReturnType<typeof setTimeout> | undefined;
+  const closing = createClosing(() => dialog);
   // Whatever had focus before the dialog opened, to hand focus back to.
   let opener: HTMLElement | null = null;
 
   $effect(() => {
     if (open) {
-      clearTimeout(closeTimer);
-      closing = false;
+      closing.reset();
       if (!dialog.open) {
         opener =
           document.activeElement instanceof HTMLElement
@@ -47,14 +42,8 @@
             : null;
         dialog.showModal();
       }
-    } else if (dialog.open) {
-      // Play the closing animation, then close for real.
-      if (prefersReducedMotion()) {
-        dialog.close();
-        return;
-      }
-      closing = true;
-      closeTimer = setTimeout(() => dialog.close(), CLOSE_DURATION);
+    } else {
+      closing.start();
     }
   });
 
@@ -66,8 +55,7 @@
 
   // The browser can still close it directly (a second Escape, for example).
   const onClose = () => {
-    clearTimeout(closeTimer);
-    closing = false;
+    closing.reset();
     open = false;
     // The browser only restores focus if it was still inside the dialog,
     // and pressing on the backdrop while it fades out moves it away.
@@ -90,7 +78,7 @@
 <dialog
   bind:this={dialog}
   class="modal m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] overflow-visible border-0 bg-transparent p-0 text-ink"
-  class:closing
+  class:closing={closing.closing}
   style:max-width={maxWidth}
   aria-label={label}
   oncancel={onCancel}
@@ -150,11 +138,6 @@
       0 0 0 1px rgb(255 255 255 / 0.04),
       0 30px 80px -20px rgb(0 0 0 / 0.9),
       0 0 60px -20px rgb(255 47 79 / 0.25);
-  }
-
-  /* Keep the page behind from scrolling while the dialog is open. */
-  :global(html:has(dialog.modal[open])) {
-    overflow: hidden;
   }
 
   @keyframes modal-in {
