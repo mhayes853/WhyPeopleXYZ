@@ -489,40 +489,4 @@
       margin-top: max(0.25em, 16lvh - 4.75rem);
     }
   }
-
-  .footnote-ref {
-    color: var(--color-accent);
-    cursor: pointer;
-    text-decoration: none;
-    font-size: 0.75em;
-    vertical-align: super;
-    line-height: 0;
-  }
-
-  .footnote-ref:hover {
-    text-decoration: underline;
-  }
-
-  .footnote-def {
-    display: block;
-    width: 100%;
-    box-sizing: border-box;
-    font-size: 0.88em;
-    color: var(--color-ink-muted);
-    margin-top: 0.75em;
-    padding: 0.5em 0 0.5em 1.1em;
-    border-left: 2px solid var(--color-line);
-    line-height: 1.65;
-  }
-
-  .footnote-def .footnote-num {
-    color: var(--color-accent);
-    font-weight: 600;
-    margin-right: 0.25rem;
-    text-decoration: none;
-  }
-
-  .footnote-def .footnote-num:hover {
-    text-decoration: underline;
-  }
 }
