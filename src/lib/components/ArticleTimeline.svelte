@@ -267,8 +267,8 @@
         stop = () => {};
         if (!entry.isIntersecting) return;
         if (entry.intersectionRatio >= 0.5) seen = true;
-        // The aurora drifts slowly, so 10 times a second is plenty.
-        stop = onFrame(render, () => (stale || moving ? 0 : 2));
+        // The aurora drifts by less than a pixel in a fifth of a second.
+        stop = onFrame(render, () => (stale || moving ? 0 : 4));
       },
       { threshold: [0, 0.5] },
     );
