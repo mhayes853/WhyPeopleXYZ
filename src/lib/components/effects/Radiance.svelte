@@ -88,9 +88,8 @@
       <canvas bind:this={canvas} class="absolute inset-0 size-full"></canvas>
     {/if}
     <div
-      class="absolute inset-0"
+      class="absolute inset-0 bg-[radial-gradient(ellipse,#fffefa,#fff5e6)]"
       style:opacity
-      style:background="radial-gradient(ellipse, #fffefa, #fff5e6)"
     ></div>
   </div>
 {/if}
