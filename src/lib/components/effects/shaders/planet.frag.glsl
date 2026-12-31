@@ -1,7 +1,7 @@
 // The gas giant and its belt by night. The shared planet-color.glsl
 // supplies the cloud map and the orientation of the belt.
 
-uniform vec2 uResolution;
+uniform vec2 uSize;
 uniform float uScale;
 uniform vec2 uCenter;
 uniform float uRadius;
@@ -39,7 +39,7 @@ vec4 over(vec4 top, vec4 bottom) {
 }
 
 void main() {
-  vec2 css = vec2(gl_FragCoord.x, uResolution.y - gl_FragCoord.y) / uScale;
+  vec2 css = vec2(gl_FragCoord.x, uSize.y - gl_FragCoord.y) / uScale;
   // Planet radii from its center, y up.
   vec2 p = vec2(css.x - uCenter.x, uCenter.y - css.y) / uRadius;
   float d = length(p);

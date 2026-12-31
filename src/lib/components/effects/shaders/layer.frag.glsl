@@ -2,7 +2,8 @@
 
 uniform vec4 uBox;
 uniform sampler2D uLayer;
+uniform float uOpacity;
 
 void main() {
-  gl_FragColor = texture2D(uLayer, (gl_FragCoord.xy - uBox.xy) / uBox.zw);
+  gl_FragColor = texture2D(uLayer, (gl_FragCoord.xy - uBox.xy) / uBox.zw) * uOpacity;
 }

@@ -7,13 +7,11 @@
   import CrystalLogo from "#lib/components/CrystalLogo.svelte";
   import PageHead from "#lib/components/PageHead.svelte";
   import SiteHeader from "#lib/components/SiteHeader.svelte";
-  import PlanetBackdrop from "#lib/components/effects/PlanetBackdrop.svelte";
   import ContactLink from "#lib/components/home/ContactLink.svelte";
   import HeroVisual from "#lib/components/home/HeroVisual.svelte";
   import HomeList from "#lib/components/home/HomeList.svelte";
   import Timeline from "#lib/components/home/Timeline.svelte";
   import { navLinks } from "#lib/components/nav.ts";
-  import { theme } from "#lib/theme.svelte.ts";
   import type { PageProps } from "./$types";
 
   let { data }: PageProps = $props();
@@ -53,11 +51,6 @@
   description="By trade, I build apps and developer tools for iOS and Android, but my true motives lie further. Wouldn't it be fun for you to deduce those yourself?"
   path="/"
 />
-
-<!-- The planet is part of space, so it only rises by night. -->
-{#if theme.current === "dark"}
-  <PlanetBackdrop />
-{/if}
 
 <div class="relative z-10">
   <SiteHeader links={navLinks(["about"])} />

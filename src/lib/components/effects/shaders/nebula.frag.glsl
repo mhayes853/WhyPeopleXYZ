@@ -1,7 +1,7 @@
 // Drift through three channels of baked fractal noise at different depths.
 // The tilt keeps the dust lanes running diagonally behind the stars.
 uniform sampler2D uNoise;
-uniform vec2 uResolution;
+uniform vec2 uSize;
 uniform float uScale;
 uniform float uTime;
 uniform float uOffset;
@@ -12,7 +12,7 @@ vec3 cloud(vec2 p) {
 }
 
 void main() {
-  vec2 css = vec2(gl_FragCoord.x, uResolution.y - gl_FragCoord.y) / uScale;
+  vec2 css = vec2(gl_FragCoord.x, uSize.y - gl_FragCoord.y) / uScale;
   vec2 uv = (css + vec2(uTime * 1.5, uOffset)) / 760.0;
   uv.y += uv.x * 0.38;
   float t = uTime * 0.004;

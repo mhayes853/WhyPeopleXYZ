@@ -37,9 +37,9 @@ export type Values = Record<
  * - `under` goes beneath, showing only where the canvas is still clear. A
  *   scene drawn from front to back with it can dim or fade a few layers
  *   together before the ones behind them are drawn.
- * - `mask` keeps as much of it as the layer's alpha, and draws nothing.
+ * - `multiply` scales it by the layer's color and alpha, to dim or mask it.
  */
-export type Blend = "none" | "over" | "under" | "mask";
+export type Blend = "none" | "over" | "under" | "multiply";
 
 /** Part of the canvas, in its pixels from its top left. */
 export type Box = { x: number; y: number; width: number; height: number };
@@ -207,7 +207,7 @@ const createStage = (
     gl.enable(gl.BLEND);
     if (blend === "over") gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     else if (blend === "under") gl.blendFunc(gl.ONE_MINUS_DST_ALPHA, gl.ONE);
-    else gl.blendFunc(gl.ZERO, gl.SRC_ALPHA);
+    else gl.blendFunc(gl.ZERO, gl.SRC_COLOR);
   };
 
   const createShader = (source: Source) => {
@@ -396,6 +396,12 @@ export type PreparedStage = {
   steps: Step[];
   /** The stage. Only for once the steps are done. */
   readonly stage: Stage;
+  /**
+   * Steps that prepare more shaders, once the stage is set up, for part of
+   * the scene that can come in later. `meanwhile` has steps to run while the
+   * browser works on them.
+   */
+  prepare: (shaders: Source[], meanwhile?: Step[]) => Step[];
   /** Lets go of the stage, or of whatever of it has been set up. */
   dispose: () => void;
 };
@@ -425,8 +431,25 @@ export const prepareStage = (
   let linker: Linker;
   let stage: Stage;
   let parallel: { COMPLETION_STATUS_KHR: number } | null = null;
-  // The programs the browser is still preparing.
-  let preparing: WebGLProgram[] = [];
+
+  const prepare: PreparedStage["prepare"] = (shaders, meanwhile = []) => {
+    // The programs the browser is still working on.
+    let working: WebGLProgram[] = [];
+    return [
+      () => {
+        working = shaders.map((source) => linker.start(source).program);
+      },
+      ...meanwhile,
+      () => {
+        if (!parallel) return;
+        const { COMPLETION_STATUS_KHR } = parallel;
+        working = working.filter(
+          (program) => !gl!.getProgramParameter(program, COMPLETION_STATUS_KHR),
+        );
+        return working.length > 0 ? "wait" : "done";
+      },
+    ];
+  };
 
   // Each step runs only once the one before it has succeeded.
   const steps: Step[] = [
@@ -438,18 +461,7 @@ export const prepareStage = (
       linker = createLinker(gl);
       stage = createStage(gl, linker);
     }),
-    () => {
-      preparing = shaders.map((source) => linker.start(source).program);
-    },
-    ...meanwhile,
-    () => {
-      if (!parallel) return;
-      const { COMPLETION_STATUS_KHR } = parallel;
-      preparing = preparing.filter(
-        (program) => !gl!.getProgramParameter(program, COMPLETION_STATUS_KHR),
-      );
-      return preparing.length > 0 ? "wait" : "done";
-    },
+    ...prepare(shaders, meanwhile),
   ];
 
   return {
@@ -457,6 +469,7 @@ export const prepareStage = (
     get stage() {
       return stage;
     },
+    prepare,
     dispose: () => release(gl),
   };
 };

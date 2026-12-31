@@ -4,9 +4,8 @@
   import { beforeNavigate } from "$app/navigation";
   import { page, updated } from "$app/state";
   import ImageViewer from "#lib/components/ImageViewer.svelte";
-  import Nebula from "#lib/components/effects/Nebula.svelte";
+  import NightSky from "#lib/components/effects/NightSky.svelte";
   import Radiance from "#lib/components/effects/Radiance.svelte";
-  import Starfield from "#lib/components/effects/Starfield.svelte";
   import Vista from "#lib/components/effects/Vista.svelte";
   import { readingHistory } from "#lib/reading-history.ts";
   import { theme } from "#lib/theme.svelte.ts";
@@ -15,6 +14,11 @@
   let { children }: LayoutProps = $props();
 
   let radiance: Radiance;
+
+  const kind = $derived(page.url.pathname === "/" ? "home" : "article");
+  const planet = $derived(
+    page.error || page.data.metadata?.planet === false ? null : kind,
+  );
 
   // Switching between night and day passes through a burst of light: the
   // look changes once the screen is white, and the white fades away after,
@@ -41,19 +45,12 @@
   });
 </script>
 
-<!-- By night, space behind every page, with a brighter sky, more stars and
-     drifting motes of light on the home page; by day, a view over a city.
-     Both wait until the page knows which look the visitor has. -->
+<!-- By night, space behind every page; by day, a view over a city. Both wait
+     until the page knows which look the visitor has. -->
 {#if theme.current === "light"}
   <Vista pathname={page.url.pathname} />
 {:else if theme.current === "dark"}
-  {#key page.url.pathname === "/"}
-    <Nebula intensity={page.url.pathname === "/" ? 1 : 0.6} />
-    <Starfield
-      density={page.url.pathname === "/" ? 1 : 0.7}
-      motes={page.url.pathname === "/" ? 18 : 0}
-    />
-  {/key}
+  <NightSky page={kind} {planet} />
 {/if}
 
 <div

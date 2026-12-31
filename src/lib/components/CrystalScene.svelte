@@ -200,7 +200,7 @@
     const smoke = stage.pass(SMOKE);
     smoke.set({ uNoise: bakeNoise(stage) });
     const layer = stage.shader(LAYER);
-    layer.set({ uLayer: smoke.texture });
+    layer.set({ uLayer: smoke.texture, uOpacity: 1 });
     const renderer = createSpriteRenderer(stage);
     const sheet = renderer.load();
     sheet.upload(sprites.sheet.canvas);

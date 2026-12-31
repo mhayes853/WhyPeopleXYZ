@@ -270,7 +270,7 @@
         view.set({ uBreeze: breeze.texture });
       }
       layer = stage.shader(LAYER);
-      layer.set({ uLayer: view.texture });
+      layer.set({ uLayer: view.texture, uOpacity: 1 });
       rings = stage.shader(RINGS_SHADER);
       // The window may have changed since the canvas was sized.
       fitCanvas();

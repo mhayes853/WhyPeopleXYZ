@@ -1,7 +1,7 @@
 <!--
   @component
   The page around an article, shared by the standalone pages and the global
-  notes: its head tags, header and planet, and the reading bar. It also
+  notes: its head tags and header, and the reading bar. It also
   provides the article's details to the components within it, and remembers
   when it's opened and read. The article itself is an `<article>` element
   among the children, and `footer` goes after it.
@@ -10,9 +10,7 @@
   import { untrack, type Snippet } from "svelte";
   import { setArticle, type Article } from "../article-context";
   import { readingHistory } from "../reading-history";
-  import { theme } from "../theme.svelte.ts";
   import { trackReading } from "../track-reading";
-  import PlanetBackdrop from "./effects/PlanetBackdrop.svelte";
   import { navLinks, type NavLinkName } from "./nav";
   import PageHead from "./PageHead.svelte";
   import ReadingBar from "./ReadingBar.svelte";
@@ -24,7 +22,6 @@
     description,
     nav,
     progressBar = true,
-    planet = true,
     tracked = true,
     children,
     footer,
@@ -37,8 +34,6 @@
     nav: NavLinkName[];
     /** Whether to show the reading bar. */
     progressBar?: boolean;
-    /** Whether the planet rises beside the page by night. */
-    planet?: boolean;
     /** Whether to remember that the article was opened and read. */
     tracked?: boolean;
     children: Snippet;
@@ -66,10 +61,6 @@
 </script>
 
 <PageHead {title} {description} path={article.path} />
-
-{#if theme.current === "dark" && planet}
-  <PlanetBackdrop layout="article" />
-{/if}
 
 {#if progressBar}
   <!-- Keyed so that it follows the new article when moving between pages. -->
