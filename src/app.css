@@ -446,15 +446,6 @@
     margin: 1.1em 0 2.25em;
   }
 
-  html:has(dialog:modal) {
-    overflow: hidden;
-  }
-
-  /* Headings and footnotes that are jumped to stay clear of the bar. */
-  html:has(.reading-bar) {
-    scroll-padding-top: 1.5rem;
-  }
-
   .footnote-ref {
     color: var(--color-accent);
     cursor: pointer;
