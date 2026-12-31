@@ -10,10 +10,10 @@
  */
 import { clamp } from "#lib/math.ts";
 import {
-  createSheet,
   middleOf,
   paintGlow,
   sizeFor,
+  SpriteSheet,
   type Sprite,
   type SpriteRenderer,
 } from "./sprites.ts";
@@ -140,7 +140,10 @@ const drift = (drifter: Drifter, seconds: number) => {
 const wrap = (value: number, size: number) => ((value % size) + size) % size;
 
 const paintLights = () => {
-  const sheet = createSheet(STAR_COLORS.length + MOTE_COLORS.length + 2, SPRITE_SIZE);
+  const sheet = new SpriteSheet(
+    STAR_COLORS.length + MOTE_COLORS.length + 2,
+    SPRITE_SIZE,
+  );
   const glow = ([r, g, b]: readonly [number, number, number]) =>
     sheet.add(
       paintGlow(SPRITE_SIZE, [

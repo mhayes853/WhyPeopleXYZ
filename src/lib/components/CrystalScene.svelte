@@ -35,15 +35,14 @@
   import { fit, pixelRatio } from "./effects/canvas.ts";
   import { onFrame } from "./effects/frame-clock.ts";
   import { random } from "./effects/random.ts";
-  import { paintRocks, type Lighting } from "./effects/rocks.ts";
+  import { RockSprites, type Lighting } from "./effects/rocks.ts";
   import {
-    createSheet,
-    createSpriteRenderer,
     paintGlow,
     sizeFor,
     SPRITE_SHADER,
+    SpriteRenderer,
+    SpriteSheet,
     type Sprite,
-    type SpriteSheet,
   } from "./effects/sprites.ts";
   import { PreparedStage, type Stage } from "./effects/stage.ts";
   import { alone, enqueue, hurry } from "./effects/startup.ts";
@@ -138,7 +137,7 @@
     );
 
   onMount(() => {
-    const sheet = createSheet(ROCK_SPRITES + 2, SPRITE_SIZE);
+    const sheet = new SpriteSheet(ROCK_SPRITES + 2, SPRITE_SIZE);
     // Soft, warm discs of light for the motes, and white ones for the stars.
     const mote = sheet.add(
       paintGlow(SPRITE_SIZE, [
@@ -153,7 +152,7 @@
         [1, "rgb(255 255 255 / 0)"],
       ]),
     );
-    const { rocks, steps: paintSprites } = paintRocks(
+    const rocks = new RockSprites(
       sheet,
       ROCK_SPRITES,
       SPRITE_SIZE,
@@ -167,12 +166,17 @@
       {
         shaders: [SMOKE, TILED_NOISE, LAYER, SPRITE_SHADER],
         size: fitCanvas,
-        meanwhile: paintSprites,
+        meanwhile: rocks.steps,
       },
     );
     let stop = () => {};
     const start = alone(() => {
-      stop = compose(prepared.stage, { sheet, rocks, mote, star });
+      stop = compose(prepared.stage, {
+        sheet,
+        rocks: rocks.sprites,
+        mote,
+        star,
+      });
     });
     const setup = new AbortController();
     const done = enqueue("hidden", [...prepared.steps, start], setup.signal);
@@ -201,7 +205,7 @@
     smoke.set({ uNoise: bakeNoise(stage) });
     const layer = stage.shader(LAYER);
     layer.set({ uLayer: smoke.texture, uOpacity: 1 });
-    const renderer = createSpriteRenderer(stage);
+    const renderer = new SpriteRenderer(stage);
     const sheet = renderer.load();
     sheet.upload(sprites.sheet.canvas);
     const starBatch = sheet.batch(200);

@@ -146,22 +146,27 @@ const paintRock = (size: number, seed: number, lighting: Lighting) => {
   return image;
 };
 
-/**
- * Steps for the startup queue that paint `count` rocks, one each, onto
- * `sheet`, whose sprites are `size` pixels across. They're in `rocks` once
- * they're painted.
- */
-export const paintRocks = (
-  sheet: SpriteSheet,
-  count: number,
-  size: number,
-  seed: number,
-  lighting: Lighting,
-) => {
-  const rocks: Sprite[] = [];
-  const steps: Step[] = Array.from({ length: count }, (_, i) => () => {
-    const rock = paintRock(size, seed + i * 7919, lighting);
-    rocks.push(sheet.add((ctx, x, y) => ctx.putImageData(rock, x, y)));
-  });
-  return { rocks, steps };
-};
+/** Rocks painted onto `sheet`, whose sprites are `size` pixels across. */
+export class RockSprites {
+  readonly sheet: SpriteSheet;
+  /** The rocks painted so far. */
+  readonly sprites: Sprite[] = [];
+  /** Steps for the startup queue that paint them, one each. */
+  readonly steps: Step[];
+
+  constructor(
+    sheet: SpriteSheet,
+    count: number,
+    size: number,
+    seed: number,
+    lighting: Lighting,
+  ) {
+    this.sheet = sheet;
+    this.steps = Array.from({ length: count }, (_, i) => () => {
+      const rock = paintRock(size, seed + i * 7919, lighting);
+      this.sprites.push(
+        sheet.add((ctx, x, y) => ctx.putImageData(rock, x, y)),
+      );
+    });
+  }
+}

@@ -7,8 +7,8 @@
  */
 import { clamp } from "#lib/math.ts";
 import { random } from "./random.ts";
-import { paintRocks, type Lighting } from "./rocks.ts";
-import { createSheet, sizeFor, type SpriteRenderer } from "./sprites.ts";
+import { RockSprites, type Lighting } from "./rocks.ts";
+import { sizeFor, SpriteSheet, type SpriteRenderer } from "./sprites.ts";
 import type { Box, Stage, Values } from "./stage.ts";
 import LAYER from "./shaders/layer.frag.glsl?raw";
 import PLANET_DIM from "./shaders/planet-dim.frag.glsl?raw";
@@ -139,18 +139,15 @@ type Rock = {
 const SPRITE_COUNT = 28;
 const SPRITE_SIZE = 96;
 
-/** The belt's sprites, and the steps that paint them, one each. */
-export const paintBelt = () => {
-  const sheet = createSheet(SPRITE_COUNT, SPRITE_SIZE);
-  const painted = paintRocks(
-    sheet,
+/** The belt's rocks, to paint before the planet is set up. */
+export const beltSprites = () =>
+  new RockSprites(
+    new SpriteSheet(SPRITE_COUNT, SPRITE_SIZE),
     SPRITE_COUNT,
     SPRITE_SIZE,
     1000,
     ROCK_LIGHTING,
   );
-  return { sheet, ...painted };
-};
 
 /** Scatters the belt's rocks, the same way every time. */
 const scatterRocks = (width: number): Rock[] => {
@@ -221,7 +218,7 @@ export type Planet = {
 export const createPlanet = (
   stage: Stage,
   renderer: SpriteRenderer,
-  belt: ReturnType<typeof paintBelt>,
+  belt: RockSprites,
   sharpness: number,
 ): Planet => {
   const face = stage.pass(PLANET_SHADER);
@@ -293,7 +290,7 @@ export const createPlanet = (
         // Far rocks are fainter; ones in the planet's shadow nearly vanish.
         const alpha =
           (0.43 + 0.44 * Math.min(1, (z + 2.75) / 4.5)) * (shadow ? 0.12 : 1);
-        const cell = sizeFor(belt.rocks[sprite], width * scale);
+        const cell = sizeFor(belt.sprites[sprite], width * scale);
         (z < 0 ? far : near).add(cell, x, y, width, width, alpha);
       }
     },
