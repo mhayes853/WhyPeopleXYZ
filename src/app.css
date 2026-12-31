@@ -28,6 +28,7 @@
     "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
   --ease-settle: cubic-bezier(0.2, 0.7, 0.1, 1);
+  --ease-unfold: cubic-bezier(0.32, 0.1, 0.22, 1);
 
   --color-bg: #04050b;
   --color-surface: #0b0e1c;
