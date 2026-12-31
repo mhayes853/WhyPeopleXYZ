@@ -2,7 +2,7 @@ uniform sampler2D uView;
 uniform sampler2D uOverlook;
 uniform sampler2D uBreeze;
 uniform float uWind;
-uniform vec2 uResolution;
+uniform vec2 uSize;
 uniform float uTowerX;
 uniform sampler2D uElevator;
 uniform vec2 uLight; // morning, evening
@@ -22,7 +22,7 @@ vec3 daylightPlanet(vec3 sky, vec2 p, float aspect) {
   vec2 center = vec2(0.35 * aspect, 0.385 - radius + 0.01734 * uTravel);
   vec2 q = (p - center) / radius;
   float d2 = dot(q, q);
-  float aa = 2.0 / (radius * uResolution.y);
+  float aa = 2.0 / (radius * uSize.y);
   if (d2 >= 1.0 + aa || p.y <= 0.035) return sky;
   vec3 n = vec3(q, sqrt(max(0.0, 1.0 - d2)));
   float sun = max(0.0, dot(n, vec3(-0.68, 0.65, 0.34)));
@@ -88,8 +88,8 @@ float breeze(inout vec2 uv) {
 }
 
 void main() {
-  vec2 screen = gl_FragCoord.xy / uResolution;
-  float aspect = uResolution.x / uResolution.y;
+  vec2 screen = gl_FragCoord.xy / uSize;
+  float aspect = uSize.x / uSize.y;
   vec2 p = vec2((screen.x - 0.5) * aspect, screen.y - (1.0 - uHorizon));
   float tower = (uTowerX - 0.5) * aspect;
 

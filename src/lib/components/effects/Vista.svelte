@@ -2,9 +2,13 @@
   @component
   One view over the bay throughout the day. The lighting pass works in
   the original image's coordinates so that fog and light stay put as the
-  view is cropped. The clouds, planet and breeze share the full canvas,
-  with the wind worked out in a small texture first.
-  The rings have a smaller, faster canvas.
+  view is cropped. The clouds, planet and breeze follow, with the wind
+  worked out in a small texture first.
+
+  It's one WebGL canvas. The view changes slowly and its photograph only has
+  so much detail, so it's kept in a texture of its own and drawn again 10
+  times a second. The rings around the tower are finer and faster, and are
+  drawn over it, at the screen's resolution, 20 times a second.
 -->
 <script lang="ts">
   import { onMount } from "svelte";
@@ -15,15 +19,16 @@
   import { cloudClock, vistaCamera } from "./vista.ts";
   import { sceneTime } from "./scene-time.svelte.ts";
   import { onFrame, sceneClock } from "./frame-clock.ts";
-  import { fit } from "./canvas.ts";
-  import { prepareFullscreenShader, type Pass } from "./gl.ts";
+  import { fit, pixelRatio } from "./canvas.ts";
   import {
-    bindPlanetSurface,
+    bakePlanetSurface,
     PLANET_COLOR,
     SURFACE_FRAGMENT,
   } from "./planet.ts";
   import { holdUntil } from "./settle.ts";
+  import { prepareStage, type Box, type Pass, type Shader } from "./stage.ts";
   import { alone, enqueue } from "./startup.ts";
+  import LAYER from "./shaders/layer.frag.glsl?raw";
   import BREEZE from "./shaders/vista-breeze.frag.glsl?raw";
   import LIGHT from "./shaders/vista-light.frag.glsl?raw";
   import NEEDLE from "./shaders/vista-needle.glsl?raw";
@@ -33,7 +38,15 @@
 
   let { pathname }: { pathname: string } = $props();
 
-  const NARROW = 720;
+  // Canvas pixels per CSS pixel, at most. The rings are the only thing with
+  // finer detail than the photograph, and any more doesn't show on them.
+  const SHARPEST = 1.5;
+  // The most pixels the view is drawn with: about as many as the photograph
+  // has. A large monitor scales them up.
+  const VIEW_PIXELS = 1_600_000;
+  // How often the view is drawn again while it stands still, in seconds. It's
+  // every other tick of the 20 Hz clock, with some room for rounding.
+  const VIEW_EVERY = 0.1 - 0.01;
   const WIND = 0.7;
   // Pixels of the photograph to each texel of wind, few enough for the
   // smallest ripples, about 12 pixels long.
@@ -43,7 +56,6 @@
 
   let image: HTMLImageElement;
   let canvas: HTMLCanvasElement;
-  let ringsCanvas: HTMLCanvasElement;
   let status = $state<"loading" | "ready" | "fallback">("loading");
   let intro = $state.raw<{ top: number; end: number; timeline: number }>();
   // Only the offset changes during a scroll. Stop updating the mask
@@ -84,20 +96,21 @@
     const { signal } = setup;
     const reducedMotion = prefersReducedMotion();
     const seconds = sceneClock(60, reducedMotion);
-    const extras = [LIGHT, SURFACE_FRAGMENT];
-    if (!reducedMotion) extras.push(BREEZE);
-    const view = prepareFullscreenShader(
+    const VIEW_SHADER = PLANET_COLOR + NEEDLE + VIEW;
+    const RINGS_SHADER = NEEDLE + RINGS;
+    const shaders = [VIEW_SHADER, LIGHT, SURFACE_FRAGMENT, RINGS_SHADER, LAYER];
+    // With zero wind the view never looks up the breeze.
+    if (!reducedMotion) shaders.push(BREEZE);
+    const prepared = prepareStage(
       canvas,
-      PLANET_COLOR + NEEDLE + VIEW,
       { alpha: false },
-      { extras },
+      { shaders, size: () => fitCanvas() },
     );
-    const rings = prepareFullscreenShader(ringsCanvas, NEEDLE + RINGS, {
-      alpha: true,
-      premultipliedAlpha: true,
-    });
-    let lighting: Pass | null = null;
-    let breeze: Pass | null = null;
+    let lighting: Pass;
+    let breeze: Pass | undefined;
+    let view: Pass;
+    let layer: Shader;
+    let rings: Shader;
 
     const clouds = cloudClock();
     let cloudTime = 0;
@@ -107,42 +120,68 @@
     let height = 1;
     let pageHeight = 1;
     let mast = 0;
-    let lastBreeze = -Infinity;
     let camera: ReturnType<typeof vistaCamera>;
+    // What the view was last drawn from, and when.
+    let viewCamera: typeof camera | undefined;
+    let viewedAt = -Infinity;
+    let blownAt = -Infinity;
+    // The part of the canvas that has the rings in it.
+    let ringsBox: Box;
 
     const placeCamera = () => {
       drawnScroll = reducedMotion ? 0 : window.scrollY;
       camera = vistaCamera(drawnScroll, height, pageHeight, mast);
     };
 
-    let viewCamera: typeof camera;
-    const drawView = () => {
-      const { gl, uniform, draw } = view.shader!;
-      const time = seconds();
+    const drawView = (time: number) => {
+      viewedAt = time;
       // Scrolling needs a frame for each new position. The leaves can
       // still move at their usual ten frames a second.
-      if (breeze && time - lastBreeze >= 0.09) {
+      if (breeze && time - blownAt >= VIEW_EVERY) {
+        blownAt = time;
         breeze.render(
           Math.ceil(image.naturalWidth / BREEZE_TEXEL),
           Math.ceil(image.naturalHeight / BREEZE_TEXEL),
-          (uniform) => gl.uniform1f(uniform("uTime"), time),
+          { uTime: time },
         );
-        lastBreeze = time;
       }
-      // The camera changes only on scroll or resize. Between those
-      // frames the two canvases only need their clocks updated.
+      // The camera changes only on scroll or resize.
       if (viewCamera !== camera) {
         viewCamera = camera;
-        gl.uniform2f(uniform("uResolution"), canvas.width, canvas.height);
-        gl.uniform1f(uniform("uHorizon"), camera.horizon);
-        gl.uniform1f(uniform("uTowerX"), camera.needleX);
-        gl.uniform1f(uniform("uNeedleScale"), camera.needleScale);
-        gl.uniform1f(uniform("uZoom"), camera.zoom);
-        gl.uniform1f(uniform("uTravel"), camera.travel);
+        view.set({
+          uHorizon: camera.horizon,
+          uTowerX: camera.needleX,
+          uNeedleScale: camera.needleScale,
+          uZoom: camera.zoom,
+          uTravel: camera.travel,
+        });
+        rings.set({
+          uFoot: [
+            camera.needleX * canvas.width,
+            canvas.height * (1 - camera.horizon),
+          ],
+          uHeight: canvas.height * camera.needleScale,
+        });
       }
-      gl.uniform1f(uniform("uCloudTime"), cloudTime);
-      gl.uniform1f(uniform("uTime"), time);
-      draw();
+      const scale = Math.min(
+        pixelRatio(),
+        Math.sqrt(VIEW_PIXELS / (width * height)),
+      );
+      view.render(width * scale, height * scale, {
+        uCloudTime: cloudTime,
+        uTime: time,
+      });
+    };
+
+    /** Draws the scene, and first the view if it's due or `stale`. */
+    const draw = (stale = false) => {
+      const time = seconds();
+      if (stale || viewCamera !== camera || time - viewedAt >= VIEW_EVERY) {
+        drawView(time);
+      }
+      layer.draw();
+      rings.set({ uTime: time });
+      rings.draw({ blend: "over", box: ringsBox });
     };
 
     // The slider and clock change the lighting independently of motion.
@@ -152,74 +191,46 @@
       if (painted?.morning === light.morning && painted.evening === light.evening) {
         return;
       }
-      const { gl, uniform } = view.shader!;
-      lighting!.render(image.naturalWidth, image.naturalHeight, (uniform) => {
-        gl.uniform1i(uniform("uOverlook"), 0);
-        gl.uniform2f(uniform("uLight"), light.morning, light.evening);
-      });
-      gl.uniform2f(uniform("uLight"), light.morning, light.evening);
-      gl.uniform1f(
-        uniform("uPlanet"),
-        0.75 - 0.07 * light.morning - 0.18 * light.evening,
-      );
       painted = light;
-      drawView();
+      const uLight = [light.morning, light.evening];
+      lighting.render(image.naturalWidth, image.naturalHeight, { uLight });
+      view.set({
+        uLight,
+        uPlanet: 0.75 - 0.07 * light.morning - 0.18 * light.evening,
+      });
+      draw(true);
     };
     $effect(() => {
       if (status === "ready") relight();
     });
 
-    let ratio = 1;
-    let left = 0;
-    let ringCamera: typeof camera;
-    const drawRings = () => {
-      if (!rings.shader) return;
-      const { gl, uniform, draw } = rings.shader;
-      if (ringCamera !== camera) {
-        ringCamera = camera;
-        gl.uniform2f(
-          uniform("uFoot"),
-          (camera.needleX * width - left) * ratio,
-          ringsCanvas.height - camera.horizon * height * ratio,
-        );
-        gl.uniform1f(uniform("uHeight"), height * ratio * camera.needleScale);
-      }
-      gl.uniform1f(uniform("uTime"), seconds());
-      draw();
-    };
+    const fitCanvas = () =>
+      fit(canvas, width * pixelRatio(SHARPEST), height * pixelRatio(SHARPEST));
 
     const page = document.querySelector(".page");
     const resize = () => {
       ({ width, height } = canvas.getBoundingClientRect());
-      // The landscape has about 1.6 megapixels of detail. Give narrow
-      // screens extra resolution without scaling up a large monitor.
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      const scale = Math.min(dpr, Math.sqrt(1_600_000 / (width * height)));
-      fit(canvas, width * scale, height * scale);
       // Use the same left margin on every page. Keep the rings in view
       // even when the page fills the screen.
       const box = page?.getBoundingClientRect();
       pageHeight = box?.height ?? height;
       mast = Math.max(box?.left ?? 0, RINGS_WIDTH * height) / (2 * width);
       placeCamera();
-      // Size the small canvas once for the whole trip. The leftmost
+      // Make room for the rings through the whole trip. The leftmost
       // ring is at the top of the page, the rightmost at the bottom.
       const top = vistaCamera(0, height, pageHeight, mast);
       const bottom = vistaCamera(pageHeight - height, height, pageHeight, mast);
       const travel = (bottom.needleX - top.needleX) * width;
-      ratio = width < NARROW ? Math.min(dpr, 1.5) : dpr;
-      left = Math.round(mast * width - (RINGS_WIDTH * height) / 2);
-      fit(
-        ringsCanvas,
-        (RINGS_WIDTH * height + travel) * ratio,
-        (top.horizon - RINGS_ABOVE_HORIZON) * height * ratio,
-      );
-      ringsCanvas.style.left = `${left}px`;
-      ringsCanvas.style.width = `${ringsCanvas.width / ratio}px`;
-      ringsCanvas.style.height = `${ringsCanvas.height / ratio}px`;
+      const ratio = pixelRatio(SHARPEST);
+      ringsBox = {
+        x: Math.floor((mast * width - (RINGS_WIDTH * height) / 2) * ratio),
+        y: 0,
+        width: Math.ceil((RINGS_WIDTH * height + travel) * ratio),
+        height: Math.ceil((top.horizon - RINGS_ABOVE_HORIZON) * height * ratio),
+      };
       if (status === "ready") {
-        drawView();
-        drawRings();
+        fitCanvas();
+        draw(true);
       }
     };
     resize();
@@ -236,95 +247,70 @@
       () => false,
     );
     const bakePlanet = alone(() => {
-      if (!bindPlanetSurface(view.shader!, 512, 2)) return "fail";
+      view = prepared.stage.pass(VIEW_SHADER);
+      view.set(bakePlanetSurface(prepared.stage, 512));
     });
-    const upload = alone(() => {
-      const { gl, uniform, pass } = view.shader!;
-      lighting = pass(LIGHT);
-      const texture = gl.createTexture();
-      const structure = gl.createTexture();
-      if (!lighting || !texture || !structure) return "fail";
-      gl.activeTexture(gl.TEXTURE0);
-      gl.bindTexture(gl.TEXTURE_2D, texture);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image);
-      gl.uniform1i(uniform("uOverlook"), 0);
-      gl.uniform1f(uniform("uWind"), reducedMotion ? 0 : WIND);
-      gl.activeTexture(gl.TEXTURE1);
-      gl.bindTexture(gl.TEXTURE_2D, lighting.texture);
-      gl.uniform1i(uniform("uView"), 1);
-      // With zero wind the shader never samples the breeze texture.
-      if (!reducedMotion) {
-        breeze = pass(BREEZE);
-        if (!breeze) return "fail";
-        gl.activeTexture(gl.TEXTURE3);
-        gl.bindTexture(gl.TEXTURE_2D, breeze.texture);
-        gl.uniform1i(uniform("uBreeze"), 3);
-      }
+    const compose = alone(() => {
+      const { stage } = prepared;
+      const photograph = stage.texture();
+      photograph.upload(image);
       // Premultiply before downsampling so fine cables keep their color.
-      gl.activeTexture(gl.TEXTURE4);
-      gl.bindTexture(gl.TEXTURE_2D, structure);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, tower);
-      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
-      gl.generateMipmap(gl.TEXTURE_2D);
-      gl.texParameteri(
-        gl.TEXTURE_2D,
-        gl.TEXTURE_MIN_FILTER,
-        gl.LINEAR_MIPMAP_LINEAR,
-      );
-      gl.uniform1i(uniform("uElevator"), 4);
+      const structure = stage.texture({ premultiply: true, mipmaps: true });
+      structure.upload(tower);
+      lighting = stage.pass(LIGHT);
+      lighting.set({ uOverlook: photograph.texture });
+      view.set({
+        uOverlook: photograph.texture,
+        uView: lighting.texture,
+        uElevator: structure.texture,
+        uWind: reducedMotion ? 0 : WIND,
+      });
+      if (!reducedMotion) {
+        breeze = stage.pass(BREEZE);
+        view.set({ uBreeze: breeze.texture });
+      }
+      layer = stage.shader(LAYER);
+      layer.set({ uLayer: view.texture });
+      rings = stage.shader(RINGS_SHADER);
+      // The window may have changed since the canvas was sized.
+      fitCanvas();
       relight();
     });
 
-    let stopView: (() => void) | undefined;
-    let stopRings: (() => void) | undefined;
+    let stop: (() => void) | undefined;
     const start = async () => {
-      const prepared = enqueue("visible", [...view.steps, bakePlanet], signal);
-      const ringsReady = enqueue("visible", rings.steps, signal);
-      const canDraw = (await prepared) && (await decode) && !signal.aborted;
-      const drawn = canDraw && (await enqueue("visible", [upload], signal));
+      const opened = enqueue(
+        "visible",
+        [...prepared.steps, bakePlanet],
+        signal,
+      );
+      const canDraw = (await opened) && (await decode) && !signal.aborted;
+      const drawn = canDraw && (await enqueue("visible", [compose], signal));
       if (signal.aborted) return;
-      if (!drawn) {
-        status = "fallback";
-        return;
-      }
-      status = "ready";
-      if (!reducedMotion) {
-        stopView = onFrame(
-          (now) => {
+      status = drawn ? "ready" : "fallback";
+      if (!drawn || reducedMotion) return;
+      stop = onFrame(
+        (now) => {
+          const moved = window.scrollY - drawnScroll;
+          if (moved !== 0) placeCamera();
+          if (moved !== 0 || seconds() - viewedAt >= VIEW_EVERY) {
             // A restored position on navigation isn't a gust of wind.
-            const delta =
-              pathname === drawnPath ? window.scrollY - drawnScroll : 0;
+            const gust = pathname === drawnPath ? moved : 0;
             drawnPath = pathname;
-            cloudTime = clouds(now, delta / height);
-            if (window.scrollY !== drawnScroll) placeCamera();
-            drawView();
-          },
-          () => (window.scrollY !== drawnScroll ? 0 : 2),
-        );
-      }
-      if (!(await ringsReady) || signal.aborted) return;
-      drawRings();
-      if (!reducedMotion) {
-        // The view runs first. Follow every camera change on the same
-        // frame, then go back to the rings' usual 20 Hz.
-        stopRings = onFrame(drawRings, () => (ringCamera !== camera ? 0 : 1));
-      }
+            cloudTime = clouds(now, gust / height);
+          }
+          draw();
+        },
+        () => (window.scrollY !== drawnScroll ? 0 : 1),
+      );
     };
     holdUntil(start());
 
     return () => {
       setup.abort();
       observer.disconnect();
-      stopView?.();
-      stopRings?.();
-      view.dispose();
-      rings.dispose();
+      stop?.();
+      prepared.dispose();
     };
   });
 </script>
@@ -346,10 +332,6 @@
     bind:this={canvas}
     class="absolute inset-0 size-full"
     class:invisible={status === "fallback"}
-  ></canvas>
-  <canvas
-    bind:this={ringsCanvas}
-    class="absolute top-0"
   ></canvas>
   <div
     class="focus absolute inset-0"

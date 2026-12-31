@@ -10,6 +10,7 @@ import { prepareFullscreenShader, type FullscreenShader } from "./gl.ts";
 import { random } from "./random.ts";
 import { paintRocks, type Lighting } from "./rocks.ts";
 import { createSheet, sizeFor } from "./sprites.ts";
+import type { Stage } from "./stage.ts";
 import { alone } from "./startup.ts";
 import PLANET_FRAGMENT from "./shaders/planet.frag.glsl?raw";
 import PLANET_COLOR from "./shaders/planet-color.glsl?raw";
@@ -59,6 +60,12 @@ export function bindPlanetSurface(
   gl.uniformMatrix3fv(uniform("uBelt"), false, BELT.flat());
   return true;
 }
+
+/** Bakes the planet's surface, for a shader with planet-color.glsl in it. */
+export const bakePlanetSurface = (stage: Stage, width = SURFACE_WIDTH) => ({
+  uSurface: stage.bake(SURFACE_FRAGMENT, width, width / 2),
+  uBelt: BELT.flat(),
+});
 
 /** The belt's inner and outer edges, in planet radii. */
 const BELT_INNER = 1.35;
