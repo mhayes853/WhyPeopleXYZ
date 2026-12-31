@@ -59,25 +59,39 @@
 
 <style>
   .switch {
+    /* 0 by night and 1 by day. Everything below moves and fades by it. */
+    --day: 0;
     --travel: 1.75rem;
     --slide: 450ms;
+    --edge: rgb(157 125 255 / 0.45);
+    /* A violet rim and halo so it stands out against the night sky. */
+    --halo: rgb(157 125 255 / 0.28);
+    --rim: rgb(5 6 13 / 0.6);
     position: relative;
     flex-shrink: 0;
     width: 3.9rem;
     height: 2rem;
     margin-block: -0.25rem;
     padding: 0;
-    border: 1px solid rgb(157 125 255 / 0.45);
+    border: 1px solid var(--edge);
     border-radius: 999px;
     background: none;
     cursor: pointer;
-    /* A violet rim and halo so it stands out against the night sky. */
     box-shadow:
-      0 0 0.9rem rgb(157 125 255 / 0.28),
-      0 0 0 1px rgb(5 6 13 / 0.6);
+      0 0 0.9rem var(--halo),
+      0 0 0 1px var(--rim);
     transition:
       border-color 0.2s,
       box-shadow var(--slide);
+  }
+  /* In the daytime look, unless it's heading to night, or while it's
+     heading to day. */
+  :global([data-theme="light"]) .switch:not([data-heading="dark"]),
+  .switch[data-heading="light"] {
+    --day: 1;
+    --edge: rgb(30 45 90 / 0.22);
+    --halo: rgb(255 196 92 / 0.3);
+    --rim: rgb(255 255 255 / 0.35);
   }
   .switch:hover {
     border-color: rgb(from var(--color-accent) r g b / 0.7);
@@ -100,6 +114,7 @@
 
   /* The nebula's violet and teal, brighter than the sky around it. */
   .night {
+    opacity: calc(1 - var(--day));
     background:
       radial-gradient(
         circle at 80% 120%,
@@ -125,6 +140,9 @@
     width: 1px;
     height: 1px;
     border-radius: 50%;
+    /* They drift off to the right as the sun comes up. */
+    translate: calc(var(--day) * 0.9rem) 0;
+    opacity: calc(1 - var(--day));
     box-shadow:
       34px 7px rgb(255 255 255 / 0.95),
       45px 18px rgb(255 255 255 / 0.7),
@@ -148,7 +166,7 @@
 
   /* The vista's sky: deep blue overhead, warm haze at the horizon. */
   .day {
-    opacity: 0;
+    opacity: var(--day);
     background: linear-gradient(180deg, #2f66c0 0%, #86aee6 55%, #f6e3da 100%);
     box-shadow: inset 0 1px 3px rgb(20 40 90 / 0.35);
   }
@@ -164,8 +182,8 @@
       5px -2px 0 1px #fffaf2,
       14px 3px 0 -1px rgb(255 250 242 / 0.8);
     /* Waiting off to the left, to drift in at daybreak. */
-    translate: -0.9rem 0;
-    opacity: 0;
+    translate: calc((var(--day) - 1) * 0.9rem) 0;
+    opacity: var(--day);
   }
 
   .knob {
@@ -174,11 +192,12 @@
     left: 0.2rem;
     width: 1.5rem;
     height: 1.5rem;
-    translate: 0 -50%;
+    translate: calc(var(--day) * var(--travel)) -50%;
     transition: translate var(--slide) cubic-bezier(0.5, 1.4, 0.5, 1);
   }
   .switch:hover .knob {
-    translate: 0.15rem -50%;
+    /* A nudge toward the other side. */
+    translate: calc(var(--day) * (var(--travel) - 0.3rem) + 0.15rem) -50%;
   }
   .planet,
   .sun,
@@ -191,6 +210,7 @@
      blue atmosphere at the limb and a dusty ring. */
   .planet {
     inset: 0;
+    opacity: calc(1 - var(--day));
     border-radius: 50%;
     background:
       radial-gradient(
@@ -217,6 +237,7 @@
     height: 26%;
     border-radius: 50%;
     rotate: -18deg;
+    opacity: calc(1 - var(--day));
   }
   .ring.back {
     border: 1.5px solid rgb(216 200 176 / 0.55);
@@ -228,7 +249,7 @@
 
   .sun {
     inset: 0;
-    opacity: 0;
+    opacity: var(--day);
     border-radius: 50%;
     background: radial-gradient(
       circle at 38% 36%,
@@ -239,57 +260,6 @@
     box-shadow:
       0 0 0.6rem 0.1rem rgb(255 196 92 / 0.75),
       0 0 1.4rem 0.3rem rgb(255 225 170 / 0.35);
-  }
-
-  /* Day: in the daytime look, unless the switch is heading to night, or
-     while it's heading to day. */
-  :global([data-theme="light"]) .switch:not([data-heading="dark"]),
-  .switch[data-heading="light"] {
-    border-color: rgb(30 45 90 / 0.22);
-    box-shadow:
-      0 0 0.9rem rgb(255 196 92 / 0.3),
-      0 0 0 1px rgb(255 255 255 / 0.35);
-  }
-  :global([data-theme="light"]) .switch:not([data-heading="dark"]):hover,
-  .switch[data-heading="light"]:hover {
-    border-color: rgb(from var(--color-accent) r g b / 0.7);
-  }
-  :global([data-theme="light"]) .switch:not([data-heading="dark"]) .night,
-  .switch[data-heading="light"] .night {
-    opacity: 0;
-  }
-  :global([data-theme="light"]) .switch:not([data-heading="dark"]) .day,
-  .switch[data-heading="light"] .day {
-    opacity: 1;
-  }
-  :global([data-theme="light"]) .switch:not([data-heading="dark"]) .stars,
-  .switch[data-heading="light"] .stars {
-    /* The stars drift off to the right as the sun comes up. */
-    translate: 0.9rem 0;
-    opacity: 0;
-  }
-  :global([data-theme="light"]) .switch:not([data-heading="dark"]) .clouds,
-  .switch[data-heading="light"] .clouds {
-    translate: 0 0;
-    opacity: 1;
-  }
-  :global([data-theme="light"]) .switch:not([data-heading="dark"]) .knob,
-  .switch[data-heading="light"] .knob {
-    translate: var(--travel) -50%;
-  }
-  :global([data-theme="light"]) .switch:not([data-heading="dark"]):hover .knob,
-  .switch[data-heading="light"]:hover .knob {
-    translate: calc(var(--travel) - 0.15rem) -50%;
-  }
-  :global([data-theme="light"]) .switch:not([data-heading="dark"]) .sun,
-  .switch[data-heading="light"] .sun {
-    opacity: 1;
-  }
-  :global([data-theme="light"]) .switch:not([data-heading="dark"]) .planet,
-  :global([data-theme="light"]) .switch:not([data-heading="dark"]) .ring,
-  .switch[data-heading="light"] .planet,
-  .switch[data-heading="light"] .ring {
-    opacity: 0;
   }
 
   @media (prefers-reduced-motion: reduce) {
