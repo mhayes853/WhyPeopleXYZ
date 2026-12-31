@@ -4,9 +4,11 @@
  * the open article, warming the lines next to it and throwing their
  * shadows across the ground.
  *
- * It's drawn with a 2D canvas, as most of it is a line or a small gradient
- * per writing. The ground's texture is painted once and kept, and lit again
- * only when the sun moves over it.
+ * It's drawn with a 2D canvas, as most of it is a line per writing. The
+ * aurora is added up in memory and drawn as one image, since a gradient or
+ * an image for each writing takes the browser several times as long. The
+ * ground's texture is painted once and kept, and lit again only when the
+ * sun moves over it.
  */
 import {
   createHorizon,
@@ -20,6 +22,7 @@ import { random, valueNoise } from "./rocks.ts";
 /** How tall the timeline is, and how far down it the horizon peaks. */
 export const HEIGHT = 96;
 const TOP = 48;
+const GROUND = HEIGHT - TOP;
 /** How far the glow reaches past the timeline, above and below it. */
 export const OVERFLOW = 70;
 
@@ -177,6 +180,109 @@ const glow = (
   ctx.fillRect(x - radius, y - radius, radius * 2, radius * 2);
 };
 
+/** How far down the aurora's light on the ground reaches. */
+const BELOW = 15;
+// The aurora's image starts this far above the timeline, over the tallest
+// aurora, and reaches this far past its sides, for those that lean out.
+const SKY = 24;
+const SIDE = 12;
+// It's so soft that few pixels do: this many across for each writing, and
+// one down for every two CSS pixels.
+const COLUMNS_PER_LINE = 2.5;
+const ROW = 2;
+
+/** One writing's aurora. It fades out toward its sides and its top. */
+type Plume = {
+  x: number;
+  /** Where it stands on the ground. */
+  y: number;
+  /** How far it leans to the right for each pixel up. */
+  slope: number;
+  spread: number;
+  rise: number;
+  color: Color;
+  strength: number;
+};
+
+/** Adds up auroras into an image. */
+const createAuroraImage = (
+  light: GlobalCompositeOperation,
+  width: number,
+  count: number,
+) => {
+  const canvas = document.createElement("canvas");
+  const columns = Math.ceil(COLUMNS_PER_LINE * count);
+  const rows = (HEIGHT + SKY) / ROW;
+  canvas.width = columns;
+  canvas.height = rows;
+  const ctx = canvas.getContext("2d")!;
+  const image = ctx.createImageData(columns, rows);
+  const column = (width + SIDE * 2) / columns;
+  // Red, green, blue and alpha, with the colors multiplied by the alpha.
+  const sums = new Float32Array(columns * rows * 4);
+  const addsUp = light === "lighter";
+
+  const add = ({ x, y, slope, spread, rise, color, strength }: Plume) => {
+    const [red, green, blue] = color;
+    // Each pixel stands for the spot at its middle.
+    const first = Math.max(0, Math.ceil((y - rise + SKY) / ROW - 0.5));
+    const last = Math.min(rows - 1, Math.floor((y + BELOW + SKY) / ROW - 0.5));
+    for (let row = first; row <= last; row++) {
+      const up = y + SKY - (row + 0.5) * ROW;
+      let middle: number;
+      let half = spread / column / 2;
+      if (up > 0) {
+        const t = up / rise;
+        middle = strength * 0.265 * (t < 0.5 ? 1 - 0.8 * t : 1.2 * (1 - t));
+      } else {
+        // Its light on the ground is a little wider.
+        middle = strength * 0.228 * (1 + up / BELOW);
+        half *= 1.15;
+      }
+      const center = (x + slope * up + SIDE) / column - 0.5;
+      const from = Math.max(0, Math.ceil(center - half));
+      const to = Math.min(columns - 1, Math.floor(center + half));
+      for (let i = from; i <= to; i++) {
+        const across = (i - center) / half;
+        const alpha = middle * (1 - across * across);
+        const rest = addsUp ? 1 : 1 - alpha;
+        const at = (row * columns + i) * 4;
+        sums[at] = sums[at] * rest + red * alpha;
+        sums[at + 1] = sums[at + 1] * rest + green * alpha;
+        sums[at + 2] = sums[at + 2] * rest + blue * alpha;
+        sums[at + 3] = sums[at + 3] * rest + alpha;
+      }
+    }
+  };
+
+  /** Draws what's been added, and starts over. */
+  const drawOn = (target: CanvasRenderingContext2D) => {
+    const { data } = image;
+    for (let at = 0; at < sums.length; at += 4) {
+      const alpha = sums[at + 3];
+      data[at + 3] = alpha * 255;
+      if (alpha === 0) continue;
+      data[at] = sums[at] / alpha;
+      data[at + 1] = sums[at + 1] / alpha;
+      data[at + 2] = sums[at + 2] / alpha;
+    }
+    sums.fill(0);
+    ctx.putImageData(image, 0, 0);
+    target.globalCompositeOperation = light;
+    target.drawImage(canvas, -SIDE, -SKY, width + SIDE * 2, HEIGHT + SKY);
+    target.globalCompositeOperation = "source-over";
+  };
+
+  /** Whether it can be used again for these. */
+  const suits = (
+    otherLight: GlobalCompositeOperation,
+    otherWidth: number,
+    otherCount: number,
+  ) => light === otherLight && width === otherWidth && count === otherCount;
+
+  return { add, drawOn, suits };
+};
+
 export type AuroraHorizon = {
   draw: (scene: Scene) => void;
 };
@@ -194,9 +300,13 @@ export const createAuroraHorizon = (
   const noise = createNoise();
   // What the texture and the lit ground were last drawn for.
   let textured = "";
-  let litFor = "";
+  let litFor: number | undefined;
+  let aurora: ReturnType<typeof createAuroraImage> | undefined;
 
-  /** The ground's bands, following the horizon down. */
+  /**
+   * The ground's bands, following the horizon down and fading out at its
+   * other edges. The canvas starts at the horizon's highest point.
+   */
   const paintTexture = (
     { width, day }: Scene,
     palette: Palette,
@@ -206,10 +316,10 @@ export const createAuroraHorizon = (
     const key = `${width} ${day} ${scale}`;
     if (textured === key) return;
     textured = key;
-    litFor = "";
-    fit(texture, width * scale, HEIGHT * scale);
-    textureCtx.setTransform(scale, 0, 0, scale, 0, 0);
-    textureCtx.clearRect(0, 0, width, HEIGHT);
+    litFor = undefined;
+    fit(texture, width * scale, GROUND * scale);
+    textureCtx.setTransform(scale, 0, 0, scale, 0, -TOP * scale);
+    textureCtx.clearRect(0, TOP, width, GROUND);
     textureCtx.save();
     textureCtx.beginPath();
     textureCtx.moveTo(0, HEIGHT);
@@ -218,7 +328,7 @@ export const createAuroraHorizon = (
     textureCtx.lineTo(width, HEIGHT);
     textureCtx.clip();
     textureCtx.lineWidth = 1.6;
-    for (let depth = 0; depth < HEIGHT - TOP; depth++) {
+    for (let depth = 0; depth < GROUND; depth++) {
       const band = smoothstep(0.32, 0.62, noise(depth / 8, 3.3));
       const shade = 0.78 + 0.44 * noise(depth / 3.1, 1.7);
       const color = blend(palette.ground[0], palette.ground[1], band);
@@ -237,37 +347,43 @@ export const createAuroraHorizon = (
       textureCtx.stroke();
     }
     textureCtx.restore();
+
+    textureCtx.globalCompositeOperation = "destination-in";
+    const down = textureCtx.createLinearGradient(0, TOP, 0, HEIGHT);
+    down.addColorStop(0, "#000");
+    down.addColorStop(0.45, "rgb(0 0 0 / 0.62)");
+    down.addColorStop(1, "transparent");
+    const sides = textureCtx.createLinearGradient(0, 0, width, 0);
+    sides.addColorStop(0, "transparent");
+    sides.addColorStop(0.1, "#000");
+    sides.addColorStop(0.9, "#000");
+    sides.addColorStop(1, "transparent");
+    for (const mask of [down, sides]) {
+      textureCtx.fillStyle = mask;
+      textureCtx.fillRect(0, TOP, width, GROUND);
+    }
+    textureCtx.globalCompositeOperation = "source-over";
   };
 
-  /** Lights the ground around the sun, and fades out its other edges. */
+  /** Lights the ground around the sun. */
   const lightGround = ({ width, sun }: Scene, sunY: number, scale: number) => {
-    const key = sun.toFixed(1);
+    // The light falls off too gradually for less than this to show.
+    const key = Math.round(sun / 2);
     if (litFor === key) return;
     litFor = key;
     fit(lit, texture.width, texture.height);
     litCtx.setTransform(1, 0, 0, 1, 0, 0);
     litCtx.globalCompositeOperation = "copy";
     litCtx.drawImage(texture, 0, 0);
-    litCtx.setTransform(scale, 0, 0, scale, 0, 0);
+    litCtx.setTransform(scale, 0, 0, scale, 0, -TOP * scale);
     litCtx.globalCompositeOperation = "destination-in";
     const reach = Math.max(200, width * 0.45);
     const around = litCtx.createRadialGradient(sun, sunY, 0, sun, sunY, reach);
     around.addColorStop(0, "#000");
     around.addColorStop(0.35, "rgb(0 0 0 / 0.71)");
     around.addColorStop(1, "rgb(0 0 0 / 0.42)");
-    const down = litCtx.createLinearGradient(0, TOP, 0, HEIGHT);
-    down.addColorStop(0, "#000");
-    down.addColorStop(0.45, "rgb(0 0 0 / 0.62)");
-    down.addColorStop(1, "transparent");
-    const sides = litCtx.createLinearGradient(0, 0, width, 0);
-    sides.addColorStop(0, "transparent");
-    sides.addColorStop(0.1, "#000");
-    sides.addColorStop(0.9, "#000");
-    sides.addColorStop(1, "transparent");
-    for (const mask of [around, down, sides]) {
-      litCtx.fillStyle = mask;
-      litCtx.fillRect(0, 0, width, HEIGHT);
-    }
+    litCtx.fillStyle = around;
+    litCtx.fillRect(0, TOP, width, GROUND);
   };
 
   const draw = (scene: Scene) => {
@@ -285,15 +401,6 @@ export const createAuroraHorizon = (
     ctx.globalCompositeOperation = "source-over";
     ctx.clearRect(-overflow, -OVERFLOW, width + overflow * 2, HEIGHT + OVERFLOW * 2);
 
-    /** Draws with the ground at `x` as the origin, and up as up from it. */
-    const standAt = (x: number, drawing: () => void) => {
-      ctx.save();
-      ctx.translate(x, heightAt(x));
-      ctx.rotate(leanAt(x));
-      drawing();
-      ctx.restore();
-    };
-
     // Dawn, and a cooler light around what's being pointed at.
     ctx.globalCompositeOperation = palette.light;
     glow(ctx, sun, sunY, 96, palette.dawn, palette.dawnStrength);
@@ -305,7 +412,7 @@ export const createAuroraHorizon = (
 
     paintTexture(scene, palette, horizon, scale);
     lightGround(scene, sunY, scale);
-    ctx.drawImage(lit, 0, 0, width, HEIGHT);
+    ctx.drawImage(lit, 0, TOP, width, GROUND);
 
     // What each line looks like.
     const looks = lines.map((line, i) => {
@@ -329,40 +436,23 @@ export const createAuroraHorizon = (
     });
 
     // The aurora over each, and its light on the ground.
-    ctx.globalCompositeOperation = palette.light;
-    lines.forEach((line, i) => {
-      if (i === current) return;
-      const { x, near, color, height } = looks[i];
+    if (!aurora?.suits(palette.light, width, lines.length)) {
+      aurora = createAuroraImage(palette.light, width, lines.length);
+    }
+    for (const [i, { x, near, color, height }] of looks.entries()) {
+      if (i === current) continue;
       const wave = noise(i / 9 + time * 0.12, time * 0.1);
-      const rise = height * 1.15 + 12 * wave + 4;
-      const strength = palette.auroraStrength * (line.opened ? 0.5 : 1);
-      const spread = (width / lines.length) * 3 + near * 4;
-      standAt(x, () => {
-        const above = ctx.createLinearGradient(0, 0, 0, -rise);
-        above.addColorStop(0, rgba(color, strength));
-        above.addColorStop(0.5, rgba(color, strength * 0.6));
-        above.addColorStop(1, rgba(color, 0));
-        ctx.fillStyle = above;
-        // Narrower and narrower, for soft edges.
-        for (const [share, alpha] of [
-          [1, 0.075],
-          [0.7, 0.085],
-          [0.42, 0.1],
-        ]) {
-          ctx.globalAlpha = alpha;
-          ctx.fillRect((-spread * share) / 2, -rise, spread * share, rise);
-        }
-        const below = ctx.createLinearGradient(0, 0, 0, 15);
-        below.addColorStop(0, rgba(color, strength));
-        below.addColorStop(1, rgba(color, 0));
-        ctx.fillStyle = below;
-        ctx.globalAlpha = 0.07;
-        for (const share of [1.15, 0.85, 0.5]) {
-          ctx.fillRect((-spread * share) / 2, 0, spread * share, 15);
-        }
+      aurora.add({
+        x,
+        y: heightAt(x),
+        slope: Math.tan(leanAt(x)),
+        spread: (width / lines.length) * 3 + near * 4,
+        rise: height * 1.15 + 12 * wave + 4,
+        color,
+        strength: palette.auroraStrength * (lines[i].opened ? 0.5 : 1),
       });
-    });
-    ctx.globalCompositeOperation = "source-over";
+    }
+    aurora.drawOn(ctx);
 
     // Shadows, away from the sun and only near it.
     lines.forEach((line, i) => {
@@ -417,6 +507,7 @@ export const createAuroraHorizon = (
     ctx.globalCompositeOperation = "source-over";
 
     // The lines themselves.
+    ctx.lineCap = "round";
     lines.forEach((line, i) => {
       const { x, near, height } = looks[i];
       const isCurrent = i === current;
@@ -432,25 +523,34 @@ export const createAuroraHorizon = (
         isCurrent || isPointed
           ? 1
           : (0.86 + 0.14 * near) * (line.opened ? 0.45 : 1);
-      standAt(x, () => {
-        if (isCurrent || isPointed || (line.essay && !line.opened)) {
-          ctx.globalCompositeOperation = palette.light;
-          glow(
-            ctx,
-            0,
-            -height * 0.7,
-            isPointed ? 18 : 9,
-            line.essay ? palette.crystal : palette.glow,
-            isPointed ? 0.6 : 0.35,
-          );
-          ctx.globalCompositeOperation = "source-over";
-        }
-        ctx.fillStyle = rgba(color, alpha);
-        ctx.beginPath();
-        ctx.roundRect(-thickness / 2, -1 - height, thickness, height, thickness / 2);
-        ctx.fill();
-      });
+      // Up from the ground isn't quite straight up.
+      const lean = leanAt(x);
+      const right = Math.sin(lean);
+      const down = -Math.cos(lean);
+      const y = heightAt(x);
+      if (isCurrent || isPointed || (line.essay && !line.opened)) {
+        ctx.globalCompositeOperation = palette.light;
+        glow(
+          ctx,
+          x + right * height * 0.7,
+          y + down * height * 0.7,
+          isPointed ? 18 : 9,
+          line.essay ? palette.crystal : palette.glow,
+          isPointed ? 0.6 : 0.35,
+        );
+        ctx.globalCompositeOperation = "source-over";
+      }
+      // Its round ends are part of its height.
+      const from = 1 + thickness / 2;
+      const to = 1 + height - thickness / 2;
+      ctx.strokeStyle = rgba(color, alpha);
+      ctx.lineWidth = thickness;
+      ctx.beginPath();
+      ctx.moveTo(x + right * from, y + down * from);
+      ctx.lineTo(x + right * to, y + down * to);
+      ctx.stroke();
     });
+    ctx.lineCap = "butt";
 
     drawMonths(scene, palette, horizon);
   };
