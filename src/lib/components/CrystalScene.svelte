@@ -402,13 +402,16 @@
 
 <div
   bind:this={scene}
-  class={["scene relative isolate overflow-hidden bg-[#05040c]", className]}
+  class={["relative isolate overflow-hidden bg-[#05040c]", className]}
 >
   <div
     bind:this={backdrop}
-    class="backdrop absolute inset-0 transition-opacity duration-700 ease-out motion-reduce:transition-none"
-    class:fallback={showFallback}
-    class:opacity-0={!revealed}
+    class={[
+      "absolute inset-0 transition-opacity duration-700 ease-out motion-reduce:transition-none",
+      showFallback &&
+        "bg-[radial-gradient(30%_45%_at_50%_22%,rgb(150_40_200/0.55),transparent),radial-gradient(45%_45%_at_50%_60%,rgb(240_140_50/0.45),transparent)]",
+      !revealed && "opacity-0",
+    ]}
   >
     <canvas
       bind:this={canvas}
@@ -428,11 +431,3 @@
     <CrystalLogo class="block h-full w-auto" />
   </div>
 </div>
-
-<style>
-  .backdrop.fallback {
-    background:
-      radial-gradient(30% 45% at 50% 22%, rgb(150 40 200 / 0.55), transparent),
-      radial-gradient(45% 45% at 50% 60%, rgb(240 140 50 / 0.45), transparent);
-  }
-</style>
