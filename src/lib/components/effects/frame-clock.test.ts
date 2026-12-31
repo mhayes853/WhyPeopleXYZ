@@ -1,89 +1,93 @@
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, expect, it, vi, type MockInstance } from "vitest";
 import { onFrame, sceneClock } from "./frame-clock.ts";
 
 const page = Object.assign(new EventTarget(), { hidden: false });
-// The frame the loop has asked for, if any.
-let draw: FrameRequestCallback | undefined;
 let stops: (() => void)[] = [];
 
-function start(cadence: number | (() => number) = 1) {
-  vi.useFakeTimers();
-  vi.stubGlobal("document", page);
-  vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => {
-    draw = callback;
-    return 1;
-  });
-  vi.stubGlobal(
-    "cancelAnimationFrame",
-    vi.fn(() => (draw = undefined)),
-  );
-  const now = vi.spyOn(performance, "now");
-  const seconds = sceneClock(60, false);
-  const frames: number[] = [];
-  stops.push(onFrame(() => frames.push(seconds()), cadence));
-  const clock = {
-    frames,
-    /** Whether the loop has asked for a frame, rather than being asleep. */
-    get awake() {
-      return draw !== undefined;
-    },
-    /**
-     * Shows a frame, as the display would: the loop sees it only if it
-     * asked for one. Any sleep that ends by then ends first.
-     */
-    frame(timestamp: number, delivered = timestamp) {
-      clock.wait(delivered);
-      const callback = draw;
-      draw = undefined;
-      callback?.(timestamp);
-    },
-    /** Lets time pass, to `time`, without a frame. */
-    wait(time: number) {
-      const before = performance.now();
-      now.mockReturnValue(time);
-      vi.advanceTimersByTime(Math.max(0, time - before));
-    },
-  };
-  now.mockReturnValue(0);
-  return clock;
+/** Runs the loop with an effect, on a display and a clock of its own. */
+class FakeClock {
+  /** The scene's time in each frame the effect has drawn. */
+  readonly frames: number[] = [];
+  // The frame the loop has asked for, if any.
+  #draw: FrameRequestCallback | undefined;
+  #now: MockInstance<() => number>;
+
+  constructor(cadence: number | (() => number) = 1) {
+    vi.useFakeTimers();
+    vi.stubGlobal("document", page);
+    vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => {
+      this.#draw = callback;
+      return 1;
+    });
+    vi.stubGlobal(
+      "cancelAnimationFrame",
+      vi.fn(() => (this.#draw = undefined)),
+    );
+    this.#now = vi.spyOn(performance, "now");
+    const seconds = sceneClock(60, false);
+    stops.push(onFrame(() => this.frames.push(seconds()), cadence));
+    this.#now.mockReturnValue(0);
+  }
+
+  /** Whether the loop has asked for a frame, rather than being asleep. */
+  get awake() {
+    return this.#draw !== undefined;
+  }
+
+  /**
+   * Shows a frame, as the display would: the loop sees it only if it
+   * asked for one. Any sleep that ends by then ends first.
+   */
+  frame(timestamp: number, delivered = timestamp) {
+    this.wait(delivered);
+    const callback = this.#draw;
+    this.#draw = undefined;
+    callback?.(timestamp);
+  }
+
+  /** Lets time pass, to `time`, without a frame. */
+  wait(time: number) {
+    const before = performance.now();
+    this.#now.mockReturnValue(time);
+    vi.advanceTimersByTime(Math.max(0, time - before));
+  }
 }
 
 afterEach(() => {
   for (const stop of stops) stop();
   stops = [];
-  draw = undefined;
   vi.useRealTimers();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
 
 it("advances one step after a stall without drawing a catch-up frame", () => {
-  const { frames, frame } = start();
-  frame(100);
-  frame(150);
-  frame(200, 433);
-  frame(434);
-  frame(483);
-  expect(frames).toEqual([60.05, 60.1, 60.15, 60.2]);
+  const clock = new FakeClock();
+  clock.frame(100);
+  clock.frame(150);
+  clock.frame(200, 433);
+  clock.frame(434);
+  clock.frame(483);
+  expect(clock.frames).toEqual([60.05, 60.1, 60.15, 60.2]);
 });
 
 it("keeps a steady 20 Hz through display jitter and pauses in hidden tabs", () => {
-  const { frames, frame } = start();
+  const clock = new FakeClock();
   const still = sceneClock(250, true);
-  frame(100);
-  frame(117);
-  frame(134);
-  frame(148);
-  frame(166);
-  frame(183);
-  frame(201);
+  clock.frame(100);
+  clock.frame(117);
+  clock.frame(134);
+  clock.frame(148);
+  clock.frame(166);
+  clock.frame(183);
+  clock.frame(201);
   page.hidden = true;
   page.dispatchEvent(new Event("visibilitychange"));
   expect(cancelAnimationFrame).toHaveBeenCalled();
   page.hidden = false;
   page.dispatchEvent(new Event("visibilitychange"));
-  frame(30000);
-  expect(frames).toEqual([60.05, 60.1, 60.15, 60.2]);
+  clock.frame(30000);
+  expect(clock.frames).toEqual([60.05, 60.1, 60.15, 60.2]);
   expect(still()).toBe(250);
 });
 
@@ -93,7 +97,7 @@ const FRAME = 10;
 const at = (frames: number) => 100 + frames * FRAME;
 
 it("sleeps between ticks once it knows the display's rhythm", () => {
-  const clock = start();
+  const clock = new FakeClock();
   clock.frame(at(0));
   expect(clock.frames).toHaveLength(1);
   // It takes two frames in a row to know when the next tick's will come.
@@ -118,7 +122,7 @@ it("sleeps between ticks once it knows the display's rhythm", () => {
 });
 
 it("ticks on the same frames as it would without sleeping", () => {
-  const clock = start();
+  const clock = new FakeClock();
   clock.frame(at(0));
   clock.frame(at(1));
   // A browser that's idle when it's asked can hand over the frame it's
@@ -141,7 +145,7 @@ it("ticks on the same frames as it would without sleeping", () => {
 });
 
 it("watches for the rhythm again after a tick lands off the beat", () => {
-  const clock = start();
+  const clock = new FakeClock();
   clock.frame(at(0));
   clock.frame(at(1));
   clock.frame(at(5));
@@ -163,7 +167,7 @@ it("watches for the rhythm again after a tick lands off the beat", () => {
 });
 
 it("doesn't take two frames for neighbors when one between was missed", () => {
-  const clock = start();
+  const clock = new FakeClock();
   // The page was busy past the next frame before it asked for another.
   clock.frame(at(0), at(1) + 2);
   clock.frame(at(2));
@@ -178,7 +182,7 @@ it("doesn't take two frames for neighbors when one between was missed", () => {
 });
 
 it("still ticks on time if it mistakes the display's rhythm", () => {
-  const clock = start();
+  const clock = new FakeClock();
   clock.frame(at(0));
   // The browser dropped a frame, so the display looks half as fast as it
   // is, and the tick's frame looks further off than it is.
@@ -196,7 +200,7 @@ it("still ticks on time if it mistakes the display's rhythm", () => {
 });
 
 it("checks the rhythm on its first tick, then only now and then", () => {
-  const clock = start();
+  const clock = new FakeClock();
   clock.frame(at(0));
   clock.frame(at(1));
   // For the first tick it's awake before the tick is due, in case the
@@ -224,7 +228,7 @@ it("checks the rhythm on its first tick, then only now and then", () => {
 
 it("stays awake while an effect draws on every frame", () => {
   let every = false;
-  const clock = start(() => (every ? 0 : 1));
+  const clock = new FakeClock(() => (every ? 0 : 1));
   clock.frame(at(0));
   clock.frame(at(1));
   expect(clock.awake).toBe(false);
@@ -254,7 +258,7 @@ it("stays awake while an effect draws on every frame", () => {
 
 it("wakes when the page scrolls, for effects that follow it", () => {
   let scrolled = false;
-  const clock = start(() => (scrolled ? 0 : 1));
+  const clock = new FakeClock(() => (scrolled ? 0 : 1));
   clock.frame(at(0));
   clock.frame(at(1));
   expect(clock.awake).toBe(false);
