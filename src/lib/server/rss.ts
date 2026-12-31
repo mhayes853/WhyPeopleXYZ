@@ -1,12 +1,11 @@
 import { JSDOM } from "jsdom";
 import { isDateText } from "../dates";
 import { SITE_DESCRIPTION, SITE_TITLE, SITE_URL } from "../site";
-import { getAllPageSummaries, getGlobalNotes } from "./content";
+import { getAllPageSummaries, getGlobalNotesNewestFirst } from "./content";
 
 export type RssItem = {
   title: string;
   link: string;
-  /** Defaults to `link`. */
   guid?: string;
   description: string;
   timestamp: number;
@@ -23,22 +22,15 @@ export const escapeXml = (value: string) =>
 
 const toRfc822 = (timestamp: number) => new Date(timestamp).toUTCString();
 
-/**
- * Prepares rendered page HTML for inclusion in the feed: keeps only the
- * `<article>` (when present), drops interactive chrome and the trailing date
- * line, and makes site-relative URLs absolute.
- */
-export const prepareFeedContent = (html: string) => {
-  const document = new JSDOM(`<body>${html}</body>`).window.document;
-  const root = document.querySelector("article") ?? document.body;
-
+const removeInterface = (root: Element) => {
   for (const element of root.querySelectorAll(
     ".article-reading-time, .code-copy-button",
   )) {
     element.remove();
   }
+};
 
-  // Drop the trailing date line (and any line breaks around it).
+const removeTrailingDateLine = (root: Element) => {
   for (let element = root.lastElementChild; element; ) {
     const previous = element.previousElementSibling;
     if (element.tagName === "BR") {
@@ -53,7 +45,9 @@ export const prepareFeedContent = (html: string) => {
     }
     element = previous;
   }
+};
 
+const makeUrlsAbsolute = (root: Element) => {
   for (const element of root.querySelectorAll("[src], [href]")) {
     for (const attribute of ["src", "href"]) {
       const value = element.getAttribute(attribute);
@@ -62,7 +56,14 @@ export const prepareFeedContent = (html: string) => {
       }
     }
   }
+};
 
+export const prepareFeedContent = (html: string) => {
+  const document = new JSDOM(`<body>${html}</body>`).window.document;
+  const root = document.querySelector("article") ?? document.body;
+  removeInterface(root);
+  removeTrailingDateLine(root);
+  makeUrlsAbsolute(root);
   return root.innerHTML.trim();
 };
 
@@ -102,7 +103,6 @@ export const buildRss = (items: RssItem[]) => {
   ].join("\n");
 };
 
-/** Every dated page and global note on the site, as feed items. */
 export const collectRssItems = (): RssItem[] => {
   const pages = getAllPageSummaries().flatMap((page): RssItem[] =>
     page.timestamp === null
@@ -118,12 +118,12 @@ export const collectRssItems = (): RssItem[] => {
         ],
   );
 
-  const notes = getGlobalNotes().map(
+  const notes = getGlobalNotesNewestFirst().map(
     (note): RssItem => ({
       title: `${note.title} — Global Notes`,
       link: `${SITE_URL}/global-notes/${note.slug}`,
-      // Notes used to only live on the single `/global-notes` page, so keep
-      // their original ids to avoid feed readers showing them as new again.
+      // Notes used to only live on the single `/global-notes` page, and feed
+      // readers would show them as new again under other ids.
       guid: `${SITE_URL}/global-notes#${note.anchor}`,
       description: note.excerpt,
       timestamp: note.timestamp,

@@ -16,9 +16,10 @@ const pageModules = Object.fromEntries(
   ]),
 );
 
-/** Renders a content component to HTML, without hydration markers. */
+const HYDRATION_MARKERS = /<!--[\s\S]*?-->/g;
+
 export const renderToHtml = (component: Component) =>
-  render(component).body.replace(/<!--[\s\S]*?-->/g, "");
+  render(component).body.replace(HYDRATION_MARKERS, "");
 
 export type PageSummary = {
   slug: string;
@@ -26,7 +27,6 @@ export type PageSummary = {
   html: string;
   words: number;
   readingMinutes: number;
-  /** The page's date line without its dash, e.g. "6/7/2025". */
   date: string | null;
   timestamp: number | null;
 };
@@ -63,13 +63,11 @@ export const getAllPageSummaries = () =>
     .sort()
     .map((slug) => getPageSummary(slug)!);
 
-/** A note with what's only needed while building the site. */
-type RenderedNote = GlobalNoteSummary & { html: string; words: number };
+type NoteWithBuildDetails = GlobalNoteSummary & { html: string; words: number };
 
-let notesCache: RenderedNote[] | undefined;
+let notesCache: NoteWithBuildDetails[] | undefined;
 
-/** Every global note, newest first, with its rendered HTML. */
-export const getGlobalNotes = () => {
+export const getGlobalNotesNewestFirst = () => {
   notesCache ??= Object.entries(allGlobalNotes)
     .map(([slug, module]) => {
       const html = renderToHtml(module.default);
@@ -93,9 +91,8 @@ export const getGlobalNotes = () => {
   return notesCache;
 };
 
-/** Strips what the client doesn't need from a note so it can be sent to the client. */
-export const toNoteSummary = ({
+export const withoutBuildDetails = ({
   html: _,
   words: __,
   ...summary
-}: RenderedNote): GlobalNoteSummary => summary;
+}: NoteWithBuildDetails): GlobalNoteSummary => summary;

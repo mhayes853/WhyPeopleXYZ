@@ -16,8 +16,7 @@
 
   let { data }: PageProps = $props();
 
-  // In order of preference.
-  const contacts = [
+  const contactsByPreference = [
     {
       label: "Email",
       title: "matthewha853@gmail.com",
@@ -74,8 +73,7 @@
       See <a href="/about">about</a> for more information about me.
     </p>
     <p class="m-0 text-ink-muted">
-      <!-- Each kind of writing beside its marker in the timeline. They're
-           plain words in a sentence so that they don't look like filters. -->
+      <!-- Plain words in a sentence, so they don't look like filters. -->
       Essays
       <CrystalLogo
         class="mx-0.5 inline-block h-[1.15em] w-auto align-[-0.2em] drop-shadow-[0_0_0.5rem_rgba(255,47,79,0.6)]"
@@ -97,7 +95,7 @@
       <ul
         class="m-0 -ml-3 grid max-w-[19.375rem] list-none grid-cols-2 gap-x-1 p-0 @min-[29rem]:flex @min-[29rem]:max-w-none @min-[29rem]:gap-x-1.75"
       >
-        {#each contacts as contact (contact.label)}
+        {#each contactsByPreference as contact (contact.label)}
           <li class="mb-0">
             <a
               class="glass-highlight flex min-h-11 items-center gap-2 rounded-[0.875rem] px-3 text-base leading-tight text-ink transition-colors duration-200 hover:text-link-hover focus-visible:text-link-hover"
@@ -131,7 +129,6 @@
 </div>
 
 <style>
-  /* A note's dot in the timeline, with its halo. */
   .note-dot {
     display: inline-block;
     width: 0.5rem;
@@ -144,8 +141,8 @@
   }
 
   .hero-name {
-    /* The gradient fill only covers the element's box, and the tight leading
-       would clip the tail of the "y", so pad the bottom to make room. */
+    /* The gradient only covers the element's box, and the tight leading would
+       clip the tail of the "y". */
     padding-bottom: 0.14em;
     margin-bottom: calc(1.5rem - 0.14em);
     font-weight: 700;
@@ -163,7 +160,6 @@
     filter: drop-shadow(0 0 30px rgb(140 130 255 / 0.35));
   }
 
-  /* By day, the name is deep ink running into the logo's red. */
   :global([data-theme="light"]) .hero-name {
     background-image: linear-gradient(
       100deg,
@@ -175,8 +171,7 @@
     filter: none;
   }
 
-  /* Stacked under the photo, the name sits on one line, where the gradient
-     reads as uneven. It's plain ink there. */
+  /* The gradient reads as uneven once the name sits on one line. */
   @media (max-width: 860px) {
     .hero-name {
       color: var(--color-ink-strong);

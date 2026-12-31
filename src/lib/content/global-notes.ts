@@ -1,22 +1,10 @@
 import type { Component } from "svelte";
 
-/**
- * Metadata exported from each global note component in `./global-notes` via
- * `<script module>`. The note is served at `/global-notes/<file name>`.
- */
 export type GlobalNoteMetadata = {
   title: string;
-  /**
-   * The date the note was written, as displayed on the site, e.g. "11/16/26"
-   * or "2/26/26 (4:26 AM)". Notes are ordered newest first by this date.
-   */
   date: string;
-  /**
-   * The id of the note's entry in the home page's timeline. Defaults to the
-   * file name. Only set for older notes whose anchor predates their file name,
-   * so that existing `/global-notes#<anchor>` links, which redirect to the
-   * home page, keep working.
-   */
+  // Older notes' anchors predate their file names, and `/global-notes#<anchor>`
+  // links, which redirect to the home page, have to keep working.
   anchor?: string;
 };
 
@@ -25,7 +13,6 @@ export type GlobalNoteModule = {
   metadata: GlobalNoteMetadata;
 };
 
-/** A note's metadata along with values derived at build time. */
 export type GlobalNoteSummary = GlobalNoteMetadata & {
   slug: string;
   anchor: string;
@@ -45,13 +32,10 @@ const loaders = Object.fromEntries(
   ),
 );
 
-/** A note's address on the site. */
 export const globalNotePath = (slug: string) => `/global-notes/${slug}`;
 
-/** The slugs of every global note, in no particular order. */
 export const globalNoteSlugs = Object.keys(loaders);
 
-/** Lazily loads the component and metadata for a single note. */
 export const loadGlobalNote = (
   slug: string,
 ): Promise<GlobalNoteModule> | undefined => loaders[slug]?.();
