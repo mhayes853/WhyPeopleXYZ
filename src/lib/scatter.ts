@@ -1,17 +1,12 @@
-/** Where a note sits on the timeline. */
 export type Spot = {
-  /** How far across the column, from 0 (left) to 1 (right). */
   across: number;
-  /** How much of the usual range of space is left above it, from 0 to 1. */
-  above: number;
+  spaceAbove: number;
 };
 
-// The least two notes in a row differ by, as a fraction of the column, so
-// chance never lines them up.
+// Chance would line up neighboring notes now and then.
 const MIN_STEP = 0.24;
 
-/** A repeatable random number in [0, 1) from a string (FNV-1a, mixed). */
-const random = (text: string) => {
+const randomFrom = (text: string) => {
   let hash = 0x811c9dc5;
   for (let i = 0; i < text.length; i++) {
     hash = Math.imul(hash ^ text.charCodeAt(i), 0x01000193);
@@ -21,22 +16,18 @@ const random = (text: string) => {
   return ((hash ^ (hash >>> 16)) >>> 0) / 2 ** 32;
 };
 
-/**
- * Scatters notes down the timeline at random, given each one's address,
- * newest first. The spots depend only on a note's address and the notes
- * older than it, so they're the same on every visit, and publishing a note
- * doesn't move the others.
- */
-export const scatter = (addresses: string[]): Spot[] => {
+// Each spot depends only on a note's address and the notes older than it, so
+// publishing one doesn't move the others.
+export const scatter = (newestFirst: string[]): Spot[] => {
   const spots: Spot[] = [];
   let previous = Infinity;
-  for (const address of addresses.toReversed()) {
-    let across = random(address);
+  for (const address of newestFirst.toReversed()) {
+    let across = randomFrom(address);
     for (let i = 1; Math.abs(across - previous) < MIN_STEP; i++) {
-      across = random(`${address} ${i}`);
+      across = randomFrom(`${address} ${i}`);
     }
     previous = across;
-    spots.push({ across, above: random(`${address} above`) });
+    spots.push({ across, spaceAbove: randomFrom(`${address} above`) });
   }
   return spots.reverse();
 };

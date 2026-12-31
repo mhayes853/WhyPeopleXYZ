@@ -1,13 +1,5 @@
-<!--
-  @component
-  The portrait at the top of the home page, warmly rim-lit from the upper
-  right like the planet behind it, with the crystal logo resting on its corner.
-  Clicking the photo opens a dialog about where it was taken, with the view
-  from there. Clicking the crystal opens it glowing in space, with a quote.
--->
 <script lang="ts">
-  // Resized from a 1086x1448 photo for 2x and 3x screens; it's displayed in
-  // a box up to 340px wide.
+  // Resized for 2x and 3x screens; it's shown up to 340px wide.
   import portrait680Avif from "../../assets/portrait-680.avif";
   import portrait1020Avif from "../../assets/portrait-1020.avif";
   import portrait1020Jpg from "../../assets/portrait-1020.jpg";
@@ -48,16 +40,14 @@
         fetchpriority="high"
       />
     </picture>
-    <!-- Starlight catching the top-right corner. Soft light warms the
-         highlights there without lifting the darks the way screen would. -->
+    <!-- Soft light warms the highlights without lifting the darks the way
+         screen would. -->
     <div
       class="pointer-events-none absolute inset-0 rounded-[inherit] bg-[radial-gradient(circle_at_100%_0%,rgb(255_226_180/0.55),transparent_50%)] mix-blend-soft-light"
     ></div>
-    <!-- Shade gathering toward the bottom, with a cool cast from the void. -->
     <div
       class="pointer-events-none absolute inset-0 rounded-[inherit] bg-[linear-gradient(180deg,transparent_62%,rgb(14_10_44/0.42))]"
     ></div>
-    <!-- A hint that the photo opens; it spells itself out on hover. -->
     <span
       class="absolute right-3.5 bottom-3.5 flex h-8 items-center rounded-full border border-white/20 bg-black/45 px-2.5 font-sans text-[0.8rem] font-semibold text-white backdrop-blur-md transition-colors group-hover:border-white/35 group-hover:bg-black/60"
       aria-hidden="true"
@@ -114,7 +104,6 @@
   maxWidth="52rem"
 >
   <figure class="m-0">
-    <!-- The portrait and the view, side by side at the same height. -->
     <div class="flex gap-1.5 bg-black">
       <div class="photo relative aspect-[3/4] grow-[3]">
         <picture class="block size-full">
@@ -154,8 +143,8 @@
       </div>
     </div>
     <figcaption class="px-7 pt-6 pb-8 max-[720px]:px-5 max-[720px]:pt-5">
-      <!-- A plain line rather than a glass label: glass needs something
-           behind it to read as glass, and on the bare panel it just floats. -->
+      <!-- Glass needs something behind it to read as glass, so this is a plain
+           line. -->
       <p
         class="mt-0 mb-2 flex items-center gap-1.5 font-sans text-sm font-[520] text-ink-muted"
       >
@@ -191,8 +180,8 @@
 
 <style>
   .photo {
-    /* Each photo grows in proportion to its aspect ratio, so both end up
-       the same height. */
+    /* In proportion to its aspect ratio, so both photos end up the same
+       height. */
     flex-basis: 0;
     min-width: 0;
   }
@@ -234,8 +223,7 @@
       0 46px 96px -30px rgb(0 0 0 / 0.95);
   }
 
-  /* The hint's label slides out from nothing, in step with the photo's tilt.
-     A grid column can animate to its content's width, unlike `width: auto`. */
+  /* A grid column can animate to its content's width, unlike `width: auto`. */
   .hint-label {
     grid-template-columns: 0fr;
     opacity: 0;
@@ -258,7 +246,6 @@
     }
   }
 
-  /* By day, a softer shadow under the photo, without the colored glows. */
   :global([data-theme="light"]) .portrait {
     box-shadow:
       0 0 0 1px rgb(255 255 255 / 0.6),

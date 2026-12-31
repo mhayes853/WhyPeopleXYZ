@@ -1,166 +1,141 @@
-/**
- * One animation loop shared by the background effects.
- *
- * Each effect redraws every few ticks of a common 20 Hz clock instead of
- * running its own loop. Their canvases then change on the same frames, so
- * the browser composites the page about 20 times a second rather than on
- * most frames. An effect can also ask to draw on every frame for a while,
- * such as while a shooting star crosses the sky.
- *
- * The loop runs only while something is subscribed and the tab is visible,
- * and between ticks it sleeps: it asks the browser for a frame only when a
- * tick is due, an effect is drawing on every frame, or the page scrolls.
- * Asking for every frame just to find that most have nothing to draw wakes
- * the page 60 or 120 times a second, which costs a phone more than some of
- * the effects do. To sleep, it has to know when the tick's frame will
- * come, so it first watches two frames in a row for the display's rhythm.
- */
+// Every effect draws on the ticks of one clock, so their canvases change on the
+// same frames and the browser composites the page about 20 times a second.
+// Between ticks the loop sleeps, because asking for every frame wakes the page
+// 60 or 120 times a second, which costs a phone more than some effects do.
 
-const TICK = 1000 / 20;
+const TICK_MS = 1000 / 20;
 // Frames land a little early or late; this keeps a 60 Hz display ticking on
 // every third frame rather than drifting to every fourth.
-const JITTER = 4;
+const JITTER_MS = 4;
+const RHYTHM_SLACK_MS = 1.5;
+const EARLY_WAKE_MS = 2;
+const TICKS_PER_RHYTHM_CHECK = 20;
 
-// How far a frame's timestamp can be from where the display's rhythm puts
-// it and still be taken as keeping to that rhythm, in milliseconds.
-const SLACK = 1.5;
-// To check the rhythm, the loop is awake this long before a tick is due,
-// in milliseconds, and it checks on one tick in this many.
-const MARGIN = 2;
-const CHECK_EVERY = 20;
+export const EVERY_FRAME = 0;
+const UNKNOWN = 0;
 
 type Subscriber = {
   draw: (now: number) => void;
-  cadence: () => number;
+  ticksPerDraw: () => number;
 };
 
 const subscribers = new Set<Subscriber>();
 let running = false;
-// While it runs, the loop is waiting on one of these, except while it's
-// drawing: the frame it's asked for, or the timer it's asleep on.
-let frame = 0;
-let timer: ReturnType<typeof setTimeout> | undefined;
+let requestedFrame = 0;
+let sleepTimer: ReturnType<typeof setTimeout> | undefined;
 let tick = 0;
-let nextTick = 0;
+let nextTickAt = 0;
 
-// The time between the display's frames, in milliseconds, once two in a
-// row have been seen; 0 until then, and whenever a tick turns up off the
-// beat, as after the display changes its rate. While it's 0 the loop asks
-// for every frame, as it takes two in a row to find it again.
-let period = 0;
-// The last frame's timestamp, and when the frame being waited for was
-// asked for, if that was while handling the last one; 0 if it wasn't.
-let last = 0;
-let askedAt = 0;
-// The timestamp the next tick's frame should carry, while the display's
-// rhythm is known; 0 otherwise.
-let expected = 0;
-// Whether the loop will have been awake since before the next tick was
-// due, and how many ticks have passed since one it was.
-let watching = false;
-let unwatched = 0;
+let framePeriod = UNKNOWN;
+let lastFrameAt = 0;
+let askedDuringLastFrameAt = UNKNOWN;
+let expectedTickFrameAt = UNKNOWN;
+let awakeBeforeTick = false;
+let ticksSinceRhythmCheck = 0;
 
-/**
- * Time in seconds for looping scenery. Advance by one step per delivered
- * tick, even after a long frame or a hidden tab. Reading the same clock
- * during a resize keeps the drawing at its current position.
- */
+// Counts ticks rather than time, so a long frame or a hidden tab doesn't make
+// the scenery jump.
 export const sceneClock = (startSeconds: number, reducedMotion: boolean) => {
   const origin = tick;
   return () =>
-    startSeconds + (reducedMotion ? 0 : ((tick - origin) * TICK) / 1000);
+    startSeconds + (reducedMotion ? 0 : ((tick - origin) * TICK_MS) / 1000);
+};
+
+const followsLastFrame = (now: number) => {
+  if (askedDuringLastFrameAt === UNKNOWN) return false;
+  const gap = now - lastFrameAt;
+  // A frame missed in between would have had to come before this one was
+  // asked for, so none was if that happened within half the gap.
+  const askedInTime = askedDuringLastFrameAt - lastFrameAt < gap / 2;
+  return gap > 3 && gap < 40 && askedInTime;
+};
+
+const learnRhythm = (now: number) => {
+  if (followsLastFrame(now)) {
+    const gap = now - lastFrameAt;
+    const isNewRhythm = Math.abs(gap - framePeriod) >= RHYTHM_SLACK_MS;
+    if (isNewRhythm) ticksSinceRhythmCheck = TICKS_PER_RHYTHM_CHECK;
+    framePeriod = gap;
+  }
+  lastFrameAt = now;
+};
+
+const advanceTick = (now: number) => {
+  tick++;
+  const offBeat =
+    expectedTickFrameAt !== UNKNOWN &&
+    Math.abs(now - expectedTickFrameAt) >= RHYTHM_SLACK_MS;
+  if (offBeat) framePeriod = UNKNOWN;
+  ticksSinceRhythmCheck = awakeBeforeTick ? 0 : ticksSinceRhythmCheck + 1;
+  // A queued frame can carry a timestamp from before a stall. Rebase on
+  // delivery in that case so the next frame can't tick again at once.
+  const delivered = performance.now();
+  if (delivered - nextTickAt > TICK_MS / 2) nextTickAt = delivered;
+  nextTickAt += TICK_MS;
 };
 
 const loop = (now: number) => {
-  frame = 0;
-  // Two frames are taken to be a frame apart only if the second was asked
-  // for within half their gap of the first: a frame missed in between
-  // would have had to come before the asking. (The browser can still drop
-  // one; see `rest`.)
-  const gap = now - last;
-  if (askedAt > 0 && gap > 3 && gap < 40 && askedAt - last < gap / 2) {
-    // A rhythm that's new is checked on the next tick.
-    if (Math.abs(gap - period) >= SLACK) unwatched = CHECK_EVERY;
-    period = gap;
-  }
-  last = now;
-
-  // Ticks land on the same frames as they would if the loop never slept:
-  // the first stamped late enough. Waking early can bring a frame stamped
-  // before that, which is left alone and the next one asked for.
-  const ticked = now >= nextTick - JITTER;
-  if (ticked) {
-    tick++;
-    // The rhythm is trusted only while ticks land where it says.
-    if (expected > 0 && Math.abs(now - expected) >= SLACK) period = 0;
-    unwatched = watching ? 0 : unwatched + 1;
-    // A queued frame can carry a timestamp from before a stall. Rebase
-    // on delivery in that case so the next frame can't tick again at once.
-    const delivered = performance.now();
-    if (delivered - nextTick > TICK / 2) nextTick = delivered;
-    nextTick += TICK;
-  }
+  requestedFrame = 0;
+  learnRhythm(now);
+  // Waking early can bring a frame from before the tick's. It's left alone, so
+  // ticks land on the same frames as they would if the loop never slept.
+  const ticked = now >= nextTickAt - JITTER_MS;
+  if (ticked) advanceTick(now);
   for (const subscriber of subscribers) {
-    const cadence = subscriber.cadence();
-    if (cadence === 0 || (ticked && tick % cadence === 0)) {
+    const ticksPerDraw = subscriber.ticksPerDraw();
+    if (ticksPerDraw === EVERY_FRAME || (ticked && tick % ticksPerDraw === 0)) {
       subscriber.draw(now);
     }
   }
-  // (Drawing can stop the loop, when it ends the last effect.)
-  if (running) rest();
+  // Drawing can end the last effect, which stops the loop.
+  if (running) scheduleNextFrame();
 };
 
-/**
- * Arranges the frame after this one: the very next, if an effect is
- * drawing on every frame, and otherwise the one the next tick lands on,
- * after sleeping until just before it.
- */
-const rest = () => {
-  clearTimeout(timer);
-  timer = undefined;
-  if (frame) return;
-  // Asked again after drawing, since drawing can change the answer, as
-  // when a shooting star has just appeared.
-  let everyFrame = false;
-  for (const subscriber of subscribers) {
-    if (subscriber.cadence() === 0) everyFrame = true;
-  }
+const scheduleNextFrame = () => {
+  clearTimeout(sleepTimer);
+  sleepTimer = undefined;
+  if (requestedFrame) return;
+  // Asked again after drawing, since drawing can change the answer, as when a
+  // shooting star has just appeared.
+  const everyFrame = [...subscribers].some(
+    ({ ticksPerDraw }) => ticksPerDraw() === EVERY_FRAME,
+  );
 
   const now = performance.now();
   let wakeAt = now;
-  expected = 0;
-  watching = true;
-  if (period > 0) {
-    // The tick lands on the first frame stamped late enough. Frames keep
-    // the display's beat, so that frame's time is known; waking half a
-    // frame before it leaves a late timer the most room.
-    const due = nextTick - JITTER;
-    expected = last + Math.max(1, Math.ceil((due - last) / period)) * period;
-    wakeAt = expected - period / 2;
-    // If the rhythm is mistaken, though, that can be after the frame the
-    // tick belongs on. So now and then, and the first time for a new
-    // rhythm, the loop wakes just before the tick is due instead, which
-    // is before its frame on any display, and sees whether that frame is
-    // on the beat. Not every time: waking that early often brings a
-    // frame or two from before the tick's.
-    if (unwatched >= CHECK_EVERY) wakeAt = Math.min(wakeAt, due - MARGIN);
-    watching = everyFrame || wakeAt <= due - MARGIN;
+  expectedTickFrameAt = UNKNOWN;
+  awakeBeforeTick = true;
+  if (framePeriod !== UNKNOWN) {
+    const tickDueAt = nextTickAt - JITTER_MS;
+    const framesUntilTick = Math.max(
+      1,
+      Math.ceil((tickDueAt - lastFrameAt) / framePeriod),
+    );
+    expectedTickFrameAt = lastFrameAt + framesUntilTick * framePeriod;
+    // Halfway between frames leaves a late timer the most room.
+    wakeAt = expectedTickFrameAt - framePeriod / 2;
+    // If the rhythm is mistaken, that misses the frame the tick belongs on.
+    // Waking before the tick is due never does, but it often brings an extra
+    // frame or two, so it's only done now and then.
+    if (ticksSinceRhythmCheck >= TICKS_PER_RHYTHM_CHECK) {
+      wakeAt = Math.min(wakeAt, tickDueAt - EARLY_WAKE_MS);
+    }
+    awakeBeforeTick = everyFrame || wakeAt <= tickDueAt - EARLY_WAKE_MS;
   }
   if (everyFrame || now >= wakeAt) {
-    askedAt = now;
-    frame = requestAnimationFrame(loop);
+    askedDuringLastFrameAt = now;
+    requestedFrame = requestAnimationFrame(loop);
   } else {
-    timer = setTimeout(wake, wakeAt - now);
+    sleepTimer = setTimeout(wake, wakeAt - now);
   }
 };
 
-/** Ends the loop's sleep, so it looks at the next frame. */
 const wake = () => {
-  if (timer === undefined) return;
-  clearTimeout(timer);
-  timer = undefined;
-  askedAt = 0;
-  frame = requestAnimationFrame(loop);
+  if (sleepTimer === undefined) return;
+  clearTimeout(sleepTimer);
+  sleepTimer = undefined;
+  askedDuringLastFrameAt = UNKNOWN;
+  requestedFrame = requestAnimationFrame(loop);
 };
 
 const start = () => {
@@ -170,52 +145,43 @@ const start = () => {
     return;
   }
   running = true;
-  nextTick = 0;
+  nextTickAt = 0;
   // The display may not be the one it was when the loop last ran.
-  period = 0;
-  expected = 0;
-  askedAt = 0;
-  watching = false;
-  unwatched = 0;
-  frame = requestAnimationFrame(loop);
+  framePeriod = UNKNOWN;
+  expectedTickFrameAt = UNKNOWN;
+  askedDuringLastFrameAt = UNKNOWN;
+  awakeBeforeTick = false;
+  ticksSinceRhythmCheck = 0;
+  requestedFrame = requestAnimationFrame(loop);
 };
 
 const stop = () => {
   running = false;
-  cancelAnimationFrame(frame);
-  clearTimeout(timer);
-  frame = 0;
-  timer = undefined;
+  cancelAnimationFrame(requestedFrame);
+  clearTimeout(sleepTimer);
+  requestedFrame = 0;
+  sleepTimer = undefined;
 };
 
 const onVisibility = () => (document.hidden ? stop() : start());
 
-/**
- * Calls `draw` with the frame's timestamp every `cadence` ticks of the
- * 20 Hz clock: 1 for 20 times a second, 4 for 5 times a second, and 0 for
- * every frame. `cadence` can be a function, to change it as the effect
- * needs. It's asked on each frame the loop is awake for: at every tick,
- * on every frame while any effect draws on every frame, and whenever the
- * page scrolls, so an effect that follows the scroll position can switch
- * to every frame as soon as it moves. Returns a function that stops the
- * calls.
- */
 export const onFrame = (
   draw: (now: number) => void,
-  cadence: number | (() => number),
+  ticksPerDraw: number | (() => number),
 ) => {
   const subscriber: Subscriber = {
     draw,
-    cadence: typeof cadence === "number" ? () => cadence : cadence,
+    ticksPerDraw:
+      typeof ticksPerDraw === "number" ? () => ticksPerDraw : ticksPerDraw,
   };
   if (subscribers.size === 0) {
     document.addEventListener("visibilitychange", onVisibility);
-    // Scroll events come before the frame's drawing, so waking here loses
-    // no frames.
+    // Scroll events come before the frame's drawing, so waking here loses no
+    // frames.
     document.addEventListener("scroll", wake, { passive: true });
   }
   subscribers.add(subscriber);
-  // Wakes a sleeping loop too, in case this effect draws on every frame.
+  // Also wakes a sleeping loop, in case this effect draws on every frame.
   start();
 
   return () => {

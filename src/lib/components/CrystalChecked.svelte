@@ -1,10 +1,3 @@
-<!--
-  @component
-  The site's crystal emptied out around a checkmark, which marks an article
-  that's been read. It takes up the same space as `CrystalLogo`, and the
-  check is in the color of the text around it. The inside is shaded, so the
-  check shows over bright smoke.
--->
 <script lang="ts">
   import { CHECK_PATH } from "./check-path";
   import { CRYSTAL_PATH } from "./crystal-path";

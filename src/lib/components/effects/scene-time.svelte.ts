@@ -1,7 +1,5 @@
 import { END, NOON, START, STEP } from "./daylight.ts";
 
-// Minutes after midnight, independent of the light/dark preference.
-// Keep the most recent fixed time when switching back to Automatic.
 const KEY = "scene-time";
 
 function read() {
@@ -53,7 +51,6 @@ export const sceneTime = {
   setFixed(minutes: number) {
     save(false, minutes);
   },
-  // Mounted once with the light-mode background, across page navigations.
   followClock() {
     let timer: number;
     const update = () => {

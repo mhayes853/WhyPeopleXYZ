@@ -1,15 +1,9 @@
-/** A link to one of the standalone pages in `./pages`, or a global note. */
 export type HomeCard = {
-  /** The page's or note's slug (its file name, without the extension). */
   slug: string;
   title: string;
   subtitle: string;
-  /** Set for a global note that reads as an essay. */
   globalNote?: true;
-  /**
-   * Shown smaller in the timeline, among the notes rather than with a burst
-   * of smoke of its own. For stretches where big ones would crowd each other.
-   */
+  // For stretches where bursts of smoke would crowd each other.
   small?: true;
 };
 
@@ -19,11 +13,6 @@ export type HomeSection = {
   cards: HomeCard[];
 };
 
-/**
- * The writings highlighted in the home page's timeline, grouped by theme.
- * The timeline places them by date and shows each group's title beside it;
- * the descriptions aren't shown at the moment.
- */
 export const homeSections: HomeSection[] = [
   {
     title: "A Premise",

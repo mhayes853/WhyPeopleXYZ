@@ -1,7 +1,3 @@
-<!--
-  @component
-  The red "core crystal" mark used as the site logo.
--->
 <script lang="ts">
   import { CRYSTAL_PATH } from "./crystal-path";
 
@@ -16,20 +12,17 @@
   height="168.08522227669226"
 >
   <defs>
-    <!-- Bright liquid body (tuned for white background) -->
     <radialGradient id="liquidBody" cx="35%" cy="22%" r="72%">
       <stop offset="0%" stop-color="#ff7a8c" />
       <stop offset="45%" stop-color="#ff2f4f" />
       <stop offset="100%" stop-color="#ff1f3f" />
     </radialGradient>
 
-    <!-- Gentle inner depth (NO dark reds) -->
     <radialGradient id="liquidDepth" cx="70%" cy="78%" r="80%">
       <stop offset="0%" stop-color="#ff4a66" stop-opacity="0.35" />
       <stop offset="100%" stop-color="#ff1f3f" stop-opacity="0.55" />
     </radialGradient>
 
-    <!-- Clean specular highlight -->
     <linearGradient
       id="liquidHighlight"
       x1="10%"
@@ -43,7 +36,6 @@
       <stop offset="100%" stop-color="#ffffff" stop-opacity="0" />
     </linearGradient>
 
-    <!-- Very subtle inner rim (glass thickness) -->
     <filter id="innerGlow">
       <feGaussianBlur stdDeviation="1.4" result="g" />
       <feColorMatrix
@@ -64,14 +56,12 @@
     </clipPath>
   </defs>
 
-  <!-- Base shape -->
   <path
     d={CRYSTAL_PATH}
     fill="url(#liquidBody)"
     fill-rule="evenodd"
   />
 
-  <!-- Depth + highlight -->
   <g clip-path="url(#shapeClip)">
     <rect
       x="142.5"

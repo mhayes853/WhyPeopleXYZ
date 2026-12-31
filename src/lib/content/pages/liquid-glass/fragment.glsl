@@ -6,6 +6,8 @@ uniform vec2 u_mouse;
 uniform vec2 u_size;
 varying vec2 v_uv;
 
+const float CORNER_SMOOTHING = 0.25;
+
 float cssPxUV() {
     return u_dpr / min(u_resolution.x, u_resolution.y);
 }
@@ -45,12 +47,11 @@ vec2 getNormal(vec2 uv, vec2 center, vec2 size, float radius) {
 
     vec2 gradient = vec2(dx, dy);
 
-    // Optional: smooth corners by blending with diagonal gradients
     float dxy1 = roundedBoxSDF(p + eps, size, radius);
     float dxy2 = roundedBoxSDF(p - eps, size, radius);
     vec2 diag = vec2(dxy1 - dxy2);
 
-    gradient = mix(gradient, diag, 0.25); // adjust 0.25 to smooth more/less
+    gradient = mix(gradient, diag, CORNER_SMOOTHING);
 
     if (length(gradient) < 0.001) {
         return vec2(0.0);
@@ -74,7 +75,6 @@ void main() {
         return;
     }
 
-    // Radial curvature refraction (center-based)
     float r = clamp(length(local * 1.0), 0.0, 1.0);
     float curvature = pow(r, 1.0);
     vec2 domeNormal = normalize(local) * curvature;
@@ -83,14 +83,12 @@ void main() {
     vec2 refractVec = refract(incident, domeNormal, eta);
     vec2 curvedRefractUV = v_uv + refractVec * 0.03;
 
-    // Edge contour refraction
-    float contourFalloff = exp(-abs(dist) * 0.1); // slightly stronger edge refraction
+    float contourFalloff = exp(-abs(dist) * 0.1);
     vec2 normal = getNormal(pixelUV, center, size, radius);
     vec2 domeNormalContour = normal * pow(contourFalloff, 1.5);
     vec2 refractVecContour = refract(vec2(0.0), domeNormalContour, eta);
     vec2 uvContour = v_uv + refractVecContour * 0.35 * contourFalloff;
 
-    // Blend based on distance from edge and radial distance
     float edgeWeight = smoothstep(0.0, 1.0, abs(dist));
     float radialWeight = smoothstep(0.5, 1.0, r);
     float combinedWeight = clamp((edgeWeight * 1.0) + (-radialWeight * 0.5), 0.0, 1.0);
@@ -100,14 +98,12 @@ void main() {
     vec3 blurred = blurBackground(refractUV, u_resolution);
     vec3 base = mix(refracted, blurred, 0.75);
 
-    // Shadow
     float edgeFalloff = smoothstep(0.01, 0.0, dist);
     float verticalBand = 1.0 - smoothstep(-1.5, -0.2, local.y);
     float topShadow = edgeFalloff * verticalBand;
     vec3 shadowColor = vec3(0.0);
     base = mix(base, shadowColor, topShadow * 0.1);
 
-    // Edge glow
     float edge = 1.0 - smoothstep(0.0, 0.03, dist * -2.0);
     vec3 glow = vec3(0.7);
     vec3 color = mix(base, glow, edge * 0.5);

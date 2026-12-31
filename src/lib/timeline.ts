@@ -1,42 +1,31 @@
 import { calendarDate, dateSortKey } from "./dates.ts";
 
-/** A page or global note to place on the home page's timeline. */
 export type Writing = {
   href: string;
   title: string;
-  /** As written on the site, e.g. "11/16/26" or "2/26/26 (4:26 AM)". */
   date: string;
   words: number;
-  /** The entry's id on the home page, for links to it. */
   anchor?: string;
-  /** Set for the essays the timeline highlights. */
   essay?: { subtitle: string; theme: string; small?: boolean };
 };
 
 export type TimelineEntry = Omit<Writing, "date"> & {
-  /** e.g. "2026-01-18", for the `datetime` attribute. */
   iso: string;
-  /** e.g. "Jan 18"; the month's heading gives the year. */
   day: string;
 };
 
 export type TimelineMonth = {
-  /** e.g. "2026-01"; the newest, if there are several. */
   iso: string;
-  /** e.g. "January", or "June – October" for several. */
   name: string;
   year: string;
   entries: TimelineEntry[];
 };
 
-/** What the timeline below an article needs to know about a writing. */
 export type Mark = {
   href: string;
   title: string;
   words: number;
-  /** e.g. "2026-01-18". */
   iso: string;
-  /** e.g. "Jan 18, 2026". */
   date: string;
   essay: boolean;
 };
@@ -54,10 +43,7 @@ export const toMark = ({ href, title, words, date, essay }: Writing): Mark => {
   };
 };
 
-/**
- * Joins neighboring months of a year that have only essays, which are too
- * few each for a heading of their own.
- */
+// Essays are too few each month for a heading of their own.
 const joinEssayMonths = (months: TimelineMonth[]): TimelineMonth[] => {
   const joined: TimelineMonth[] = [];
   const onlyEssays = ({ entries }: TimelineMonth) =>
@@ -74,20 +60,12 @@ const joinEssayMonths = (months: TimelineMonth[]): TimelineMonth[] => {
   return joined;
 };
 
-/**
- * Sorts writings newest first. Ones of the same date keep the order they
- * came in.
- */
 export const newestFirst = (writings: Writing[]): Writing[] =>
   writings
     .map((writing) => ({ writing, key: dateSortKey(writing.date) }))
     .sort((a, b) => b.key - a.key)
     .map(({ writing }) => writing);
 
-/**
- * Sorts writings newest first and groups them by month. Months without any
- * are left out, and ones with only essays are joined.
- */
 export const buildTimeline = (writings: Writing[]): TimelineMonth[] => {
   const months: TimelineMonth[] = [];
   for (const writing of newestFirst(writings)) {

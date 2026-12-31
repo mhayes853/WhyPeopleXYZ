@@ -3,25 +3,15 @@ import vertexShaderCode from "./vertex.glsl?raw";
 import fragmentShaderCode from "./fragment.glsl?raw";
 
 const ANIMATION_SPEED = 5.0;
-// How close the glass gets to where it's headed before it stops, in the
-// units it's animated in. Well under a pixel, so the last step can't be seen.
-const SETTLED = 0.05;
+// Well under a pixel, so the last step can't be seen.
+const SETTLED_DISTANCE = 0.05;
 
-/**
- * Renders the liquid glass demo into `canvas`, moving `title` along with the
- * glass. Returns a function that stops the animation.
- *
- * The canvas is redrawn only while the glass is moving or growing, and only
- * while it's on screen. Once the glass comes to rest the picture stays as it
- * is, so reading the article below costs nothing.
- */
 export const startLiquidGlass = (
   canvas: HTMLCanvasElement,
   title: HTMLElement,
 ): (() => void) => {
   // The shader smooths the glass's edge itself, and the only edge between
-  // triangles runs through the middle of the picture, so multisampling
-  // would cost memory and a resolve each frame for nothing.
+  // triangles runs through the middle of the picture.
   const attributes: WebGLContextAttributes = {
     antialias: false,
     powerPreference: "low-power",
@@ -95,19 +85,19 @@ export const startLiquidGlass = (
 
   let frame = 0;
   let lastTime = 0;
-  // Whether the picture has loaded, and whether the canvas is on screen.
-  let loaded = false;
+  let imageLoaded = false;
   let onScreen = true;
 
-  /**
-   * Moves `current` toward `target`, landing on it once it's close.
-   * Returns whether it still has further to go.
-   */
-  const approach = (current: number[], target: number[], amount: number) => {
+  const moveToward = (
+    current: number[],
+    target: number[],
+    shareOfTheWay: number,
+  ) => {
     let moving = false;
     for (let i = 0; i < current.length; i++) {
-      current[i] += (target[i] - current[i]) * amount;
-      if (Math.abs(target[i] - current[i]) < SETTLED) current[i] = target[i];
+      current[i] += (target[i] - current[i]) * shareOfTheWay;
+      const remaining = Math.abs(target[i] - current[i]);
+      if (remaining < SETTLED_DISTANCE) current[i] = target[i];
       else moving = true;
     }
     return moving;
@@ -115,15 +105,14 @@ export const startLiquidGlass = (
 
   const draw = (now: DOMHighResTimeStamp) => {
     frame = 0;
-    // No further in one frame than all the way there, however long it took.
     const delta = Math.max(0, (now - lastTime) / 1000);
-    const amount = Math.min(1, ANIMATION_SPEED * delta);
+    const shareOfTheWay = Math.min(1, ANIMATION_SPEED * delta);
     lastTime = now;
 
     targetSize[0] = enlargedSize[0];
     targetSize[1] = enlargedSize[1];
-    const moving = approach(currentMouse, targetMouse, amount);
-    const growing = approach(currentSize, targetSize, amount);
+    const moving = moveToward(currentMouse, targetMouse, shareOfTheWay);
+    const growing = moveToward(currentSize, targetSize, shareOfTheWay);
 
     gl.clear(gl.COLOR_BUFFER_BIT);
     gl.uniform2f(resolution, canvas.width, canvas.height);
@@ -135,31 +124,29 @@ export const startLiquidGlass = (
 
     title.style.transform = `translate(${currentMouse[0]}px, ${currentMouse[1]}px) translate(-50%, -50%)`;
 
-    if (moving || growing) schedule();
+    // It's only drawn while the glass moves, so reading the article below
+    // costs nothing.
+    if (moving || growing) scheduleDraw();
   };
 
-  /** Draws on the next frame, unless that's already arranged. */
-  const schedule = () => {
-    if (frame || !loaded || !onScreen) return;
+  const scheduleDraw = () => {
+    if (frame || !imageLoaded || !onScreen) return;
     frame = requestAnimationFrame(draw);
   };
 
-  /** Starts the glass moving again from rest. */
-  const wake = () => {
-    // A fresh start, so the time spent at rest doesn't count as movement.
+  const wakeFromRest = () => {
+    // The time spent at rest doesn't count as movement.
     if (!frame) lastTime = performance.now();
-    schedule();
+    scheduleDraw();
   };
 
-  // Off screen, the glass waits where it is and carries on when it's back.
   const visibility =
     typeof IntersectionObserver === "undefined"
       ? undefined
       : new IntersectionObserver((entries) => {
-          // A quick scroll past can bring several changes at once; the
-          // last is where the canvas is now.
+          // A quick scroll past can bring several changes at once.
           onScreen = entries[entries.length - 1].isIntersecting;
-          if (onScreen) wake();
+          if (onScreen) wakeFromRest();
           else {
             cancelAnimationFrame(frame);
             frame = 0;
@@ -197,8 +184,8 @@ export const startLiquidGlass = (
       window.devicePixelRatio,
     );
 
-    loaded = true;
-    wake();
+    imageLoaded = true;
+    wakeFromRest();
   };
 
   const onMouseMove = (event: MouseEvent) => {
@@ -206,7 +193,6 @@ export const startLiquidGlass = (
     const glassHalfWidth = currentSize[0] / (2 * devicePixelRatio);
     const glassHalfHeight = currentSize[1] / (2 * devicePixelRatio);
 
-    // Clamp the glass so it stays within the canvas bounds.
     targetMouse = [
       Math.max(
         glassHalfWidth,
@@ -217,7 +203,7 @@ export const startLiquidGlass = (
         Math.min(event.clientY - rect.top, rect.height - glassHalfHeight),
       ),
     ];
-    wake();
+    wakeFromRest();
   };
   canvas.addEventListener("mousemove", onMouseMove);
 

@@ -4,9 +4,8 @@
   import { beforeNavigate } from "$app/navigation";
   import { page, updated } from "$app/state";
   import ImageViewer from "#lib/components/ImageViewer.svelte";
-  import Nebula from "#lib/components/effects/Nebula.svelte";
+  import NightSky from "#lib/components/effects/NightSky.svelte";
   import Radiance from "#lib/components/effects/Radiance.svelte";
-  import Starfield from "#lib/components/effects/Starfield.svelte";
   import Vista from "#lib/components/effects/Vista.svelte";
   import { readingHistory } from "#lib/reading-history.ts";
   import { theme } from "#lib/theme.svelte.ts";
@@ -16,24 +15,24 @@
 
   let radiance: Radiance;
 
-  // Switching between night and day passes through a burst of light: the
-  // look changes once the screen is white, and the white fades away after,
-  // once the new background has had a chance to start.
+  const kind = $derived(page.url.pathname === "/" ? "home" : "article");
+  const planet = $derived(
+    page.error || page.data.metadata?.planet === false ? null : kind,
+  );
+
   onMount(() => {
     theme.passage = {
-      cover: () => radiance.cover(),
-      reveal: () => tick().then(() => radiance.reveal()),
+      cover: () => radiance.coverScene(),
+      // The new background has to start before it can be shown.
+      reveal: () => tick().then(() => radiance.revealScene()),
     };
     theme.start();
   });
 
   onMount(() => readingHistory.start());
 
-  // After a new deploy, a tab that's been open a while still runs the old
-  // code, and moving between pages it already loaded keeps it, so new
-  // features never show up. Load the next page in full instead, which
-  // brings in the new version. SvelteKit checks for one whenever the tab
-  // regains focus.
+  // A tab that's still open after a deploy keeps running the old code as it moves
+  // between pages. Loading the next one in full brings in the new version.
   beforeNavigate(({ willUnload, to }) => {
     if (updated.current && !willUnload && to?.url) {
       location.href = to.url.href;
@@ -41,19 +40,11 @@
   });
 </script>
 
-<!-- By night, space behind every page, with a brighter sky, more stars and
-     drifting motes of light on the home page; by day, a view over a city.
-     Both wait until the page knows which look the visitor has. -->
+<!-- Neither shows until the page knows which look the visitor has. -->
 {#if theme.current === "light"}
   <Vista pathname={page.url.pathname} />
 {:else if theme.current === "dark"}
-  {#key page.url.pathname === "/"}
-    <Nebula intensity={page.url.pathname === "/" ? 1 : 0.6} />
-    <Starfield
-      density={page.url.pathname === "/" ? 1 : 0.7}
-      motes={page.url.pathname === "/" ? 18 : 0}
-    />
-  {/key}
+  <NightSky page={kind} {planet} />
 {/if}
 
 <div
@@ -72,9 +63,8 @@
   }
 
   @supports (-webkit-touch-callout: none) {
-    /* Safari clips the fixed scenes at its bottom toolbar. Give it a
-       solid edge above the page content, matching the root even when
-       the toolbar collapses. Keep the fade off the solid strip itself. */
+    /* Safari clips the fixed scenes at its bottom toolbar, so this gives it a
+       solid edge. */
     .toolbar-edge {
       display: block;
       position: fixed;
@@ -95,10 +85,9 @@
       background: linear-gradient(transparent, var(--color-bg));
     }
 
-    /* The expanded toolbar floats over the end of the page without making
-       it any taller, and lifts the fade above with it. Leave room for both
-       so the last thing on the page, like the links to other notes, can
-       still be scrolled clear of them. */
+    /* The expanded toolbar floats over the end of the page without making it
+       any taller, and lifts the fade above with it. The last thing on the page
+       still has to scroll clear of both. */
     .page {
       padding-bottom: calc(5.25rem + 2.5rem + 12px + 1.5rem);
     }

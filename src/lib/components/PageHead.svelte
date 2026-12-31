@@ -1,7 +1,3 @@
-<!--
-  @component
-  The `<title>`, Open Graph and Twitter card tags for a page.
--->
 <script lang="ts">
   import { SITE_IMAGE } from "../site";
 

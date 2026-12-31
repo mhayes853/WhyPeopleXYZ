@@ -1,10 +1,5 @@
-/*
- * Tailwind is loaded without its Preflight reset on purpose: the writing on
- * this site relies on the browser's default typography (heading sizes, list
- * indentation, paragraph margins, etc.), so only the theme and utility layers
- * are pulled in. Long-form content is styled by the element rules in the base
- * layer below, and everything else is styled with utility classes.
- */
+/* Tailwind's Preflight reset is left out, since the writing relies on the
+   browser's default typography. */
 @layer theme, base, components, utilities;
 
 @import "tailwindcss/theme.css" layer(theme);
@@ -14,14 +9,11 @@
 @import "./lib/styles/code.css" layer(base);
 @import "./lib/styles/katex.css" layer(base);
 
-/* `light:` styles apply in the daytime look (see src/lib/theme.svelte.ts),
-   except inside `.theme-dark`, which keeps the night look for things like
-   the image viewer that always sit on black. */
+/* Things that always sit on black, like the image viewer, keep the night look
+   with `.theme-dark`. */
 @custom-variant light (&:where([data-theme="light"] *, [data-theme="light"]):not(:where(.theme-dark, .theme-dark *)));
 
 @theme {
-  /* Body text and the interface are set in Geist, a crisp sans that stays
-     clear at reading sizes. Titles use Space Grotesk. */
   --font-sans:
     "Geist", system-ui, -apple-system, "Segoe UI", Helvetica, Arial,
     sans-serif;
@@ -30,8 +22,6 @@
   --font-mono:
     "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
-  /* Deep space by night: a navy-black void and nebula violet, with the red
-     of the crystal logo as the accent. The daytime colors follow below. */
   --color-bg: #04050b;
   --color-surface: #0b0e1c;
   --color-surface-raised: #121631;
@@ -40,11 +30,9 @@
   --color-ink-strong: #ffffff;
   --color-ink-muted: #a0a8c4;
   --color-ink-faint: #7a83a3;
-  /* Titles in the timeline of what the visitor has already read. */
   --color-ink-read: #afb7d1;
-  /* The logo's red (#ff2f4f), lifted a touch so links read well on the dark
-     background, with a softer tint for small labels. */
   --color-crystal: #ff2f4f;
+  /* The logo's red, lifted a touch to read well on the dark background. */
   --color-accent: #ff4a63;
   --color-accent-soft: #ff8c9c;
   --color-violet: #9d7dff;
@@ -53,10 +41,6 @@
 }
 
 @layer components {
-  /* Frosted glass for capsules: a thin tint over a blurred, brightened
-     copy of what's behind, with a lit top rim and a soft sheen.
-     `.glass-highlight` gives a card the same glass, fading in behind it
-     on hover or keyboard focus. */
   .glass-capsule,
   .glass-highlight::before {
     --glass-tint: rgb(22 27 48 / 0.34);
@@ -118,8 +102,6 @@
 }
 
 @layer base {
-  /* By day: dark ink on a pale sky, with the logo's red deepened so it
-     reads on light backgrounds. */
   [data-theme="light"] {
     --color-bg: #e9f0f8;
     --sky-edge: rgb(189 200 227);
@@ -131,6 +113,7 @@
     --color-ink-muted: #242c43;
     --color-ink-faint: #343e56;
     --color-ink-read: #434e6d;
+    /* The logo's red, deepened to read on a light background. */
     --color-accent: #91001c;
     --color-accent-soft: #b01f3c;
     --color-violet: #5b3fd0;
@@ -139,7 +122,6 @@
     color-scheme: light;
   }
 
-  /* Things that stay dark whatever the look, like the image viewer. */
   .theme-dark {
     --color-bg: #04050b;
     --color-surface: #0b0e1c;
@@ -176,8 +158,6 @@
     padding: 0;
     min-width: 320px;
     min-height: 100vh;
-    /* Body copy is set larger than the browser default for comfortable
-       long-form reading on a dark background. */
     font-size: 1.1875rem;
     line-height: 1.75;
     background-color: var(--color-bg);
@@ -353,15 +333,12 @@
     }
   }
 
-  /* Long-form content. */
-
   article {
     text-align: left;
     min-width: 0;
     width: 100%;
     max-width: 42rem;
     margin-inline: auto;
-    /* Long words and bare links break rather than widen the page. */
     overflow-wrap: break-word;
   }
 
@@ -414,7 +391,6 @@
     border-radius: 12px;
   }
 
-  /* Images that open larger when clicked (see ImageViewer). */
   article img:not(a img, button img) {
     cursor: zoom-in;
   }
@@ -433,7 +409,7 @@
     display: block;
   }
 
-  /* Embeds come with a fixed width; let them shrink to the column. */
+  /* Embeds come with a fixed width. */
   article iframe {
     display: block;
     max-width: 100%;
@@ -458,8 +434,8 @@
   }
 
   @media (max-width: 720px) {
-    /* Clear the upper ring, which scales with the sky's height. The
-       mobile header already takes up the first 4.75rem. */
+    /* Clear of the upper ring, which scales with the sky's height. The
+       header already takes up the first 4.75rem. */
     [data-theme="light"] article > .title {
       margin-top: max(0.25em, 16lvh - 4.75rem);
     }
@@ -470,7 +446,11 @@
     margin: 1.1em 0 2.25em;
   }
 
-  /* Keep headings and footnotes clear of the reading bar. */
+  html:has(dialog:modal) {
+    overflow: hidden;
+  }
+
+  /* Headings and footnotes that are jumped to stay clear of the bar. */
   html:has(.reading-bar) {
     scroll-padding-top: 1.5rem;
   }

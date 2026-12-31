@@ -1,8 +1,3 @@
-<!--
-  @component
-  Links to what was written just before and after an article, essays and
-  global notes alike, shown below it, over a timeline of everything written.
--->
 <script lang="ts">
   import { readingHistory } from "../reading-history";
   import type { Neighbors } from "../server/writings";
@@ -10,13 +5,12 @@
 
   let { newer, older }: Neighbors = $props();
 
-  // The link being pointed at, which the timeline shows too.
-  let hovered = $state<string | null>(null);
+  let pointedHref = $state<string | null>(null);
 
   // A link that's followed is replaced without the pointer leaving it.
   $effect(() => {
     void [newer, older];
-    hovered = null;
+    pointedHref = null;
   });
 </script>
 
@@ -33,9 +27,9 @@
         ]}
         href={link.writing.href}
         onpointerenter={({ pointerType }) => {
-          if (pointerType !== "touch") hovered = link.writing!.href;
+          if (pointerType !== "touch") pointedHref = link.writing!.href;
         }}
-        onpointerleave={() => (hovered = null)}
+        onpointerleave={() => (pointedHref = null)}
       >
         <span
           class="font-sans text-[0.75em] font-semibold tracking-[0.12em] text-ink-faint uppercase"
@@ -53,4 +47,4 @@
   {/each}
 </nav>
 
-<ArticleTimeline highlighted={hovered} />
+<ArticleTimeline highlighted={pointedHref} />

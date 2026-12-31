@@ -1,7 +1,3 @@
-<!--
-  @component
-  The definition of a footnote referenced with `<FootnoteRef n={n} />`.
--->
 <script lang="ts">
   import type { Snippet } from "svelte";
 

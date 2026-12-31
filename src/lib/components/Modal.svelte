@@ -1,16 +1,6 @@
-<!--
-  @component
-  A dialog that opens over the page, dimming and blurring everything behind
-  it. It is built on the native `<dialog>` element, so focus moves into it
-  and stays there while it's open, Escape closes it, and the page behind it
-  can't be clicked. Clicking outside the panel or the close button also
-  closes it. It fades in when it opens and fades out before it closes.
-
-  Bind `open` to show and hide it, and give it a `label` naming what it
-  shows for screen readers.
--->
 <script lang="ts">
   import type { Snippet } from "svelte";
+  import { Closing } from "#lib/closing.svelte.ts";
 
   let {
     open = $bindable(false),
@@ -19,41 +9,27 @@
     children,
   }: {
     open?: boolean;
-    /** What the dialog shows, read out by screen readers. */
     label: string;
-    /** How wide the dialog can grow on large screens. */
     maxWidth?: string;
     children: Snippet;
   } = $props();
 
-  // Matches the length of the closing animation below.
-  const CLOSE_DURATION = 200;
-
   let dialog: HTMLDialogElement;
-  let closing = $state(false);
-  let closeTimer: ReturnType<typeof setTimeout> | undefined;
-  // Whatever had focus before the dialog opened, to hand focus back to.
-  let opener: HTMLElement | null = null;
+  const closing = new Closing(() => dialog);
+  let focusedBeforeOpening: HTMLElement | null = null;
 
   $effect(() => {
     if (open) {
-      clearTimeout(closeTimer);
-      closing = false;
+      closing.reset();
       if (!dialog.open) {
-        opener =
+        focusedBeforeOpening =
           document.activeElement instanceof HTMLElement
             ? document.activeElement
             : null;
         dialog.showModal();
       }
-    } else if (dialog.open) {
-      // Play the closing animation, then close for real.
-      if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-        dialog.close();
-        return;
-      }
-      closing = true;
-      closeTimer = setTimeout(() => dialog.close(), CLOSE_DURATION);
+    } else {
+      closing.start();
     }
   });
 
@@ -65,16 +41,15 @@
 
   // The browser can still close it directly (a second Escape, for example).
   const onClose = () => {
-    clearTimeout(closeTimer);
-    closing = false;
+    closing.reset();
     open = false;
     // The browser only restores focus if it was still inside the dialog,
     // and pressing on the backdrop while it fades out moves it away.
     const focused = document.activeElement;
-    if (opener?.isConnected && (!focused || focused === document.body)) {
-      opener.focus();
+    if (focusedBeforeOpening?.isConnected && (!focused || focused === document.body)) {
+      focusedBeforeOpening.focus();
     }
-    opener = null;
+    focusedBeforeOpening = null;
   };
 
   // Clicks on the dimmed area outside the panel land on the dialog itself.
@@ -83,13 +58,12 @@
   };
 </script>
 
-<!-- Escape and the close button are handled above; this adds clicking
-     outside the panel. -->
+<!-- Escape and the close button already work from the keyboard. -->
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
 <dialog
   bind:this={dialog}
   class="modal m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] overflow-visible border-0 bg-transparent p-0 text-ink"
-  class:closing
+  class:closing={closing.closing}
   style:max-width={maxWidth}
   aria-label={label}
   oncancel={onCancel}
@@ -149,11 +123,6 @@
       0 0 0 1px rgb(255 255 255 / 0.04),
       0 30px 80px -20px rgb(0 0 0 / 0.9),
       0 0 60px -20px rgb(255 47 79 / 0.25);
-  }
-
-  /* Keep the page behind from scrolling while the dialog is open. */
-  :global(html:has(dialog.modal[open])) {
-    overflow: hidden;
   }
 
   @keyframes modal-in {

@@ -1,9 +1,3 @@
-<!--
-  @component
-  The date the page was written, in muted text beside the reading time
-  capsule. The date comes from the page's date line via context, so a
-  page without one shows nothing.
--->
 <script lang="ts">
   import { getArticle } from "../article-context";
   import { calendarDate } from "../dates";

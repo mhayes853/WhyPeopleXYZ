@@ -1,36 +1,19 @@
-<!--
-  @component
-  Everything written on the site, newest first, as lines along a planet's
-  horizon, with the sun rising at the open article. Longer ones are taller,
-  essays are red, and ones the visitor has opened are fainter.
-
-  Pointing at a line moves the lens there and shows its title below, and
-  clicking opens it. With a finger, tapping or sliding along the lines only
-  looks, and tapping the title opens it, since the lines are too close
-  together to trust a tap. The left and right arrow keys look at the next
-  one over, and Enter opens it.
-
-  The lines are one link, to whichever writing is being looked at, so the
-  browser's own ways to open a link all work.
--->
 <script module lang="ts">
   import type { Mark } from "../timeline";
 
-  let list: Promise<Mark[]> | undefined;
+  let loading: Promise<Mark[]> | undefined;
 
-  /** Loads what's been written, once for all of the articles visited. */
-  const load = () => {
-    list ??= fetch("/writings.json", { priority: "low" }).then((response) => {
+  const loadWritings = () => {
+    loading ??= fetch("/writings.json", { priority: "low" }).then((response) => {
       if (!response.ok) throw new Error(`writings.json: ${response.status}`);
       return response.json();
     });
     // So that the next article can try again.
-    list.catch(() => (list = undefined));
-    return list;
+    loading.catch(() => (loading = undefined));
+    return loading;
   };
 
-  // The article the sun was last over. It travels from there to the next.
-  let sunWasOver: string | undefined;
+  let pathUnderSun: string | undefined;
 </script>
 
 <script lang="ts">
@@ -40,29 +23,22 @@
   import { readingHistory } from "../reading-history";
   import { minutesToRead } from "../reading-time";
   import { theme } from "../theme.svelte.ts";
-  import {
-    createAuroraHorizon,
-    HEIGHT,
-    OVERFLOW,
-    type AuroraHorizon,
-  } from "./effects/aurora-horizon.ts";
-  import { onFrame } from "./effects/frame-clock.ts";
+  import { AuroraHorizon, HEIGHT, OVERFLOW } from "./effects/aurora-horizon.ts";
+  import { EVERY_FRAME, onFrame } from "./effects/frame-clock.ts";
+  import { clamp } from "#lib/math.ts";
+  import { whileOnScreen } from "#lib/on-screen.ts";
+  import { prefersReducedMotion } from "#lib/motion.ts";
 
   let {
     highlighted = null,
   }: {
-    /** The address of a writing to look at while nothing else is. */
     highlighted?: string | null;
   } = $props();
 
-  // How long the lens and the sun take to cover most of the way to where
-  // they're going, in seconds.
-  const LENS_SETTLES = 0.12;
-  const LENS_FOLLOWS = 0.04;
-  const SUN_SETTLES = 0.32;
-  // The farthest the glow reaches to either side, if the screen has room.
-  const SIDE_OVERFLOW = 100;
-  // How far a finger moves before a tap becomes a slide.
+  const LENS_SETTLE_SECONDS = 0.12;
+  const LENS_FOLLOW_SECONDS = 0.04;
+  const SUN_SETTLE_SECONDS = 0.32;
+  const MAX_SIDE_OVERFLOW = 100;
   const SLIDE_DISTANCE = 6;
 
   const path = $derived(getArticle()?.path);
@@ -84,58 +60,53 @@
     })),
   );
   const overflow = $derived(
-    Math.max(0, Math.min(SIDE_OVERFLOW, (screenWidth - width) / 2)),
+    clamp((screenWidth - width) / 2, 0, MAX_SIDE_OVERFLOW),
   );
 
   // Many visitors never get this far down, so nothing is loaded until
   // they're close.
   onMount(() => {
     if (!root) return;
-    const approaching = new IntersectionObserver(
-      ([entry]) => {
-        if (!entry.isIntersecting) return;
-        approaching.disconnect();
-        load().then(
+    const stop = whileOnScreen(
+      root,
+      () => {
+        stop();
+        loadWritings().then(
           (loaded) => (writings = loaded),
           () => (failed = true),
         );
       },
       { rootMargin: "1000px 0px" },
     );
-    approaching.observe(root);
-    return () => approaching.disconnect();
+    return stop;
   });
 
-  // Where the visitor is looking, in lines from the left, or null when they
-  // aren't, and what they're looking with.
-  let look = $state<number | null>(null);
+  let lookingAt = $state<number | null>(null);
   let lookingWith = $state<"mouse" | "touch" | "keys">("mouse");
   let press: { x: number; sliding: boolean } | null = null;
   let root = $state<HTMLElement>();
 
-  // Moving to another article starts over.
   $effect(() => {
     void path;
-    look = null;
+    lookingAt = null;
     press = null;
   });
 
   const pointed = $derived(
-    look !== null
-      ? Math.floor(look)
+    lookingAt !== null
+      ? Math.floor(lookingAt)
       : highlighted === null
         ? -1
         : writings.findIndex(({ href }) => href === highlighted),
   );
   const shown = $derived(writings[pointed === -1 ? current : pointed]);
-  /** Where the lens belongs. */
-  const goal = $derived(look ?? (pointed === -1 ? current : pointed) + 0.5);
+  const lensGoal = $derived(lookingAt ?? (pointed === -1 ? current : pointed) + 0.5);
 
   type StripEvent = PointerEvent & { currentTarget: HTMLElement };
 
   const lookAt = (event: StripEvent) => {
     const { left } = event.currentTarget.getBoundingClientRect();
-    look = focusAt(writings.length, width, event.clientX - left);
+    lookingAt = focusAt(writings.length, width, event.clientX - left);
   };
 
   const onpointerdown = (event: StripEvent) => {
@@ -158,14 +129,15 @@
     if (press.sliding) lookAt(event);
   };
 
-  // What a finger looked at stays, to be opened from its title.
+  // The lines are too close together to trust a tap, so what a finger looked at
+  // stays, to be opened from its title.
   const onpointerup = (event: StripEvent) => {
     if (press && event.isPrimary) lookAt(event);
     press = null;
   };
 
   const onpointerleave = (event: PointerEvent) => {
-    if (event.pointerType !== "touch") look = null;
+    if (event.pointerType !== "touch") lookingAt = null;
   };
 
   const onclick = (event: MouseEvent) => {
@@ -177,7 +149,7 @@
   const onkeydown = (event: KeyboardEvent) => {
     if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
     lookingWith = "keys";
-    if (event.key === "Escape") look = null;
+    if (event.key === "Escape") lookingAt = null;
     const from = pointed === -1 ? current : pointed;
     const last = writings.length - 1;
     const to = {
@@ -188,111 +160,103 @@
     }[event.key];
     if (to === undefined) return;
     event.preventDefault();
-    look = to + 0.5;
+    lookingAt = to + 0.5;
   };
 
   const onblur = () => {
-    if (lookingWith === "keys") look = null;
+    if (lookingWith === "keys") lookingAt = null;
   };
 
-  /** Stops looking once a finger taps somewhere else. */
   const onpointerdownanywhere = ({ target }: PointerEvent) => {
-    if (lookingWith === "touch" && !root?.contains(target as Node)) look = null;
+    if (lookingWith === "touch" && !root?.contains(target as Node)) {
+      lookingAt = null;
+    }
   };
 
-  // What's drawn follows these. It's redrawn on the next frame after one
-  // changes, even while holding still for reduced motion.
-  let stale = true;
+  let needsRedraw = true;
   $effect(() => {
-    void [lines, months, current, goal, pointed, width, overflow, theme.current];
-    stale = true;
+    void [lines, months, current, lensGoal, pointed, width, overflow, theme.current];
+    needsRedraw = true;
   });
 
-  // Where the lens and the sun are, on their way to where they belong. The
-  // lens counts lines from the left, and the sun is over one or between two.
-  let focus: number | undefined;
-  let sun: number | undefined;
+  let lensAt: number | undefined;
+  let sunAt: number | undefined;
 
   $effect(() => {
     if (!canvas) return;
-    const horizon: AuroraHorizon | null = createAuroraHorizon(canvas);
+    const horizon = AuroraHorizon.open(canvas);
     if (!horizon) return;
-    const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const reducedMotion = prefersReducedMotion();
     let moving = false;
-    // Whether it's been far enough into view to see the sun set off.
-    let seen = false;
+    let wellInView = false;
     let last = 0;
 
     const render = (now: number) => {
       if (!theme.current || width === 0 || current === -1) return;
-      if (reducedMotion && !stale) return;
-      // Slow frames move it just as far, but setting off isn't a jump over
-      // the time it was resting.
+      if (reducedMotion && !needsRedraw) return;
+      // Setting off isn't a jump over the time it was resting.
       const elapsed = moving ? Math.min((now - last) / 1000, 0.1) : 1 / 60;
       last = now;
-      stale = false;
+      needsRedraw = false;
 
-      if (sun === undefined) {
-        const from = writings.findIndex(({ href }) => href === sunWasOver);
-        sun = from === -1 ? current : from;
-        focus = sun + 0.5;
+      if (sunAt === undefined) {
+        const from = writings.findIndex(({ href }) => href === pathUnderSun);
+        sunAt = from === -1 ? current : from;
+        lensAt = sunAt + 0.5;
       }
-      const approach = (at: number, goal: number, settles: number) => {
+      const approach = (at: number, goal: number, settleSeconds: number) => {
         if (reducedMotion || Math.abs(goal - at) < 0.004) return goal;
-        return goal + (at - goal) * Math.exp(-elapsed / settles);
+        return goal + (at - goal) * Math.exp(-elapsed / settleSeconds);
       };
-      if (seen || look !== null) {
-        sun = approach(sun, current, SUN_SETTLES);
-        sunWasOver = path;
-        focus = approach(
-          focus ?? goal,
-          goal,
-          look !== null && lookingWith !== "keys" ? LENS_FOLLOWS : LENS_SETTLES,
+      if (wellInView || lookingAt !== null) {
+        sunAt = approach(sunAt, current, SUN_SETTLE_SECONDS);
+        pathUnderSun = path;
+        lensAt = approach(
+          lensAt ?? lensGoal,
+          lensGoal,
+          lookingAt !== null && lookingWith !== "keys"
+            ? LENS_FOLLOW_SECONDS
+            : LENS_SETTLE_SECONDS,
         );
       }
-      moving = seen && (sun !== current || focus !== goal);
+      moving = wellInView && (sunAt !== current || lensAt !== lensGoal);
 
-      const lens = layOut(writings.length, width, focus ?? goal);
-      const left = Math.floor(sun);
+      const lens = layOut(writings.length, width, lensAt ?? lensGoal);
+      const left = Math.floor(sunAt);
       const right = Math.min(left + 1, writings.length - 1);
       horizon.draw({
         width,
         overflow,
         day: theme.current === "light",
-        time: reducedMotion ? 0 : now / 1000,
+        seconds: reducedMotion ? 0 : now / 1000,
         lines,
         months,
         lens,
-        sun:
+        sunX:
           lens.across[left] +
-          (lens.across[right] - lens.across[left]) * (sun - left),
-        current,
-        pointed,
+          (lens.across[right] - lens.across[left]) * (sunAt - left),
+        currentIndex: current,
+        pointedIndex: pointed,
       });
       revealed = true;
     };
 
-    let stop = () => {};
-    const visibility = new IntersectionObserver(
-      ([entry]) => {
-        stop();
-        stop = () => {};
-        if (!entry.isIntersecting) return;
-        if (entry.intersectionRatio >= 0.5) seen = true;
+    const stop = whileOnScreen(
+      canvas,
+      ({ intersectionRatio }) => {
+        if (intersectionRatio >= 0.5) wellInView = true;
         // The aurora drifts by less than a pixel in a fifth of a second.
-        stop = onFrame(render, () => (stale || moving ? 0 : 4));
+        return onFrame(render, () => (needsRedraw || moving ? EVERY_FRAME : 4));
       },
       { threshold: [0, 0.5] },
     );
-    visibility.observe(canvas);
     // The labels are drawn, so they don't change by themselves once their
     // font arrives.
-    const relabel = () => (stale = true);
+    const relabel = () => (needsRedraw = true);
     document.fonts.addEventListener("loadingdone", relabel);
 
     return () => {
       stop();
-      visibility.disconnect();
       document.fonts.removeEventListener("loadingdone", relabel);
     };
   });
@@ -336,8 +300,7 @@
         >
       {/if}
     </div>
-    <!-- Its height is kept, so nothing moves as titles come and go. On
-         phones, a title has a line to itself. -->
+    <!-- Its height is kept, so nothing moves as titles come and go. -->
     <div
       class="mt-1.5 flex h-8 justify-center text-[0.95rem] leading-6 text-ink-muted tabular-nums max-[540px]:h-14"
       aria-live={lookingWith === "keys" ? "polite" : "off"}

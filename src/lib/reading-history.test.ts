@@ -3,14 +3,21 @@ import { ReadingHistory } from "./reading-history";
 
 const KEY = "reading-history";
 
-const fakeStorage = (saved?: string) => {
-  const values = new Map(saved === undefined ? [] : [[KEY, saved]]);
-  return {
-    values,
-    getItem: (key: string) => values.get(key) ?? null,
-    setItem: (key: string, value: string) => void values.set(key, value),
-  };
-};
+class FakeStorage {
+  readonly values = new Map<string, string>();
+
+  constructor(saved?: string) {
+    if (saved !== undefined) this.values.set(KEY, saved);
+  }
+
+  getItem(key: string) {
+    return this.values.get(key) ?? null;
+  }
+
+  setItem(key: string, value: string) {
+    this.values.set(key, value);
+  }
+}
 
 let page: EventTarget;
 
@@ -24,19 +31,18 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const open = (storage: ReturnType<typeof fakeStorage>) => {
+const open = (storage: FakeStorage) => {
   const history = new ReadingHistory(() => storage);
   history.start();
   return history;
 };
 
-/** What the browser tells a tab when another one changes the storage. */
-const changedElsewhere = (key: string | null) =>
+const changeInAnotherTab = (key: string | null) =>
   page.dispatchEvent(Object.assign(new Event("storage"), { key }));
 
 describe("ReadingHistory", () => {
   it("goes from unread to viewed to read", () => {
-    const history = open(fakeStorage());
+    const history = open(new FakeStorage());
     expect(history.status("/monads")).toBe("unread");
     history.view("/monads");
     expect(history.status("/monads")).toBe("viewed");
@@ -48,7 +54,7 @@ describe("ReadingHistory", () => {
   it("stays read, from when it was first read", () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date(2026, 11, 12));
-    const history = open(fakeStorage());
+    const history = open(new FakeStorage());
     history.finish("/monads");
     vi.setSystemTime(new Date(2026, 11, 27));
     history.view("/monads");
@@ -59,7 +65,7 @@ describe("ReadingHistory", () => {
   });
 
   it("remembers across visits and adds up the time spent", () => {
-    const storage = fakeStorage();
+    const storage = new FakeStorage();
     open(storage).addTime("/monads", 40);
     const later = open(storage);
     expect(later.status("/monads")).toBe("viewed");
@@ -68,7 +74,7 @@ describe("ReadingHistory", () => {
   });
 
   it("is empty until it's started", () => {
-    const storage = fakeStorage();
+    const storage = new FakeStorage();
     open(storage).finish("/monads");
     const history = new ReadingHistory(() => storage);
     expect(history.status("/monads")).toBe("unread");
@@ -77,7 +83,7 @@ describe("ReadingHistory", () => {
   });
 
   it("keeps what other tabs saved in the meantime", () => {
-    const storage = fakeStorage();
+    const storage = new FakeStorage();
     const [a, b] = [open(storage), open(storage)];
     a.finish("/monads");
     b.view("/root");
@@ -87,27 +93,27 @@ describe("ReadingHistory", () => {
   });
 
   it("follows other tabs until it's stopped", () => {
-    const storage = fakeStorage();
+    const storage = new FakeStorage();
     const history = new ReadingHistory(() => storage);
     const stop = history.start();
     open(storage).finish("/monads");
-    changedElsewhere("theme");
+    changeInAnotherTab("theme");
     expect(history.status("/monads")).toBe("unread");
-    changedElsewhere(KEY);
+    changeInAnotherTab(KEY);
     expect(history.status("/monads")).toBe("read");
     storage.values.clear();
-    changedElsewhere(null);
+    changeInAnotherTab(null);
     expect(history.status("/monads")).toBe("unread");
     stop();
     open(storage).finish("/monads");
-    changedElsewhere(KEY);
+    changeInAnotherTab(KEY);
     expect(history.status("/monads")).toBe("unread");
   });
 
   it.each(["not json", "null", "[1]", '"text"', '{"/monads":{"seconds":"9"}}'])(
     "ignores %s in storage",
     (saved) => {
-      const history = open(fakeStorage(saved));
+      const history = open(new FakeStorage(saved));
       expect(history.status("/monads")).toBe("unread");
       history.view("/monads");
       expect(history.status("/monads")).toBe("viewed");
@@ -116,7 +122,7 @@ describe("ReadingHistory", () => {
 
   it("keeps the valid visits beside invalid ones", () => {
     const history = open(
-      fakeStorage('{"/a":null,"/b":{"seconds":5},"/c":{"seconds":1,"readAt":"x"}}'),
+      new FakeStorage('{"/a":null,"/b":{"seconds":5},"/c":{"seconds":1,"readAt":"x"}}'),
     );
     expect(["/a", "/b", "/c"].map((path) => history.status(path))).toEqual([
       "unread",
@@ -126,7 +132,7 @@ describe("ReadingHistory", () => {
   });
 
   it("still works for this visit when saving or storage is blocked", () => {
-    const full = fakeStorage();
+    const full = new FakeStorage();
     full.setItem = () => {
       throw new Error("Full");
     };

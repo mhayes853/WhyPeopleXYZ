@@ -1,9 +1,3 @@
-<!--
-  @component
-  A titled list on the home page. On wide screens the title and description sit
-  in a left column beside the list. At night a soft, dark backing sits behind
-  the whole list, so it stays readable where it passes over the planet.
--->
 <script lang="ts">
   import type { Snippet } from "svelte";
 
@@ -48,20 +42,9 @@
 </section>
 
 <style>
-  /* Darkens whatever the scene puts behind the list (most of all the
-     planet's pale bands) enough for the muted text to read: even at this
-     light a wash, the brightest band behind a subtitle stays at about 5:1.
-     It fades in and out on a long eased curve that overlaps the next
-     list's, so the lists sit in one soft wash rather than in separate dark
-     bands.
-
-     Sideways it reaches across the layout's gutter (its padding, plus the
-     margin once the column is centered) and no further, since anything
-     wider lets Safari scroll the page sideways. Where the gutter is narrow
-     that's the screen's edge, and it runs edge to edge there, since fading
-     its sides would only leave bright strips of planet down both edges.
-     Where it's wide, it eases off across the gutter, so the planet beside
-     the column shows bright. */
+  /* Just enough for the muted text to read over the planet's brightest band.
+     It stops at the gutter's edge, since anything wider lets Safari scroll the
+     page sideways. */
   .backing {
     --gutter: calc(1.5rem + max(0px, (100vw - 64rem) / 2));
     --bleed: var(--gutter);
@@ -77,7 +60,7 @@
   @media (min-width: 1280px) {
     .backing {
       /* Short of the edge, so a scrollbar counted in 100vw can't push it
-         past the page. It's clear there anyway. */
+         past the page. */
       --bleed: calc(var(--gutter) - 1rem);
     }
   }
@@ -106,6 +89,8 @@
     );
   }
 
+  /* Fading the sides of a narrow gutter would only leave bright strips of
+     planet down both edges. */
   @media (min-width: 1280px) {
     .backing::before {
       mask-image:
@@ -143,21 +128,19 @@
     }
   }
 
-  /* On phones the last list's fade stops at the page's bottom padding,
-     since reaching past it would make the page scroll on into empty
-     space. */
+  /* Reaching past the page's bottom padding would make the page scroll on
+     into empty space. */
   @media (max-width: 720px) {
     .backing:last-child::before {
       bottom: -5rem;
     }
   }
 
-  /* The daytime sky is pale, and dark ink already reads on it. */
+  /* Dark ink already reads on the pale daytime sky. */
   :global([data-theme="light"]) .backing::before {
     display: none;
   }
 
-  /* A small, flat silhouette of the crystal in the site header. */
   .crystal {
     width: 0.6875rem;
     height: 1.0625rem;

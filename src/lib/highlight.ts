@@ -41,10 +41,6 @@ for (const [name, language] of Object.entries(LANGUAGES)) {
 hljs.registerAliases(["json5"], { languageName: "json" });
 hljs.registerAliases(["x86"], { languageName: "x86asm" });
 
-/**
- * Highlights a snippet of code to HTML. When no language is given (or the
- * language isn't registered), the language is detected automatically.
- */
 export const highlight = (code: string, language?: string) => {
   if (language && hljs.getLanguage(language)) {
     return hljs.highlight(code, { language, ignoreIllegals: true }).value;
