@@ -14,7 +14,7 @@ import {
   paintGlow,
   sizeFor,
   SpriteSheet,
-  type Sprite,
+  type SpriteBatch,
   type SpriteRenderer,
 } from "./sprites.ts";
 
@@ -182,119 +182,137 @@ const paintLights = () => {
   };
 };
 
-export const createStars = (renderer: SpriteRenderer) => {
-  const lights = paintLights();
-  const sheet = renderer.load();
-  sheet.upload(lights.canvas);
-  const batch = sheet.batch(MOST_STARS);
+/** The stars, motes and shooting stars, and where they've drifted to. */
+export class Stars {
+  #lights = paintLights();
+  #batch: SpriteBatch;
+  #stars = Array.from({ length: MOST_STARS }, createStar);
+  #motes: Mote[] = [];
+  #meteors: Drifter[] = [];
+  // Seconds until the next shooting star.
+  #nextMeteor = 4 + Math.random() * 6;
+  #elapsed = 0;
+  #width = 0;
+  #height = 0;
+  #density = 1;
 
-  const stars = Array.from({ length: MOST_STARS }, createStar);
-  let motes: Mote[] = [];
-  let meteors: Drifter[] = [];
-  let nextMeteor = 4 + Math.random() * 6;
-  let elapsed = 0;
-  let width = 0;
-  let height = 0;
-  let density = 1;
+  constructor(renderer: SpriteRenderer) {
+    const sheet = renderer.load();
+    sheet.upload(this.#lights.canvas);
+    this.#batch = sheet.batch(MOST_STARS);
+  }
 
-  return {
-    /** Whether a shooting star is crossing. */
-    get shooting() {
-      return meteors.length > 0;
-    },
-    resize: (newWidth: number, newHeight: number) => {
-      width = newWidth;
-      height = newHeight;
-    },
-    /** Sets how thick the stars are, up to 1, and how many motes there are. */
-    fill: (stars: number, moteCount: number) => {
-      density = stars;
-      while (motes.length < moteCount) {
-        const mote = createMote(width, height);
-        // They've been drifting for a while already.
-        mote.age = Math.random() * mote.life;
-        motes.push(mote);
-      }
-      motes.length = moteCount;
-    },
-    /** Moves everything along. */
-    pass: (seconds: number) => {
-      elapsed += seconds;
-      for (const mote of motes) drift(mote, seconds);
-      motes = motes.map((mote) =>
-        mote.age < mote.life ? mote : createMote(width, height),
+  /** Whether a shooting star is crossing. */
+  get shooting(): boolean {
+    return this.#meteors.length > 0;
+  }
+
+  resize(width: number, height: number) {
+    this.#width = width;
+    this.#height = height;
+  }
+
+  /** Sets how thick the stars are, up to 1, and how many motes there are. */
+  fill(density: number, moteCount: number) {
+    this.#density = density;
+    while (this.#motes.length < moteCount) {
+      const mote = createMote(this.#width, this.#height);
+      // They've been drifting for a while already.
+      mote.age = Math.random() * mote.life;
+      this.#motes.push(mote);
+    }
+    this.#motes.length = moteCount;
+  }
+
+  /** Moves everything along. */
+  pass(seconds: number) {
+    this.#elapsed += seconds;
+    for (const mote of this.#motes) drift(mote, seconds);
+    this.#motes = this.#motes.map((mote) =>
+      mote.age < mote.life ? mote : createMote(this.#width, this.#height),
+    );
+    this.#nextMeteor -= seconds;
+    if (this.#nextMeteor <= 0) {
+      this.#meteors.push(createMeteor(this.#width, this.#height));
+      this.#nextMeteor = 7 + Math.random() * 10;
+    }
+    for (const meteor of this.#meteors) drift(meteor, seconds);
+    this.#meteors = this.#meteors.filter(({ age, life }) => age < life);
+  }
+
+  /** Draws the sky as it looks from `scroll` down the page. */
+  draw(scroll: number, scale: number) {
+    this.#batch.clear();
+    this.#addMeteors();
+    this.#addMotes(scale);
+    this.#addStars(scroll, scale);
+    this.#batch.draw({ blend: "under" });
+  }
+
+  #addMeteors() {
+    for (const { x, y, vx, vy, age, life } of this.#meteors) {
+      const speed = Math.hypot(vx, vy);
+      const turn = [-vx / speed, -vy / speed] as const;
+      this.#batch.add(
+        this.#lights.trail,
+        x + (turn[0] * METEOR_LENGTH) / 2,
+        y + (turn[1] * METEOR_LENGTH) / 2,
+        METEOR_LENGTH,
+        METEOR_WIDTH,
+        Math.sin((Math.PI * age) / life),
+        { turn },
       );
-      nextMeteor -= seconds;
-      if (nextMeteor <= 0) {
-        meteors.push(createMeteor(width, height));
-        nextMeteor = 7 + Math.random() * 10;
-      }
-      for (const meteor of meteors) drift(meteor, seconds);
-      meteors = meteors.filter(({ age, life }) => age < life);
-    },
-    /** Draws the sky as it looks from `scroll` down the page. */
-    draw: (scroll: number, scale: number) => {
-      batch.clear();
-      const glow = (
-        sprite: Sprite,
-        x: number,
-        y: number,
-        size: number,
-        alpha: number,
-      ) => batch.add(sizeFor(sprite, size * scale), x, y, size, size, alpha);
+    }
+  }
 
-      for (const { x, y, vx, vy, age, life } of meteors) {
-        const speed = Math.hypot(vx, vy);
-        const turn = [-vx / speed, -vy / speed] as const;
-        batch.add(
-          lights.trail,
-          x + (turn[0] * METEOR_LENGTH) / 2,
-          y + (turn[1] * METEOR_LENGTH) / 2,
-          METEOR_LENGTH,
-          METEOR_WIDTH,
-          Math.sin((Math.PI * age) / life),
-          { turn },
-        );
-      }
-
-      for (const { x, y, radius, color, phase, age, life } of motes) {
-        const fade = Math.sin(Math.PI * clamp(age / life));
-        glow(
-          lights.motes[color],
-          x + Math.sin(elapsed * 0.4 + phase) * 14,
-          y,
-          radius * 2,
-          fade * (0.35 + 0.2 * Math.sin(elapsed * 1.3 + phase)),
-        );
-      }
-
-      const count = Math.round(
-        Math.min(MOST_STARS, (width * height) / 2600) * density,
+  #addMotes(scale: number) {
+    const elapsed = this.#elapsed;
+    for (const { x, y, radius, color, phase, age, life } of this.#motes) {
+      const fade = Math.sin(Math.PI * clamp(age / life));
+      const size = radius * 2;
+      this.#batch.add(
+        sizeFor(this.#lights.motes[color], size * scale),
+        x + Math.sin(elapsed * 0.4 + phase) * 14,
+        y,
+        size,
+        size,
+        fade * (0.35 + 0.2 * Math.sin(elapsed * 1.3 + phase)),
       );
-      for (let i = 0; i < count; i++) {
-        const { layer, radius, color, twinkleSpeed, phase, bright, ...star } =
-          stars[i];
-        const x = wrap(star.x * width - elapsed * layer.drift, width);
-        const y = wrap(star.y * height - scroll * layer.parallax, height);
-        const alpha =
-          star.alpha *
-          (twinkleSpeed
-            ? 0.55 + 0.45 * Math.sin(elapsed * twinkleSpeed + phase)
-            : 1);
-        const look = { color: STAR_TINTS[color] };
-        if (bright) {
-          glow(lights.stars[color], x, y, radius * 14, alpha);
-          // Faint diffraction spikes.
-          const spike = radius * 18;
-          batch.add(lights.dot, x, y, spike, 0.6, alpha * 0.45, look);
-          batch.add(lights.dot, x, y, 0.6, spike, alpha * 0.45, look);
-        } else if (radius > 0.7) {
-          glow(lights.stars[color], x, y, radius * 7, alpha);
-        } else {
-          batch.add(lights.dot, x, y, radius * 2, radius * 2, alpha, look);
-        }
+    }
+  }
+
+  #addStars(scroll: number, scale: number) {
+    const batch = this.#batch;
+    const elapsed = this.#elapsed;
+    const width = this.#width;
+    const height = this.#height;
+    const { stars: glows, dot } = this.#lights;
+    const count = Math.round(
+      Math.min(MOST_STARS, (width * height) / 2600) * this.#density,
+    );
+    for (let i = 0; i < count; i++) {
+      const { layer, radius, color, twinkleSpeed, phase, bright, ...star } =
+        this.#stars[i];
+      const x = wrap(star.x * width - elapsed * layer.drift, width);
+      const y = wrap(star.y * height - scroll * layer.parallax, height);
+      const alpha =
+        star.alpha *
+        (twinkleSpeed
+          ? 0.55 + 0.45 * Math.sin(elapsed * twinkleSpeed + phase)
+          : 1);
+      const look = { color: STAR_TINTS[color] };
+      if (!bright && radius <= 0.7) {
+        batch.add(dot, x, y, radius * 2, radius * 2, alpha, look);
+        continue;
       }
-      batch.draw({ blend: "under" });
-    },
-  };
-};
+      const size = radius * (bright ? 14 : 7);
+      batch.add(sizeFor(glows[color], size * scale), x, y, size, size, alpha);
+      if (bright) {
+        // Faint diffraction spikes.
+        const spike = radius * 18;
+        batch.add(dot, x, y, spike, 0.6, alpha * 0.45, look);
+        batch.add(dot, x, y, 0.6, spike, alpha * 0.45, look);
+      }
+    }
+  }
+}

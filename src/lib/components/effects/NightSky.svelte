@@ -40,16 +40,11 @@
     besideArticle,
     type PlanetPlace,
   } from "./planet-place.ts";
-  import {
-    beltSprites,
-    createPlanet,
-    PLANET_SHADERS,
-    type Planet,
-  } from "./planet.ts";
+  import { beltSprites, Planet, PLANET_SHADERS } from "./planet.ts";
   import { holdUntil } from "./settle.ts";
   import { SPRITE_SHADER, SpriteRenderer } from "./sprites.ts";
   import { PreparedStage, type Pass, type Shader } from "./stage.ts";
-  import { createStars } from "./stars.ts";
+  import { Stars } from "./stars.ts";
   import { alone, enqueue } from "./startup.ts";
   import { bakeNoise, TILED_NOISE } from "./tiled-noise.ts";
   import LAYER from "./shaders/layer.frag.glsl?raw";
@@ -126,7 +121,7 @@
     let nebula: Pass;
     let layer: Shader;
     let renderer: SpriteRenderer;
-    let stars: ReturnType<typeof createStars>;
+    let stars: Stars;
     let planet: Planet | undefined;
 
     let width = 0;
@@ -276,7 +271,7 @@
       layer = stage.shader(LAYER);
       layer.set({ uLayer: nebula.texture });
       renderer = new SpriteRenderer(stage);
-      stars = createStars(renderer);
+      stars = new Stars(renderer);
     });
 
     let stop: (() => void) | undefined;
@@ -301,7 +296,7 @@
     const setUpPlanet = async () => {
       const belt = beltSprites();
       const create = alone(() => {
-        planet = createPlanet(prepared.stage, renderer, belt, PLANET_SHARPNESS);
+        planet = new Planet(prepared.stage, renderer, belt, PLANET_SHARPNESS);
         if (reducedMotion) fade(0);
         measure();
       });

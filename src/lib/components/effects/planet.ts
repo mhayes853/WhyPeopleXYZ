@@ -8,8 +8,14 @@
 import { clamp } from "#lib/math.ts";
 import { random } from "./random.ts";
 import { RockSprites, type Lighting } from "./rocks.ts";
-import { sizeFor, SpriteSheet, type SpriteRenderer } from "./sprites.ts";
-import type { Box, Stage, Values } from "./stage.ts";
+import {
+  sizeFor,
+  SpriteSheet,
+  type Sprite,
+  type SpriteBatch,
+  type SpriteRenderer,
+} from "./sprites.ts";
+import type { Box, Pass, Shader, Stage, Values } from "./stage.ts";
 import LAYER from "./shaders/layer.frag.glsl?raw";
 import PLANET_DIM from "./shaders/planet-dim.frag.glsl?raw";
 import PLANET_FRAGMENT from "./shaders/planet.frag.glsl?raw";
@@ -46,7 +52,7 @@ const SURFACE_WIDTH = 2048;
 export { PLANET_COLOR, SURFACE_FRAGMENT };
 
 const PLANET_SHADER = PLANET_COLOR + PLANET_FRAGMENT;
-/** The shaders `createPlanet` uses, to prepare ahead. */
+/** The shaders `Planet` uses, to prepare ahead. */
 export const PLANET_SHADERS = [PLANET_SHADER, SURFACE_FRAGMENT, PLANET_DIM];
 
 /** Bakes the planet's surface, for a shader with planet-color.glsl in it. */
@@ -197,111 +203,138 @@ const orbit = (rock: Rock, planet: PlanetGeometry, seconds: number) => {
   rock.shadow = inPlanetShadow(vx, vy, vz);
 };
 
-export type Planet = {
+/**
+ * The planet and its belt, on a stage. The planet's face takes much longer
+ * to draw than the rest of the sky, so it's kept in a texture, at up to
+ * `sharpness` pixels per CSS pixel.
+ */
+export class Planet {
+  #gl: WebGLRenderingContext;
+  #sharpness: number;
+  #sprites: readonly Sprite[];
+  #face: Pass;
+  #layer: Shader;
+  #dim: Shader;
+  // The rocks on this side of the planet, and on the other.
+  #near: SpriteBatch;
+  #far: SpriteBatch;
+
+  #geometry: PlanetGeometry = { x: 0, y: 0, radius: 1 };
+  // Canvas pixels to each CSS pixel.
+  #scale = 1;
+  #box: Box = { x: 0, y: 0, width: 0, height: 0 };
+  // Kept sorted near to far. The rocks move so little between frames that
+  // re-sorting the nearly sorted list is quick.
+  #rocks: Rock[] = [];
+  #scatteredFor = 0;
+
+  /** `belt` has to be painted already. */
+  constructor(
+    stage: Stage,
+    renderer: SpriteRenderer,
+    belt: RockSprites,
+    sharpness: number,
+  ) {
+    this.#gl = stage.gl;
+    this.#sharpness = sharpness;
+    this.#sprites = belt.sprites;
+    this.#face = stage.pass(PLANET_SHADER);
+    this.#face.set({
+      ...bakePlanetSurface(stage),
+      uLight: LIGHT,
+      uBeltRadii: [BELT_INNER, BELT_OUTER],
+    });
+    this.#layer = stage.shader(LAYER);
+    this.#layer.set({ uLayer: this.#face.texture, uOpacity: 1 });
+    this.#dim = stage.shader(PLANET_DIM);
+    const sheet = renderer.load();
+    sheet.upload(belt.sheet.canvas);
+    this.#near = sheet.batch(500);
+    this.#far = sheet.batch(500);
+  }
+
   /** Places it on a canvas that's `width` x `height` CSS pixels. */
-  place: (planet: PlanetGeometry, width: number, height: number) => void;
+  place(planet: PlanetGeometry, width: number, height: number) {
+    const scale = this.#gl.drawingBufferWidth / width;
+    this.#geometry = planet;
+    this.#scale = scale;
+    if (this.#scatteredFor !== width) this.#rocks = scatterRocks(width);
+    this.#scatteredFor = width;
+    const { x, y, radius } = planet;
+    const left = Math.floor(clamp(x - REACH.x * radius, 0, width) * scale);
+    const right = Math.ceil(clamp(x + REACH.x * radius, 0, width) * scale);
+    const top = Math.floor(clamp(y - REACH.y * radius, 0, height) * scale);
+    const bottom = Math.ceil(clamp(y + REACH.y * radius, 0, height) * scale);
+    this.#box = { x: left, y: top, width: right - left, height: bottom - top };
+  }
+
   /** Turns it and its belt to where they are at `seconds`. */
-  turn: (seconds: number) => void;
+  turn(seconds: number) {
+    if (!this.#visible) return;
+    this.#drawFace(seconds);
+    this.#moveRocks(seconds);
+  }
+
   /**
    * Draws them under what's on the canvas. Dimmed by `shade` before what's
    * behind them is drawn.
    */
-  draw: (shade: Values) => void;
-};
+  draw(shade: Values) {
+    if (!this.#visible) return;
+    // From front to back, so the planet hides the rocks behind it.
+    this.#near.draw({ blend: "under" });
+    this.#layer.draw({ blend: "under", box: this.#box });
+    this.#far.draw({ blend: "under" });
+    this.#dim.set({ ...shade, uScale: this.#scale });
+    this.#dim.draw({ blend: "multiply" });
+  }
 
-/**
- * Sets up the planet and its belt on a stage whose canvas has `scale` pixels
- * per CSS pixel. The planet's face takes much longer to draw than the rest
- * of the sky, so it's kept in a texture, at up to `sharpness` pixels per CSS
- * pixel.
- */
-export const createPlanet = (
-  stage: Stage,
-  renderer: SpriteRenderer,
-  belt: RockSprites,
-  sharpness: number,
-): Planet => {
-  const face = stage.pass(PLANET_SHADER);
-  face.set({
-    ...bakePlanetSurface(stage),
-    uLight: LIGHT,
-    uBeltRadii: [BELT_INNER, BELT_OUTER],
-  });
-  const layer = stage.shader(LAYER);
-  layer.set({ uLayer: face.texture, uOpacity: 1 });
-  const dim = stage.shader(PLANET_DIM);
-  const sheet = renderer.load();
-  sheet.upload(belt.sheet.canvas);
-  // The rocks on this side of the planet, and on the other.
-  const near = sheet.batch(500);
-  const far = sheet.batch(500);
+  get #visible() {
+    return this.#box.width > 0 && this.#box.height > 0;
+  }
 
-  let geometry: PlanetGeometry = { x: 0, y: 0, radius: 1 };
-  let scale = 1;
-  let box: Box = { x: 0, y: 0, width: 0, height: 0 };
-  // Kept sorted near to far. The rocks move so little between frames that
-  // re-sorting the nearly sorted list is quick.
-  let rocks: Rock[] = [];
-  let scatteredFor = 0;
+  #drawFace(seconds: number) {
+    const { x, y, radius } = this.#geometry;
+    const box = this.#box;
+    const scale = this.#scale;
+    const faceScale = Math.min(scale, this.#sharpness);
+    this.#face.render(
+      (box.width / scale) * faceScale,
+      (box.height / scale) * faceScale,
+      {
+        uScale: faceScale,
+        uCenter: [x - box.x / scale, y - box.y / scale],
+        uRadius: radius,
+        uTime: seconds,
+      },
+    );
+  }
 
-  return {
-    place: (planet, width, height) => {
-      geometry = planet;
-      scale = stage.gl.drawingBufferWidth / width;
-      if (scatteredFor !== width) rocks = scatterRocks(width);
-      scatteredFor = width;
-      const { x, y, radius } = planet;
-      const left = Math.floor(clamp(x - REACH.x * radius, 0, width) * scale);
-      const right = Math.ceil(clamp(x + REACH.x * radius, 0, width) * scale);
-      const top = Math.floor(clamp(y - REACH.y * radius, 0, height) * scale);
-      const bottom = Math.ceil(clamp(y + REACH.y * radius, 0, height) * scale);
-      box = { x: left, y: top, width: right - left, height: bottom - top };
-    },
-    turn: (seconds) => {
-      if (box.width === 0 || box.height === 0) return;
-      const faceScale = Math.min(scale, sharpness);
-      face.render(
-        (box.width / scale) * faceScale,
-        (box.height / scale) * faceScale,
-        {
-          uScale: faceScale,
-          uCenter: [geometry.x - box.x / scale, geometry.y - box.y / scale],
-          uRadius: geometry.radius,
-          uTime: seconds,
-        },
-      );
-
-      for (const rock of rocks) orbit(rock, geometry, seconds);
-      // Insertion sort, near to far.
-      for (let i = 1; i < rocks.length; i++) {
-        const rock = rocks[i];
-        let j = i - 1;
-        while (j >= 0 && rocks[j].z < rock.z) {
-          rocks[j + 1] = rocks[j];
-          j--;
-        }
-        rocks[j + 1] = rock;
+  #moveRocks(seconds: number) {
+    const rocks = this.#rocks;
+    const planet = this.#geometry;
+    for (const rock of rocks) orbit(rock, planet, seconds);
+    // Insertion sort, near to far.
+    for (let i = 1; i < rocks.length; i++) {
+      const rock = rocks[i];
+      let j = i - 1;
+      while (j >= 0 && rocks[j].z < rock.z) {
+        rocks[j + 1] = rocks[j];
+        j--;
       }
-      near.clear();
-      far.clear();
-      for (const { x, y, z, size, sprite, shadow } of rocks) {
-        const perspective = FOCAL / (FOCAL - z);
-        const width = size * perspective * (geometry.radius / 480) * 2;
-        // Far rocks are fainter; ones in the planet's shadow nearly vanish.
-        const alpha =
-          (0.43 + 0.44 * Math.min(1, (z + 2.75) / 4.5)) * (shadow ? 0.12 : 1);
-        const cell = sizeFor(belt.sprites[sprite], width * scale);
-        (z < 0 ? far : near).add(cell, x, y, width, width, alpha);
-      }
-    },
-    draw: (shade) => {
-      if (box.width === 0 || box.height === 0) return;
-      // From front to back, so the planet hides the rocks behind it.
-      near.draw({ blend: "under" });
-      layer.draw({ blend: "under", box });
-      far.draw({ blend: "under" });
-      dim.set({ ...shade, uScale: scale });
-      dim.draw({ blend: "multiply" });
-    },
-  };
-};
+      rocks[j + 1] = rock;
+    }
+    this.#near.clear();
+    this.#far.clear();
+    for (const { x, y, z, size, sprite, shadow } of rocks) {
+      const perspective = FOCAL / (FOCAL - z);
+      const width = size * perspective * (planet.radius / 480) * 2;
+      // Far rocks are fainter; ones in the planet's shadow nearly vanish.
+      const alpha =
+        (0.43 + 0.44 * Math.min(1, (z + 2.75) / 4.5)) * (shadow ? 0.12 : 1);
+      const cell = sizeFor(this.#sprites[sprite], width * this.#scale);
+      const batch = z < 0 ? this.#far : this.#near;
+      batch.add(cell, x, y, width, width, alpha);
+    }
+  }
+}
