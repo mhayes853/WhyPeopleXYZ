@@ -22,6 +22,8 @@
   import { afterNavigate } from "$app/navigation";
   import { tick } from "svelte";
   import { on } from "svelte/events";
+  import { clamp } from "#lib/math.ts";
+  import { prefersReducedMotion } from "#lib/motion.ts";
 
   type Point = { x: number; y: number };
 
@@ -60,7 +62,7 @@
   // takes up when fitted.
   let density = $state(1);
 
-  const maxScale = $derived(Math.max(4, Math.min(12, density * 2)));
+  const maxScale = $derived(clamp(density * 2, 4, 12));
   // The size shown, against the image's own size.
   const percent = $derived(Math.round((scale / density) * 100));
   const zoomed = $derived(scale > 1.01);
@@ -107,7 +109,7 @@
   const close = () => {
     if (!dialog.open || closing) return;
     closing = true;
-    const instant = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const instant = prefersReducedMotion();
     closeTimer = setTimeout(() => dialog.close(), instant ? 0 : CLOSE_DURATION);
   };
 
@@ -134,9 +136,6 @@
   };
 
   // ---- The view ----
-
-  const clamp = (value: number, min: number, max: number) =>
-    Math.min(max, Math.max(min, value));
 
   /** How far the image can move each way at `s` before an edge comes in. */
   const bounds = (s: number) => ({

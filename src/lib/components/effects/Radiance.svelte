@@ -10,6 +10,7 @@
   import { createFullscreenShader } from "./gl.ts";
   import { settled } from "./settle.ts";
   import FRAGMENT from "./shaders/radiance.frag.glsl?raw";
+  import { clamp, smooth } from "#lib/math.ts";
 
   const BURST = 900;
   const FADE = 1000;
@@ -21,8 +22,6 @@
   let burning = $state(false);
   let opacity = $state(0);
 
-  const smooth = (t: number) => t * t * (3 - 2 * t);
-
   // Drive both halves from displayed frames. If shader setup stalls the
   // GPU, advance by at most 40 ms when frames resume.
   const animate = (duration: number, draw: (t: number) => void, speed = () => 1) =>
@@ -30,7 +29,7 @@
       let last = performance.now();
       let elapsed = 0;
       const stop = onFrame((now) => {
-        elapsed += Math.max(0, Math.min(40, now - last)) * speed();
+        elapsed += clamp(now - last, 0, 40) * speed();
         last = now;
         const t = Math.min(1, elapsed / duration);
         draw(t);
@@ -85,7 +84,7 @@
       FADE,
       (t) => (opacity = 1 - smooth(t)),
       () => {
-        const ramp = Math.max(0, Math.min(1, (performance.now() - readyAt) / 180));
+        const ramp = clamp((performance.now() - readyAt) / 180);
         return 0.45 + 0.55 * smooth(ramp);
       },
     );

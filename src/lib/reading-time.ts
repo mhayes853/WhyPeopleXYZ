@@ -1,3 +1,5 @@
+import { clamp } from "#lib/math.ts";
+
 const WORDS_PER_MINUTE = 200;
 
 export const countWords = (text: string) =>
@@ -87,4 +89,4 @@ export const shareRead = (
   { start, end }: ReadingSection,
   progress: number,
 ): number =>
-  Math.max(0, Math.min(1, (progress - start) / (end - start || 1)));
+  clamp((progress - start) / (end - start || 1));

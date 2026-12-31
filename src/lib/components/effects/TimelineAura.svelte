@@ -38,6 +38,8 @@
   import NOISE from "./shaders/tiled-noise.frag.glsl?raw";
   import FRAGMENT from "./shaders/timeline-aura.frag.glsl?raw";
   import { alone, enqueue, hurry } from "./startup.ts";
+  import { clamp, smooth } from "#lib/math.ts";
+  import { prefersReducedMotion } from "#lib/motion.ts";
 
   // The smoke is soft, so it's drawn at half the CSS resolution.
   const SCALE = 0.5;
@@ -98,7 +100,7 @@
 
   onMount(() => {
     const track = canvas.parentElement!;
-    const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const reducedMotion = prefersReducedMotion();
     let shader: FullscreenShader | null = null;
     let rowsTexture: WebGLTexture | null = null;
 
@@ -195,7 +197,7 @@
       centered = scrolled - (height - innerHeight) / 2;
       // Past the track's ends there's no smoke, and past the page's end a
       // canvas would make it scroll on.
-      top = Math.max(-200, Math.min(centered, trackHeight + 100 - height));
+      top = clamp(centered, -200, trackHeight + 100 - height);
       canvas.style.transform = `translateY(${top}px)`;
       if (!shader) return;
 
@@ -206,7 +208,7 @@
       const texels = new Uint8Array(rows * 8);
       const toRow = (y: number) => ((y - top) / height) * rows;
       const byte = (fraction: number) =>
-        Math.round(Math.max(0, Math.min(fraction, 1)) * 255);
+        Math.round(clamp(fraction) * 255);
       for (const box of writing) {
         const first = Math.max(0, Math.floor(toRow(box.top - box.above)));
         const last = Math.min(rows, Math.ceil(toRow(box.bottom + box.below)));
@@ -220,7 +222,7 @@
           const dim = Math.max(0, 1 - past);
           texels[row * 8] = byte((box.left - left) / width);
           texels[row * 8 + 1] = byte((box.right - left) / width);
-          texels[row * 8 + 2] = byte(dim * dim * (3 - 2 * dim));
+          texels[row * 8 + 2] = byte(smooth(dim));
         }
       }
       for (const dot of dots) {
@@ -249,7 +251,7 @@
       if (!shader) return;
 
       const remaining = scrollEnd - scrollY;
-      const sunk = Math.max(0, Math.min(1 - remaining / LINE_SINKS_OVER, 1));
+      const sunk = clamp(1 - remaining / LINE_SINKS_OVER);
       const line =
         scrolled + innerHeight * (LINE + (LINE_END - LINE) * sunk);
       const { gl, uniform, draw } = shader;

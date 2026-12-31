@@ -11,6 +11,7 @@
 -->
 <script lang="ts">
   import { theme, toggleTheme, type Theme } from "#lib/theme.svelte.ts";
+  import { prefersReducedMotion } from "#lib/motion.ts";
 
   // How long the knob takes to cross; matches `--slide` below.
   const SLIDE = 450;
@@ -22,7 +23,7 @@
     if (heading || theme.current === undefined) return;
     heading = theme.current === "dark" ? "light" : "dark";
     try {
-      if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      if (!prefersReducedMotion()) {
         await new Promise((done) => setTimeout(done, SLIDE));
       }
       await toggleTheme();

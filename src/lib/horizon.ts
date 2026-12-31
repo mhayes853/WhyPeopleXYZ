@@ -5,6 +5,8 @@
  * spot. All distances are in CSS pixels.
  */
 
+import { clamp } from "#lib/math.ts";
+
 // How much wider the space around a line gets in the middle of the lens,
 // and how many lines the lens reaches to either side.
 const STRENGTH = 6;
@@ -60,7 +62,7 @@ export const focusAt = (count: number, width: number, x: number): number => {
     for (let i = 0; i < count; i++) {
       const space = spaceFor(nearness(i, focus));
       total += space;
-      before += space * Math.max(0, Math.min(focus - i, 1));
+      before += space * clamp(focus - i);
     }
     return before / total;
   };

@@ -7,6 +7,8 @@
  * takes it from there.
  */
 
+import { prefersReducedMotion } from "#lib/motion.ts";
+
 export type Theme = "light" | "dark";
 
 const KEY = "theme";
@@ -81,7 +83,7 @@ export const toggleTheme = async () => {
   } catch {
     // Not remembered, but it still switches.
   }
-  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const still = prefersReducedMotion();
   if (!passage || still) {
     apply(next);
     return;

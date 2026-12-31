@@ -15,6 +15,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { onFrame } from "./frame-clock.ts";
+  import { prefersReducedMotion } from "#lib/motion.ts";
 
   let {
     density = 1,
@@ -111,9 +112,7 @@
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
 
-    const reducedMotion = window.matchMedia(
-      "(prefers-reduced-motion: reduce)",
-    ).matches;
+    const reducedMotion = prefersReducedMotion();
 
     let width = 0;
     let height = 0;

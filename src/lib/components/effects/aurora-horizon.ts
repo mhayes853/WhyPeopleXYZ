@@ -18,6 +18,7 @@ import {
 } from "#lib/horizon.ts";
 import { fit } from "./gl.ts";
 import { random, valueNoise } from "./rocks.ts";
+import { clamp, mix, smoothstep } from "#lib/math.ts";
 
 /** How tall the timeline is, and how far down it the horizon peaks. */
 export const HEIGHT = 96;
@@ -140,18 +141,13 @@ const DAY: Palette = {
   light: "source-over",
 };
 
-const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 const blend = (a: Color, b: Color, t: number): Color => [
   mix(a[0], b[0], t),
   mix(a[1], b[1], t),
   mix(a[2], b[2], t),
 ];
-const smoothstep = (from: number, to: number, x: number) => {
-  const t = Math.max(0, Math.min((x - from) / (to - from), 1));
-  return t * t * (3 - 2 * t);
-};
 const rgba = ([r, g, b]: Color, alpha: number) =>
-  `rgba(${Math.round(r)},${Math.round(g)},${Math.round(b)},${Math.max(0, Math.min(alpha, 1)).toFixed(3)})`;
+  `rgba(${Math.round(r)},${Math.round(g)},${Math.round(b)},${clamp(alpha).toFixed(3)})`;
 
 /** Finer and finer noise added up, mostly between 0.25 and 0.7. */
 const createNoise = () => {
@@ -339,7 +335,7 @@ export const createAuroraHorizon = (
       textureCtx.beginPath();
       for (let x = -4; x <= width + 4; x += 8) {
         const y =
-          heightAt(Math.max(0, Math.min(x, width))) +
+          heightAt(clamp(x, 0, width)) +
           depth +
           (noise(x / 70 + 9, depth / 8) - 0.48) * 7;
         textureCtx.lineTo(x, y);
@@ -469,7 +465,7 @@ export const createAuroraHorizon = (
     });
 
     // The horizon's edge, brightest at the sun.
-    const at = Math.max(0.02, Math.min(sun / width, 0.98));
+    const at = clamp(sun / width, 0.02, 0.98);
     const reach = Math.min(0.22, at, 1 - at) * 0.98;
     const edge = ctx.createLinearGradient(0, 0, width, 0);
     edge.addColorStop(0, rgba(palette.rim, 0.1));

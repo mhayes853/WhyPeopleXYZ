@@ -4,6 +4,7 @@
  */
 
 import type { Step } from "./startup.ts";
+import { mix, smooth } from "#lib/math.ts";
 
 type Vec3 = [number, number, number];
 
@@ -38,16 +39,15 @@ export const valueNoise = (rand: () => number) => {
     const yi = Math.floor(y);
     let fx = x - xi;
     let fy = y - yi;
-    fx = fx * fx * (3 - 2 * fx);
-    fy = fy * fy * (3 - 2 * fy);
+    fx = smooth(fx);
+    fy = smooth(fy);
     const left = xi & wrap;
     const right = (xi + 1) & wrap;
     const upper = (yi & wrap) * size;
     const lower = ((yi + 1) & wrap) * size;
-    const top = grid[upper + left] + (grid[upper + right] - grid[upper + left]) * fx;
-    const bottom =
-      grid[lower + left] + (grid[lower + right] - grid[lower + left]) * fx;
-    return top + (bottom - top) * fy;
+    const top = mix(grid[upper + left], grid[upper + right], fx);
+    const bottom = mix(grid[lower + left], grid[lower + right], fx);
+    return mix(top, bottom, fy);
   };
 };
 
@@ -166,8 +166,7 @@ export const paintRock = (size: number, seed: number, lighting: Lighting) => {
       const b = a * (diffuse * color[2] + ambient[2]) * (1 - warmth);
       // Feather the silhouette before making the smaller copies, so the
       // edge stays soft as the rock moves between pixels.
-      const t = Math.min(1, (1.06 - d) / 0.24);
-      const alpha = t * t * (3 - 2 * t);
+      const alpha = smooth(Math.min(1, (1.06 - d) / 0.24));
 
       const i = (py * size + px) * 4;
       data[i] = Math.sqrt(Math.min(1, r)) * 255;

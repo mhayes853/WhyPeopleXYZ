@@ -47,6 +47,7 @@
   import { alone, enqueue, hurry } from "./effects/startup.ts";
   import NOISE from "./effects/shaders/tiled-noise.frag.glsl?raw";
   import FRAGMENT from "./effects/shaders/crystal-smoke.frag.glsl?raw";
+  import { prefersReducedMotion } from "#lib/motion.ts";
 
   let { class: className = "" }: { class?: string } = $props();
 
@@ -179,9 +180,7 @@
     shader: FullscreenShader | null,
     sheet: SpriteSheet,
   ) => {
-    const reducedMotion = window.matchMedia(
-      "(prefers-reduced-motion: reduce)",
-    ).matches;
+    const reducedMotion = prefersReducedMotion();
     smokeFailed = !shader;
     const starCtx = starCanvas.getContext("2d")!;
     const ctx = detailCanvas.getContext("2d")!;

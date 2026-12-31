@@ -16,6 +16,8 @@
     visibleBottom,
     type ReadingSection,
   } from "../reading-time";
+  import { clamp } from "#lib/math.ts";
+  import { prefersReducedMotion } from "#lib/motion.ts";
 
   let { minutes }: { minutes: number } = $props();
 
@@ -50,7 +52,7 @@
   // The label stays over the point it describes, but inside the screen.
   const labelX = $derived.by(() => {
     const inset = labelWidth / 2 + 8;
-    return Math.max(inset, Math.min(width - inset, shown * width));
+    return clamp(shown * width, inset, width - inset);
   });
 
   $effect(() => {
@@ -106,13 +108,13 @@
   const goTo = (point: number) =>
     window.scrollTo({
       top: point * end,
-      behavior: matchMedia("(prefers-reduced-motion: reduce)").matches
+      behavior: prefersReducedMotion()
         ? "auto"
         : "smooth",
     });
 
   const pointAt = (event: PointerEvent) =>
-    Math.max(0, Math.min(1, event.clientX / width));
+    clamp(event.clientX / width);
 
   const onpointerdown = (event: PointerEvent) => {
     if (!event.isPrimary || event.button !== 0) return;
@@ -168,7 +170,7 @@
     if (point === undefined) return;
     event.preventDefault();
     touching = false;
-    lookAt(Math.max(0, Math.min(1, point)));
+    lookAt(clamp(point));
     goTo(shown);
     linger();
   };

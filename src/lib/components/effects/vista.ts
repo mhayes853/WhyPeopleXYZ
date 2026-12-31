@@ -1,3 +1,5 @@
+import { clamp, mix } from "#lib/math.ts";
+
 // Pull back around the middle of the view. The last frame uses the full
 // photograph, with the sea 46% down the screen and the lawn at the bottom.
 const ZOOM = 1.075;
@@ -13,9 +15,9 @@ export function vistaCamera(
   // short pages at least four screens to spread the full pullback over.
   const maxScroll = Math.max(0, pageHeight - height);
   const end = Math.max(4 * height, maxScroll);
-  const y = Math.max(0, Math.min(scroll, maxScroll));
+  const y = clamp(scroll, 0, maxScroll);
   const travel = Math.log1p(y / height) / Math.log1p(end / height);
-  const zoom = ZOOM - (ZOOM - 1) * travel;
+  const zoom = mix(ZOOM, 1, travel);
   const needleScale = zoom / ZOOM;
   return {
     travel,

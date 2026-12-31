@@ -27,6 +27,7 @@
     type PlanetRenderer,
   } from "./planet.ts";
   import { enqueue } from "./startup.ts";
+  import { prefersReducedMotion } from "#lib/motion.ts";
 
   let { layout = "home" }: { layout?: "home" | "article" } = $props();
 
@@ -94,9 +95,7 @@
     planet: PlanetRenderer,
     belt: NonNullable<ReturnType<typeof createAsteroidBelt>>,
   ) => {
-    const reducedMotion = window.matchMedia(
-      "(prefers-reduced-motion: reduce)",
-    ).matches;
+    const reducedMotion = prefersReducedMotion();
     const seconds = sceneClock(START, reducedMotion);
     let geometry: PlanetGeometry = { x: 0, y: 0, radius: 1 };
     let width = 0;

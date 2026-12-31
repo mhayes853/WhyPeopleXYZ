@@ -28,6 +28,7 @@
   import NEEDLE from "./shaders/vista-needle.glsl?raw";
   import VIEW from "./shaders/vista.frag.glsl?raw";
   import RINGS from "./shaders/vista-rings.frag.glsl?raw";
+  import { prefersReducedMotion } from "#lib/motion.ts";
 
   let { pathname }: { pathname: string } = $props();
 
@@ -80,7 +81,7 @@
   onMount(() => {
     const setup = new AbortController();
     const { signal } = setup;
-    const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const reducedMotion = prefersReducedMotion();
     const seconds = sceneClock(60, reducedMotion);
     const extras = [LIGHT, SURFACE_FRAGMENT];
     if (!reducedMotion) extras.push(BREEZE);

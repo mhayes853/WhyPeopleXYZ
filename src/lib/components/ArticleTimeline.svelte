@@ -47,6 +47,8 @@
     type AuroraHorizon,
   } from "./effects/aurora-horizon.ts";
   import { onFrame } from "./effects/frame-clock.ts";
+  import { clamp } from "#lib/math.ts";
+  import { prefersReducedMotion } from "#lib/motion.ts";
 
   let {
     highlighted = null,
@@ -84,7 +86,7 @@
     })),
   );
   const overflow = $derived(
-    Math.max(0, Math.min(SIDE_OVERFLOW, (screenWidth - width) / 2)),
+    clamp((screenWidth - width) / 2, 0, SIDE_OVERFLOW),
   );
 
   // Many visitors never get this far down, so nothing is loaded until
@@ -217,7 +219,7 @@
     if (!canvas) return;
     const horizon: AuroraHorizon | null = createAuroraHorizon(canvas);
     if (!horizon) return;
-    const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const reducedMotion = prefersReducedMotion();
     let moving = false;
     // Whether it's been far enough into view to see the sun set off.
     let seen = false;

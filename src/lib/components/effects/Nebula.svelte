@@ -23,6 +23,7 @@
   import NOISE from "./shaders/tiled-noise.frag.glsl?raw";
   import { alone, enqueue } from "./startup.ts";
   import FRAGMENT from "./shaders/nebula.frag.glsl?raw";
+  import { prefersReducedMotion } from "#lib/motion.ts";
 
   let {
     intensity = 1,
@@ -85,9 +86,7 @@
   const start = ({ gl, uniform, draw }: FullscreenShader) => {
     ready = true;
 
-    const reducedMotion = window.matchMedia(
-      "(prefers-reduced-motion: reduce)",
-    ).matches;
+    const reducedMotion = prefersReducedMotion();
     // A fixed starting point, so the sky has the same character each visit.
     const seconds = sceneClock(40, reducedMotion);
     let drawnScroll = 0;

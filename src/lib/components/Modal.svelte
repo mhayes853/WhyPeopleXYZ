@@ -11,6 +11,7 @@
 -->
 <script lang="ts">
   import type { Snippet } from "svelte";
+  import { prefersReducedMotion } from "#lib/motion.ts";
 
   let {
     open = $bindable(false),
@@ -48,7 +49,7 @@
       }
     } else if (dialog.open) {
       // Play the closing animation, then close for real.
-      if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      if (prefersReducedMotion()) {
         dialog.close();
         return;
       }
