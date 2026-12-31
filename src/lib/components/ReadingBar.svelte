@@ -108,9 +108,7 @@
   const goTo = (point: number) =>
     window.scrollTo({
       top: point * end,
-      behavior: prefersReducedMotion()
-        ? "auto"
-        : "smooth",
+      behavior: prefersReducedMotion() ? "auto" : "smooth",
     });
 
   const pointAt = (event: PointerEvent) =>
