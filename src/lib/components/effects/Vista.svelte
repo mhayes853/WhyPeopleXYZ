@@ -7,8 +7,8 @@
 
   It's one WebGL canvas. The view changes slowly and its photograph only has
   so much detail, so it's kept in a texture of its own and drawn again 10
-  times a second. The rings around the tower are finer and faster, and are
-  drawn over it, at the screen's resolution, 20 times a second.
+  times a second. The tower and its rings are finer, and the rings faster,
+  so they're drawn over it, at the screen's resolution, 20 times a second.
 -->
 <script lang="ts">
   import { onMount } from "svelte";
@@ -33,13 +33,15 @@
   import LIGHT from "./shaders/vista-light.frag.glsl?raw";
   import NEEDLE from "./shaders/vista-needle.glsl?raw";
   import VIEW from "./shaders/vista.frag.glsl?raw";
+  import TOWER from "./shaders/vista-tower.frag.glsl?raw";
   import RINGS from "./shaders/vista-rings.frag.glsl?raw";
   import { prefersReducedMotion } from "#lib/motion.ts";
 
   let { pathname }: { pathname: string } = $props();
 
-  // Canvas pixels per CSS pixel, at most. The rings are the only thing with
-  // finer detail than the photograph, and any more doesn't show on them.
+  // Canvas pixels per CSS pixel, at most. The tower and its rings are the
+  // only things with finer detail than the photograph, and any more doesn't
+  // show on them.
   const SHARPEST = 1.5;
   // The most pixels the view is drawn with: about as many as the photograph
   // has. A large monitor scales them up.
@@ -51,6 +53,8 @@
   // Pixels of the photograph to each texel of wind, few enough for the
   // smallest ripples, about 12 pixels long.
   const BREEZE_TEXEL = 4;
+  // How wide the tower's picture is, in screen heights, and its rings.
+  const TOWER_WIDTH = 0.36 * 1.45;
   const RINGS_WIDTH = 0.18;
   const RINGS_ABOVE_HORIZON = 0.075;
 
@@ -96,9 +100,17 @@
     const { signal } = setup;
     const reducedMotion = prefersReducedMotion();
     const seconds = sceneClock(60, reducedMotion);
-    const VIEW_SHADER = PLANET_COLOR + NEEDLE + VIEW;
+    const VIEW_SHADER = PLANET_COLOR + VIEW;
+    const TOWER_SHADER = NEEDLE + TOWER;
     const RINGS_SHADER = NEEDLE + RINGS;
-    const shaders = [VIEW_SHADER, LIGHT, SURFACE_FRAGMENT, RINGS_SHADER, LAYER];
+    const shaders = [
+      VIEW_SHADER,
+      LIGHT,
+      SURFACE_FRAGMENT,
+      TOWER_SHADER,
+      RINGS_SHADER,
+      LAYER,
+    ];
     // With zero wind the view never looks up the breeze.
     if (!reducedMotion) shaders.push(BREEZE);
     const prepared = prepareStage(
@@ -110,6 +122,7 @@
     let breeze: Pass | undefined;
     let view: Pass;
     let layer: Shader;
+    let tower: Shader;
     let rings: Shader;
 
     const clouds = cloudClock();
@@ -125,12 +138,13 @@
     let viewCamera: typeof camera | undefined;
     let viewedAt = -Infinity;
     let blownAt = -Infinity;
-    // The part of the canvas that has the rings in it.
+    // The parts of the canvas that have the tower and the rings in them.
+    let towerBox: Box;
     let ringsBox: Box;
 
     const placeCamera = () => {
       drawnScroll = reducedMotion ? 0 : window.scrollY;
-      camera = vistaCamera(drawnScroll, height, pageHeight, mast);
+      camera = vistaCamera(drawnScroll, width, height, pageHeight, mast);
     };
 
     const drawView = (time: number) => {
@@ -150,18 +164,21 @@
         viewCamera = camera;
         view.set({
           uHorizon: camera.horizon,
+          uCrop: camera.crop,
           uTowerX: camera.needleX,
           uNeedleScale: camera.needleScale,
           uZoom: camera.zoom,
           uTravel: camera.travel,
         });
-        rings.set({
+        const place = {
           uFoot: [
             camera.needleX * canvas.width,
             canvas.height * (1 - camera.horizon),
           ],
           uHeight: canvas.height * camera.needleScale,
-        });
+        };
+        tower.set(place);
+        rings.set(place);
       }
       const scale = Math.min(
         pixelRatio(),
@@ -180,6 +197,7 @@
         drawView(time);
       }
       layer.draw();
+      tower.draw({ blend: "over", box: towerBox });
       rings.set({ uTime: time });
       rings.draw({ blend: "over", box: ringsBox });
     };
@@ -194,8 +212,8 @@
       painted = light;
       const uLight = [light.morning, light.evening];
       lighting.render(image.naturalWidth, image.naturalHeight, { uLight });
+      tower.set({ uLight });
       view.set({
-        uLight,
         uPlanet: 0.75 - 0.07 * light.morning - 0.18 * light.evening,
       });
       draw(true);
@@ -218,16 +236,24 @@
       placeCamera();
       // Make room for the rings through the whole trip. The leftmost
       // ring is at the top of the page, the rightmost at the bottom.
-      const top = vistaCamera(0, height, pageHeight, mast);
-      const bottom = vistaCamera(pageHeight - height, height, pageHeight, mast);
+      const top = vistaCamera(0, width, height, pageHeight, mast);
+      const bottom = vistaCamera(
+        pageHeight - height,
+        width,
+        height,
+        pageHeight,
+        mast,
+      );
       const travel = (bottom.needleX - top.needleX) * width;
       const ratio = pixelRatio(SHARPEST);
-      ringsBox = {
-        x: Math.floor((mast * width - (RINGS_WIDTH * height) / 2) * ratio),
+      const above = (across: number, horizon: number): Box => ({
+        x: Math.floor((mast * width - (across * height) / 2) * ratio),
         y: 0,
-        width: Math.ceil((RINGS_WIDTH * height + travel) * ratio),
-        height: Math.ceil((top.horizon - RINGS_ABOVE_HORIZON) * height * ratio),
-      };
+        width: Math.ceil((across * height + travel) * ratio),
+        height: Math.ceil(horizon * height * ratio),
+      });
+      towerBox = above(TOWER_WIDTH, top.horizon);
+      ringsBox = above(RINGS_WIDTH, top.horizon - RINGS_ABOVE_HORIZON);
       if (status === "ready") {
         fitCanvas();
         draw(true);
@@ -240,9 +266,9 @@
 
     // Decode alongside shader compilation. The image itself remains the
     // fallback if the browser can't draw the WebGL scene.
-    const tower = new Image();
-    tower.src = elevator;
-    const decode = Promise.all([image.decode(), tower.decode()]).then(
+    const steel = new Image();
+    steel.src = elevator;
+    const decode = Promise.all([image.decode(), steel.decode()]).then(
       () => true,
       () => false,
     );
@@ -256,13 +282,12 @@
       photograph.upload(image);
       // Premultiply before downsampling so fine cables keep their color.
       const structure = stage.texture({ premultiply: true, mipmaps: true });
-      structure.upload(tower);
+      structure.upload(steel);
       lighting = stage.pass(LIGHT);
       lighting.set({ uOverlook: photograph.texture });
       view.set({
         uOverlook: photograph.texture,
         uView: lighting.texture,
-        uElevator: structure.texture,
         uWind: reducedMotion ? 0 : WIND,
       });
       if (!reducedMotion) {
@@ -271,6 +296,8 @@
       }
       layer = stage.shader(LAYER);
       layer.set({ uLayer: view.texture, uOpacity: 1 });
+      tower = stage.shader(TOWER_SHADER);
+      tower.set({ uElevator: structure.texture });
       rings = stage.shader(RINGS_SHADER);
       // The window may have changed since the canvas was sized.
       fitCanvas();

@@ -1,13 +1,13 @@
-// The rings orbiting the space needle's mast, drawn over the still picture
-// of the ground on a small canvas around the needle. Each ring is tilted
+// The rings orbiting the space needle's mast, drawn over the tower in a box
+// around it. Each ring is tilted
 // and slowly wobbles around the mast as its tilt turns, while lights run
 // around it between gaps in the band. Where a ring passes behind the mast,
 // the mast hides it.
 
 uniform float uTime;
-// Where the needle's foot is on this canvas, in its pixels.
+// Where the needle's foot is, in pixels.
 uniform vec2 uFoot;
-// How many of this canvas's pixels make one screen height.
+// How many pixels make one screen height.
 uniform float uHeight;
 
 // Half-widths in needle units. The light spills just past the housings.

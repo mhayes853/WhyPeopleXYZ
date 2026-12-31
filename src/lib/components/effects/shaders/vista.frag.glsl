@@ -4,14 +4,13 @@ uniform sampler2D uBreeze;
 uniform float uWind;
 uniform vec2 uSize;
 uniform float uTowerX;
-uniform sampler2D uElevator;
-uniform vec2 uLight; // morning, evening
 uniform float uTime;
 uniform float uCloudTime;
 uniform float uTravel;
 uniform float uZoom;
 uniform float uNeedleScale;
 uniform float uHorizon;
+uniform float uCrop;
 uniform float uPlanet;
 
 // Only the sunlit face adds light through the blue air. The unlit side
@@ -91,15 +90,15 @@ void main() {
   vec2 screen = gl_FragCoord.xy / uSize;
   float aspect = uSize.x / uSize.y;
   vec2 p = vec2((screen.x - 0.5) * aspect, screen.y - (1.0 - uHorizon));
-  float tower = (uTowerX - 0.5) * aspect;
 
-  // Match the sea to the horizon. Crop on narrow displays, keeping
-  // the same patch of open water behind the mast when it moves left.
+  // Match the sea to the horizon. Crop the sides on narrow displays,
+  // keeping the same patch of open water behind the mast when it moves
+  // left, and the sky and lawn on wide ones, so nothing is stretched.
   float span = min(1.0, aspect / (1.6 * 1.08));
   float mast = 0.5 + (uTowerX - 0.5) / uNeedleScale;
   float left = clamp(0.55 - mast * span, 0.0, 1.0 - span);
   vec2 uv = vec2(left + 0.5 * span, 0.5)
-    + vec2((screen.x - 0.5) * span, -p.y / 1.08) / uZoom;
+    + vec2((screen.x - 0.5) * span, -p.y * uCrop / 1.08) / uZoom;
   float shimmer = 0.0;
   // Nothing grows above the crown of the tree.
   if (uWind > 0.0 && uv.y > 0.297) shimmer = breeze(uv);
@@ -111,25 +110,6 @@ void main() {
     vec2 sky = p - vec2(0.0, 0.026 * (1.0 - uTravel));
     vec3 planet = daylightPlanet(vec3(0.0), sky, aspect);
     color += (1.0 - color) * min(1.82 * planet, vec3(1.0)) * view.a * uPlanet;
-  }
-
-  vec2 local = vec2(p.x - tower, p.y) / uNeedleScale;
-  vec2 d = needlePosition(local);
-  // Sample before branching so mip selection stays continuous across
-  // transparent edges. The render spans 360 units, 346 above the piers.
-  vec2 st = vec2(0.5, 0.0) + vec2(d.x, 0.346 - d.y) / 0.36;
-  vec4 steel = texture2D(uElevator, st);
-  if (steel.a > 0.0 && p.y > 0.0) {
-    // Blue air in the shadows, with copper light catching the cladding
-    // at dusk. Keep the finely spaced stays premultiplied throughout.
-    steel.rgb *= vec3(0.85, 0.89, 0.93) + vec3(-0.06, 0.0, 0.06) * uLight.x
-      + vec3(0.24, 0.03, -0.14) * uLight.y;
-    steel.rgb += vec3(0.015, 0.055, 0.115) * steel.a;
-    // Let the photograph show through the lower trusses, losing the
-    // wide outer supports first and the entire platform at the skyline.
-    float haze = 0.038 * smoothstep(0.028, 0.1, abs(d.x));
-    float visibility = 0.93 * smoothstep(0.0, 0.096, local.y - haze);
-    color += (steel.rgb - color * steel.a) * visibility;
   }
   gl_FragColor = vec4(color, 1.0);
 }
