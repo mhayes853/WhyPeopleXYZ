@@ -490,11 +490,6 @@
     }
   }
 
-  .article-reading-time {
-    text-align: left;
-    margin: 1.1em 0 2.25em;
-  }
-
   .footnote-ref {
     color: var(--color-accent);
     cursor: pointer;
