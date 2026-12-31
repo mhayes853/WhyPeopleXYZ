@@ -21,8 +21,9 @@
   );
   const period = $derived(minutes < NOON ? "AM" : "PM");
 
-  // The native popover sits above the page in the browser's top layer.
-  function position() {
+  // The popover is in the browser's top layer, so CSS can't place it by the
+  // button.
+  function placeBelowTrigger() {
     if (!panel) return;
     const rect = trigger.getBoundingClientRect();
     panel.style.top = `${rect.bottom + window.scrollY + 13}px`;
@@ -30,7 +31,7 @@
   }
 </script>
 
-<svelte:window onresize={() => panel?.matches(":popover-open") && position()} />
+<svelte:window onresize={() => panel?.matches(":popover-open") && placeBelowTrigger()} />
 
 <button
   bind:this={trigger}
@@ -56,7 +57,7 @@
     role="group"
     aria-label="Time of day"
     onbeforetoggle={(event) => {
-      if (event.newState === "open") position();
+      if (event.newState === "open") placeBelowTrigger();
     }}
   >
     <div class="modes">
@@ -197,7 +198,7 @@
     font-weight: 600;
   }
 
-  /* Overlap the two views so the controls unfold from the local-time row. */
+  /* So the controls unfold from the local-time row. */
   .details {
     display: grid;
   }
@@ -215,7 +216,8 @@
   .controls {
     min-height: 0;
     overflow: clip;
-    /* Room for the slider thumb and selection ring; Safari ignores overflow-clip-margin. */
+    /* Room for the slider thumb and selection ring; Safari ignores
+       overflow-clip-margin. */
     margin: 0 -16px -8px;
     padding: 0 16px 8px;
   }
@@ -227,7 +229,7 @@
     [popover] {
       --slide: 260ms cubic-bezier(0.32, 0.1, 0.22, 1);
       transform-origin: calc(100% - 16.5px) top;
-      /* Keep the panel in the top layer until the exit finishes. */
+      /* Keeps the panel in the top layer until the exit finishes. */
       transition-property: opacity, transform, display, overlay;
       transition-behavior: allow-discrete;
       transition-duration: 140ms;
@@ -376,7 +378,6 @@
     font-weight: 600;
     text-shadow: 0 1px 4px #07162ecc;
   }
-  /* A soft ring marks the closest look. It turns solid at its exact time. */
   .presets .nearest {
     box-shadow: 0 0 0 2px white, 0 0 0 3.5px #df244880;
   }

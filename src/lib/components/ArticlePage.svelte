@@ -1,11 +1,3 @@
-<!--
-  @component
-  The page around an article, shared by the standalone pages and the global
-  notes: its head tags and header, and the reading bar. It also
-  provides the article's details to the components within it, and remembers
-  when it's opened and read. The article itself is an `<article>` element
-  among the children, and `footer` goes after it.
--->
 <script lang="ts">
   import { untrack, type Snippet } from "svelte";
   import { setArticle, type Article } from "../article-context";
@@ -22,37 +14,32 @@
     description,
     nav,
     progressBar = true,
-    tracked = true,
+    tracksReading = true,
     children,
     footer,
   }: {
     article: Article;
-    /** Used for the `<title>` and social cards. */
     title: string;
     description: string;
-    /** Links shown at the top of the page. */
     nav: NavLinkName[];
-    /** Whether to show the reading bar. */
     progressBar?: boolean;
-    /** Whether to remember that the article was opened and read. */
-    tracked?: boolean;
+    tracksReading?: boolean;
     children: Snippet;
     footer?: Snippet;
   } = $props();
 
   setArticle(() => article);
 
-  // Runs again when moving straight to another article.
   $effect(() => {
     const { path, words } = article;
     const element = document.querySelector("article");
-    if (!tracked || !element) return;
+    if (!tracksReading || !element) return;
     return untrack(() => {
       readingHistory.view(path);
       if (readingHistory.status(path) === "read") return;
       return trackReading(element, {
         words,
-        spent: readingHistory.secondsSpent(path),
+        spentBefore: readingHistory.secondsSpent(path),
         onpause: (seconds) => readingHistory.addTime(path, seconds),
         onread: () => readingHistory.finish(path),
       });
@@ -63,7 +50,7 @@
 <PageHead {title} {description} path={article.path} />
 
 {#if progressBar}
-  <!-- Keyed so that it follows the new article when moving between pages. -->
+  <!-- So that it follows the new article when moving between pages. -->
   {#key article.path}
     <ReadingBar minutes={article.readingMinutes} />
   {/key}

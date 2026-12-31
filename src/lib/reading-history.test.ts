@@ -37,8 +37,7 @@ const open = (storage: FakeStorage) => {
   return history;
 };
 
-/** What the browser tells a tab when another one changes the storage. */
-const changedElsewhere = (key: string | null) =>
+const changeInAnotherTab = (key: string | null) =>
   page.dispatchEvent(Object.assign(new Event("storage"), { key }));
 
 describe("ReadingHistory", () => {
@@ -98,16 +97,16 @@ describe("ReadingHistory", () => {
     const history = new ReadingHistory(() => storage);
     const stop = history.start();
     open(storage).finish("/monads");
-    changedElsewhere("theme");
+    changeInAnotherTab("theme");
     expect(history.status("/monads")).toBe("unread");
-    changedElsewhere(KEY);
+    changeInAnotherTab(KEY);
     expect(history.status("/monads")).toBe("read");
     storage.values.clear();
-    changedElsewhere(null);
+    changeInAnotherTab(null);
     expect(history.status("/monads")).toBe("unread");
     stop();
     open(storage).finish("/monads");
-    changedElsewhere(KEY);
+    changeInAnotherTab(KEY);
     expect(history.status("/monads")).toBe("unread");
   });
 

@@ -1,8 +1,3 @@
-<!--
-  @component
-  An icon and label linking to a contact method. The icon is a single-color
-  SVG used as a mask, so it takes on the link's text color.
--->
 <script lang="ts">
   let {
     href,

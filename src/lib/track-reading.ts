@@ -1,45 +1,35 @@
 import { secondsToRead, visibleBottom } from "./reading-time";
 
-/** How much of an article's reading time has to pass for it to be read. */
-const SHARE = 0.33;
+const MIN_SHARE_OF_READING_TIME = 0.33;
 
-/**
- * Calls `onread` once an article has been read: its end is on screen, after
- * it's been open for a good part of the time it takes to read. Either alone
- * isn't enough, since the reading bar jumps straight to the end, and a page
- * can be left open at the top.
- *
- * Only time with the page in front of the reader counts. `spent` is how many
- * seconds came before this visit, and `onpause` is given the ones since it
- * was last called, when the reader looks away or the returned function stops
- * it all.
- */
+// Reaching the end isn't enough by itself, since the reading bar jumps straight
+// there, and neither is time, since a page can be left open at the top.
 export function trackReading(
   article: Pick<Element, "getBoundingClientRect">,
   {
     words,
-    spent,
+    spentBefore,
     onpause,
     onread,
   }: {
     words: number;
-    spent: number;
+    spentBefore: number;
     onpause: (seconds: number) => void;
     onread: () => void;
   },
 ): () => void {
-  const needed = secondsToRead(words) * SHARE;
-  let total = spent;
-  let unsaved = 0;
+  const neededSeconds = secondsToRead(words) * MIN_SHARE_OF_READING_TIME;
+  let totalSeconds = spentBefore;
+  let unsavedSeconds = 0;
   let read = false;
   let timer: ReturnType<typeof setInterval> | undefined;
 
   // Ticks are counted instead of reading the clock, so that a computer
   // going to sleep doesn't pass for reading.
   const tick = () => {
-    total++;
-    unsaved++;
-    if (total < needed || !endInView(article)) return;
+    totalSeconds++;
+    unsavedSeconds++;
+    if (totalSeconds < neededSeconds || !endInView(article)) return;
     read = true;
     pause();
     onread();
@@ -47,8 +37,8 @@ export function trackReading(
 
   const pause = () => {
     clearInterval(timer);
-    if (unsaved > 0) onpause(unsaved);
-    unsaved = 0;
+    if (unsavedSeconds > 0) onpause(unsavedSeconds);
+    unsavedSeconds = 0;
   };
 
   const update = () => {

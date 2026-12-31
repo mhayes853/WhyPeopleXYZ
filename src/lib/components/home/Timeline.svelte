@@ -1,23 +1,3 @@
-<!--
-  @component
-  Everything written on the site, newest first, down a straight column of
-  smoke. Global notes are scattered across it at random, though always in
-  the same places, and so are the smaller essays, each with a little red
-  crystal. The other essays sit in the middle, with a big one.
-
-  What the visitor has opened is quieter, and what they've read also has a
-  check, in place of a note's dot or within an essay's crystal. That's
-  known once the page has started.
-
-  The positions are all CSS, so the page is laid out the same before its
-  script runs; `TimelineAura` then measures where the entries landed and
-  draws the smoke behind them, and lights them up as they're scrolled past.
-
-  It's many screens tall with well over a hundred entries, so it avoids
-  anything the browser would have to composite or mask over its whole
-  height, or keep a layer for in every entry: that's what makes scrolling
-  stutter.
--->
 <script lang="ts">
   import CrystalLogo from "#lib/components/CrystalLogo.svelte";
   import CrystalChecked from "#lib/components/CrystalChecked.svelte";
@@ -48,17 +28,16 @@
     entries.filter(({ href }) => statuses.get(href) !== "read"),
   );
   const readCount = $derived(entries.length - unread.length);
-  /** How long some of the writings take to read together. */
-  const minutesFor = (writings: { words: number }[]) =>
+  const totalMinutes = (writings: { words: number }[]) =>
     minutesToRead(writings.reduce((sum, { words }) => sum + words, 0));
 
-  // The smoke and halos follow what the entries look like. They're already
-  // measured as the page starts, so only later changes count.
+  // The aura has already measured the entries as the page starts, so only later
+  // changes count.
   let aura: TimelineAura;
-  let measured: typeof statuses | undefined;
+  let measuredStatuses: typeof statuses | undefined;
   $effect(() => {
-    if (measured && measured !== statuses) aura.remeasure();
-    measured = statuses;
+    if (measuredStatuses && measuredStatuses !== statuses) aura.remeasure();
+    measuredStatuses = statuses;
   });
 </script>
 
@@ -74,8 +53,7 @@
   </svg>
 {/snippet}
 
-<!-- What the color and the mark show, for screen readers. -->
-{#snippet note(status: ReadingStatus)}
+{#snippet statusForScreenReaders(status: ReadingStatus)}
   {#if status !== "unread"}
     <span class="sr-only">· {status === "read" ? "Read" : "Opened"}</span>
   {/if}
@@ -83,9 +61,8 @@
 
 <section class="timeline relative isolate w-full" aria-label="Timeline">
   <div class="wash" aria-hidden="true"></div>
-  <!-- The site's crystal, in the page once for every essay to draw. It's
-       sized to nothing instead of `display: none`, which would also turn off
-       its gradients. -->
+  <!-- In the page once for every essay to draw. It's sized to nothing because
+       `display: none` would also turn off its gradients. -->
   <svg class="absolute size-0" aria-hidden="true">
     <defs>
       <g id="timeline-crystal"><CrystalLogo /></g>
@@ -100,7 +77,7 @@
     >
       <span
         class="block font-display text-[clamp(3rem,2.2rem+3vw,4.5rem)] leading-none font-semibold tracking-[-0.045em] text-ink-strong tabular-nums"
-        >{minutesFor(entries)}
+        >{totalMinutes(entries)}
         <span class="text-[0.45em] font-normal tracking-[-0.02em]">min</span
         ></span
       >
@@ -111,7 +88,7 @@
            shows up. -->
       {#if readCount > 0}
         <span class="mt-1.5 -mb-[calc(1lh+0.375rem)] block text-[0.95em] tabular-nums"
-          >{minutesFor(unread)} min left · {readCount} of {entries.length} read</span
+          >{totalMinutes(unread)} min left · {readCount} of {entries.length} read</span
         >
       {/if}
     </p>
@@ -148,7 +125,7 @@
                 <span class="text-[0.8em] text-ink"
                   ><time datetime={entry.iso}>{entry.day}</time> · {entry.essay
                     .theme}
-                  {@render note(status)}</span
+                  {@render statusForScreenReaders(status)}</span
                 >
                 <h3
                   class="mt-1 mb-2 font-display text-[clamp(1.45rem,1.2rem+1vw,1.9rem)] leading-[1.15] font-semibold tracking-[-0.025em] text-balance text-ink-strong transition-colors duration-200 group-hover:text-link-hover"
@@ -172,7 +149,7 @@
               ]}
               style:--before="{spot.across.toFixed(3)}fr"
               style:--after="{(1 - spot.across).toFixed(3)}fr"
-              style:--above={spot.above.toFixed(3)}
+              style:--space-above={spot.spaceAbove.toFixed(3)}
             >
               {#if entry.essay}
                 <a
@@ -187,7 +164,7 @@
                     <span class="block text-[0.8em] leading-normal"
                       ><time datetime={entry.iso}>{entry.day}</time> · {entry
                         .essay.theme}
-                      {@render note(status)}</span
+                      {@render statusForScreenReaders(status)}</span
                     >
                     <h3
                       class="mt-0.5 mb-1 font-display text-xl leading-tight font-semibold tracking-tight text-balance text-ink-strong transition-colors duration-200 group-hover:text-link-hover"
@@ -219,7 +196,7 @@
                   <span>
                     <span class="block text-[0.8em] leading-normal"
                       ><time datetime={entry.iso}>{entry.day}</time>
-                      {@render note(status)}</span
+                      {@render statusForScreenReaders(status)}</span
                     >
                     <span
                       class="block leading-snug text-balance wrap-anywhere underline decoration-transparent decoration-1 underline-offset-4 transition-colors group-hover:decoration-current"
@@ -237,11 +214,8 @@
 </section>
 
 <style>
-  /* Darkens whatever the scene puts behind the timeline at night, like the
-     backing of the lists after it (`HomeList.svelte`), and as far to the
-     sides. That one is masked to fade out at its edges, but a mask this
-     tall is slow to scroll. Here the sides fade in the color itself, and
-     only the short caps at the top and bottom are masked. */
+  /* A mask over something this tall is slow to scroll, so the sides fade in
+     the color itself, and only the short caps are masked. */
   .wash {
     --gutter: calc(1.5rem + max(0px, (100vw - 64rem) / 2));
     --bleed: var(--gutter);
@@ -318,9 +292,9 @@
     margin-top: 0;
   }
 
-  /* An entry takes only the width it needs, and the space left over is split
-     either side of it, so it never runs past the column's edges. It's
-     positioned to sit over the smoke, which is too. */
+  /* The space left over is split either side of an entry, so it never runs
+     past the column's edges. It's positioned to sit over the smoke, which is
+     too. */
   .scattered {
     position: relative;
     display: grid;
@@ -328,7 +302,7 @@
       minmax(0, var(--before))
       fit-content(82%)
       minmax(0, var(--after));
-    margin: calc(2rem + var(--above) * 2.75rem) 0 0;
+    margin: calc(2rem + var(--space-above) * 2.75rem) 0 0;
   }
 
   .small-essay {
@@ -336,15 +310,14 @@
       minmax(0, var(--before))
       fit-content(88%)
       minmax(0, var(--after));
-    margin-top: calc(3rem + var(--above) * 2rem);
+    margin-top: calc(3rem + var(--space-above) * 2rem);
   }
 
   .essay {
     padding-block: 5rem 1rem;
   }
 
-  /* A link to an entry brings it a little way down the screen, with what's
-     around it in view. */
+  /* Shows what's around an entry that's linked to. */
   li {
     scroll-margin-top: 25vh;
   }
@@ -358,7 +331,6 @@
     --color-check: var(--color-ink-strong);
   }
 
-  /* `TimelineAura` draws the halo around it. */
   .mote {
     flex: none;
     width: 0.4375rem;
@@ -397,13 +369,12 @@
     inset: -1.5rem -1.9rem;
   }
 
-  /* Everything in an entry takes its color from these. */
   .opened {
     --color-ink: var(--color-ink-read);
     --color-ink-strong: var(--color-ink-read);
   }
 
-  /* The check takes up only the dot's space, so the title stays in place. */
+  /* Takes up only the dot's space, so the title stays in place. */
   .read .mote {
     display: grid;
     place-content: center;

@@ -1,22 +1,10 @@
-<!--
-  @component
-  The switch between night and day, drawn as a tiny window onto the site's
-  two skies: by night the nebula, stars and the ringed gas giant; by day
-  the hazy blue sky, clouds and the sun. Which one shows is set in CSS from
-  `data-theme`, so it's right before the page has started.
-
-  The burst of light that changes the look hides the whole page, switch
-  included, so the switch plays its own change first: the knob slides
-  across while one sky gives way to the other, and then the burst begins.
--->
 <script lang="ts">
   import { theme, toggleTheme, type Theme } from "#lib/theme.svelte.ts";
   import { prefersReducedMotion } from "#lib/motion.ts";
 
-  // How long the knob takes to cross; matches `--slide` below.
-  const SLIDE = 450;
+  // Matches `--slide` below.
+  const SLIDE_MS = 450;
 
-  // While the switch plays its change, the look it's heading to.
   let heading = $state<Theme>();
 
   const flip = async () => {
@@ -24,7 +12,9 @@
     heading = theme.current === "dark" ? "light" : "dark";
     try {
       if (!prefersReducedMotion()) {
-        await new Promise((done) => setTimeout(done, SLIDE));
+        // The burst of light that changes the look hides the switch, so the
+        // switch plays its own change first.
+        await new Promise((done) => setTimeout(done, SLIDE_MS));
       }
       await toggleTheme();
     } finally {
@@ -59,12 +49,10 @@
 
 <style>
   .switch {
-    /* 0 by night and 1 by day. Everything below moves and fades by it. */
-    --day: 0;
+    --night-to-day: 0;
     --travel: 1.75rem;
     --slide: 450ms;
     --edge: rgb(157 125 255 / 0.45);
-    /* A violet rim and halo so it stands out against the night sky. */
     --halo: rgb(157 125 255 / 0.28);
     --rim: rgb(5 6 13 / 0.6);
     position: relative;
@@ -84,11 +72,10 @@
       border-color 0.2s,
       box-shadow var(--slide);
   }
-  /* In the daytime look, unless it's heading to night, or while it's
-     heading to day. */
+  /* In CSS, so it's right before the page has started. */
   :global([data-theme="light"]) .switch:not([data-heading="dark"]),
   .switch[data-heading="light"] {
-    --day: 1;
+    --night-to-day: 1;
     --edge: rgb(30 45 90 / 0.22);
     --halo: rgb(255 196 92 / 0.3);
     --rim: rgb(255 255 255 / 0.35);
@@ -112,9 +99,8 @@
     transition: opacity var(--slide);
   }
 
-  /* The nebula's violet and teal, brighter than the sky around it. */
   .night {
-    opacity: calc(1 - var(--day));
+    opacity: calc(1 - var(--night-to-day));
     background:
       radial-gradient(
         circle at 80% 120%,
@@ -140,9 +126,8 @@
     width: 1px;
     height: 1px;
     border-radius: 50%;
-    /* They drift off to the right as the sun comes up. */
-    translate: calc(var(--day) * 0.9rem) 0;
-    opacity: calc(1 - var(--day));
+    translate: calc(var(--night-to-day) * 0.9rem) 0;
+    opacity: calc(1 - var(--night-to-day));
     box-shadow:
       34px 7px rgb(255 255 255 / 0.95),
       45px 18px rgb(255 255 255 / 0.7),
@@ -152,7 +137,6 @@
       56px 22px rgb(200 210 255 / 0.7);
   }
   .stars::after {
-    /* One brighter star with a soft glow. */
     content: "";
     position: absolute;
     left: 47px;
@@ -164,9 +148,8 @@
     box-shadow: 0 0 3px 1px rgb(255 255 255 / 0.6);
   }
 
-  /* The vista's sky: deep blue overhead, warm haze at the horizon. */
   .day {
-    opacity: var(--day);
+    opacity: var(--night-to-day);
     background: linear-gradient(180deg, #2f66c0 0%, #86aee6 55%, #f6e3da 100%);
     box-shadow: inset 0 1px 3px rgb(20 40 90 / 0.35);
   }
@@ -181,9 +164,8 @@
     box-shadow:
       5px -2px 0 1px #fffaf2,
       14px 3px 0 -1px rgb(255 250 242 / 0.8);
-    /* Waiting off to the left, to drift in at daybreak. */
-    translate: calc((var(--day) - 1) * 0.9rem) 0;
-    opacity: var(--day);
+    translate: calc((var(--night-to-day) - 1) * 0.9rem) 0;
+    opacity: var(--night-to-day);
   }
 
   .knob {
@@ -192,12 +174,11 @@
     left: 0.2rem;
     width: 1.5rem;
     height: 1.5rem;
-    translate: calc(var(--day) * var(--travel)) -50%;
+    translate: calc(var(--night-to-day) * var(--travel)) -50%;
     transition: translate var(--slide) cubic-bezier(0.5, 1.4, 0.5, 1);
   }
   .switch:hover .knob {
-    /* A nudge toward the other side. */
-    translate: calc(var(--day) * (var(--travel) - 0.3rem) + 0.15rem) -50%;
+    translate: calc(var(--night-to-day) * (var(--travel) - 0.3rem) + 0.15rem) -50%;
   }
   .planet,
   .sun,
@@ -206,11 +187,9 @@
     transition: opacity var(--slide);
   }
 
-  /* The gas giant: cream and ochre bands, shadowed on the far side, with a
-     blue atmosphere at the limb and a dusty ring. */
   .planet {
     inset: 0;
-    opacity: calc(1 - var(--day));
+    opacity: calc(1 - var(--night-to-day));
     border-radius: 50%;
     background:
       radial-gradient(
@@ -237,7 +216,7 @@
     height: 26%;
     border-radius: 50%;
     rotate: -18deg;
-    opacity: calc(1 - var(--day));
+    opacity: calc(1 - var(--night-to-day));
   }
   .ring.back {
     border: 1.5px solid rgb(216 200 176 / 0.55);
@@ -249,7 +228,7 @@
 
   .sun {
     inset: 0;
-    opacity: var(--day);
+    opacity: var(--night-to-day);
     border-radius: 50%;
     background: radial-gradient(
       circle at 38% 36%,

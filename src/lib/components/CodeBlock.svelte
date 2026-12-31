@@ -1,22 +1,3 @@
-<!--
-  @component
-  A syntax highlighted code block with a copy button.
-
-  Highlighting happens while the page is rendered, so the prerendered HTML
-  already contains the highlighted code.
-
-  ```svelte
-  <CodeBlock language="swift" code={`
-  let x = 1
-  `} />
-  ```
-
-  A single leading newline and trailing whitespace are trimmed from `code`, so
-  the snippet can start on the line after the opening backtick. Pass `wrap` to
-  wrap long lines instead of scrolling horizontally. Inside the
-  template literal, escape backslashes, backticks and `${` as `\\`, `` \` ``
-  and `\${`.
--->
 <script lang="ts">
   import { highlight } from "../highlight";
   import copyIcon from "../assets/copy.svg?raw";
@@ -30,9 +11,7 @@
     wrap = false,
   }: {
     code: string;
-    /** A highlight.js language name. Detected automatically when omitted. */
     language?: string;
-    /** Wrap long lines instead of scrolling horizontally. */
     wrap?: boolean;
   } = $props();
 

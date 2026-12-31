@@ -12,7 +12,7 @@
   description={data.metadata.description}
   nav={data.metadata.nav}
   progressBar={data.metadata.progressBar}
-  tracked={data.metadata.tracked}
+  tracksReading={data.metadata.tracksReading}
 >
   <data.content />
 

@@ -1,23 +1,3 @@
-<!--
-  @component
-  Shows any image in an article full screen when it's clicked, or focused
-  and activated with Enter or Space. Images inside links are left alone, so
-  the links still work.
-
-  The image can be zoomed and panned:
-  - Touch: pinch to zoom, drag to pan, double-tap to zoom in or back out.
-    A single tap on the image hides or shows the toolbar and description.
-  - Mouse and trackpad: the wheel or a pinch zooms where the pointer is,
-    clicking the image zooms in or back out, and dragging pans.
-  - Keyboard: + and - zoom, 0 fits the image again, and the arrow keys pan.
-  The toolbar also has zoom buttons and a link to the original file.
-  Tapping outside the image, Escape or the close button closes it.
-
-  It's mounted once, by the layout. Clicks are checked as they happen, so
-  every article image opens it, including ones added after the page loads.
-  After each navigation it also makes the page's article images focusable
-  buttons, for keyboards and screen readers.
--->
 <script lang="ts">
   import { afterNavigate } from "$app/navigation";
   import { tick } from "svelte";
@@ -28,11 +8,9 @@
   type Point = { x: number; y: number };
 
   const CENTER: Point = { x: 0, y: 0 };
-  // How soon a second tap counts as a double-tap, and how far apart.
-  const DOUBLE_TAP_TIME = 280;
+  const DOUBLE_TAP_MS = 280;
   const DOUBLE_TAP_DISTANCE = 30;
-  // A press that moves further than this is a drag, not a tap.
-  const TAP_SLOP = 8;
+  const MAX_TAP_MOVEMENT = 8;
   const TAP_ZOOM = 2.5;
   const STEP_ZOOM = 1.6;
   const KEY_PAN = 80;
@@ -44,29 +22,20 @@
   let src = $state("");
   let alt = $state("");
   const closing = new Closing(() => dialog);
-  // Whether the toolbar and description are showing.
-  let chrome = $state(true);
+  let controlsShown = $state(true);
 
-  // The view: the image's scale, where 1 fits it on screen, and how far
-  // its center sits from the middle of the stage.
   let scale = $state(1);
   let x = $state(0);
   let y = $state(0);
-  // Glide to the next view, rather than follow a finger or the wheel.
   let settling = $state(false);
   let panning = $state(false);
-  // How many of the image's own pixels it has across for each pixel it
-  // takes up when fitted.
-  let density = $state(1);
+  let imagePixelsPerFittedPixel = $state(1);
 
-  const maxScale = $derived(clamp(density * 2, 4, 12));
-  // The size shown, against the image's own size.
-  const percent = $derived(Math.round((scale / density) * 100));
+  const maxScale = $derived(clamp(imagePixelsPerFittedPixel * 2, 4, 12));
+  const percent = $derived(Math.round((scale / imagePixelsPerFittedPixel) * 100));
   const zoomed = $derived(scale > 1.01);
 
-  // ---- Opening and closing ----
-
-  /** The image `target` is, if it's one in an article that should open. */
+  // Images inside links are left alone, so the links still work.
   const viewable = (target: EventTarget | null) =>
     target instanceof HTMLImageElement &&
     target.closest("article") &&
@@ -74,7 +43,6 @@
       ? target
       : null;
 
-  // Also runs once the first page has loaded.
   afterNavigate(() => {
     for (const candidate of document.querySelectorAll("article img")) {
       const image = viewable(candidate);
@@ -89,12 +57,10 @@
     }
   });
 
-  // The dialog focuses the close button as it opens, and hands focus back
-  // to the image when it closes.
   const show = async (image: HTMLImageElement) => {
     src = image.currentSrc || image.src;
     alt = image.alt;
-    chrome = true;
+    controlsShown = true;
     zoomAt(1, CENTER, false);
     await tick();
     dialog.showModal();
@@ -123,16 +89,12 @@
     show(image);
   };
 
-  // ---- The view ----
-
-  /** How far the image can move each way at `s` before an edge comes in. */
-  const bounds = (s: number) => ({
-    x: Math.max(0, (picture.offsetWidth * s - stage.clientWidth) / 2),
-    y: Math.max(0, (picture.offsetHeight * s - stage.clientHeight) / 2),
+  const panLimitsAt = (scale: number) => ({
+    x: Math.max(0, (picture.offsetWidth * scale - stage.clientWidth) / 2),
+    y: Math.max(0, (picture.offsetHeight * scale - stage.clientHeight) / 2),
   });
 
-  /** A point on screen, measured from the middle of the stage. */
-  const fromCenter = (point: Point): Point => {
+  const fromStageCenter = (point: Point): Point => {
     const rect = stage.getBoundingClientRect();
     return {
       x: point.x - (rect.left + rect.width / 2),
@@ -140,43 +102,45 @@
     };
   };
 
-  /**
-   * Zooms to `s`, keeping the spot at `point` (measured from the middle of
-   * the stage) in place, and keeps the image within its limits. Zooming to
-   * the current scale just pulls the image back within them.
-   */
-  const zoomAt = (s: number, point = CENTER, glide = true) => {
-    const next = clamp(s, 1, maxScale);
-    const limit = bounds(next);
-    x = clamp(point.x - ((point.x - x) * next) / scale, -limit.x, limit.x);
-    y = clamp(point.y - ((point.y - y) * next) / scale, -limit.y, limit.y);
+  const zoomAt = (wanted: number, fixedPoint = CENTER, glide = true) => {
+    const next = clamp(wanted, 1, maxScale);
+    const limit = panLimitsAt(next);
+    x = clamp(
+      fixedPoint.x - ((fixedPoint.x - x) * next) / scale,
+      -limit.x,
+      limit.x,
+    );
+    y = clamp(
+      fixedPoint.y - ((fixedPoint.y - y) * next) / scale,
+      -limit.y,
+      limit.y,
+    );
     scale = next;
     settling = glide;
   };
 
   const measure = () => {
     if (!picture.offsetWidth) return;
-    density = Math.max(1, picture.naturalWidth / picture.offsetWidth);
+    imagePixelsPerFittedPixel = Math.max(
+      1,
+      picture.naturalWidth / picture.offsetWidth,
+    );
     zoomAt(scale, CENTER, false);
   };
-
-  // ---- Touch, pen and mouse ----
 
   const pointers = new Map<number, Point>();
   let gesture:
     | { kind: "pan"; start: Point; from: Point }
     | { kind: "pinch"; scale: number; from: Point; middle: Point; distance: number }
     | null = null;
-  // The press that might turn out to be a tap.
-  let press: Point | null = null;
+  let possibleTap: Point | null = null;
   let lastTap = { time: 0, x: 0, y: 0 };
   let tapTimer: ReturnType<typeof setTimeout> | undefined;
 
   const middleOf = (a: Point, b: Point) =>
-    fromCenter({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
+    fromStageCenter({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
 
-  /** Starts panning or pinching from wherever the fingers are now. */
-  const begin = () => {
+  const beginGesture = () => {
     const [a, b] = pointers.values();
     gesture = b
       ? {
@@ -189,8 +153,7 @@
       : { kind: "pan", start: a, from: { x, y } };
   };
 
-  /** Lets a drag go past the edge, but with growing resistance. */
-  const resist = (value: number, limit: number) =>
+  const resistPastEdge = (value: number, limit: number) =>
     clamp(value, -limit, limit) + (value - clamp(value, -limit, limit)) * 0.3;
 
   const onPointerDown = (event: PointerEvent) => {
@@ -198,9 +161,9 @@
     stage.setPointerCapture(event.pointerId);
     const point = { x: event.clientX, y: event.clientY };
     pointers.set(event.pointerId, point);
-    press = pointers.size === 1 ? point : null;
+    possibleTap = pointers.size === 1 ? point : null;
     settling = false;
-    begin();
+    beginGesture();
   };
 
   const onPointerMove = (event: PointerEvent) => {
@@ -209,12 +172,12 @@
     if (gesture?.kind === "pan") {
       const dx = event.clientX - gesture.start.x;
       const dy = event.clientY - gesture.start.y;
-      if (press && Math.hypot(dx, dy) > TAP_SLOP) press = null;
-      if (press) return;
+      if (possibleTap && Math.hypot(dx, dy) <= MAX_TAP_MOVEMENT) return;
+      possibleTap = null;
       panning = true;
-      const limit = bounds(scale);
-      x = resist(gesture.from.x + dx, limit.x);
-      y = resist(gesture.from.y + dy, limit.y);
+      const limit = panLimitsAt(scale);
+      x = resistPastEdge(gesture.from.x + dx, limit.x);
+      y = resistPastEdge(gesture.from.y + dy, limit.y);
     } else if (gesture?.kind === "pinch") {
       const [a, b] = pointers.values();
       const middle = middleOf(a, b);
@@ -224,7 +187,7 @@
         0.6,
         maxScale * 1.4,
       );
-      // Keep the spot first pinched under the fingers as they move.
+      // Keeps the spot first pinched under the fingers as they move.
       x = middle.x - ((gesture.middle.x - gesture.from.x) * s) / gesture.scale;
       y = middle.y - ((gesture.middle.y - gesture.from.y) * s) / gesture.scale;
       scale = s;
@@ -233,13 +196,13 @@
 
   const onPointerUp = (event: PointerEvent) => {
     if (!pointers.delete(event.pointerId)) return;
-    // With fingers still down, carry on with what they're doing.
-    if (pointers.size > 0) return begin();
+    const fingersStillDown = pointers.size > 0;
+    if (fingersStillDown) return beginGesture();
     gesture = null;
     panning = false;
     zoomAt(scale);
-    if (press && event.type === "pointerup") onTap(event);
-    press = null;
+    if (possibleTap && event.type === "pointerup") onTap(event);
+    possibleTap = null;
   };
 
   const onTap = (event: PointerEvent) => {
@@ -251,9 +214,9 @@
       point.y >= rect.top &&
       point.y <= rect.bottom;
     const toggleZoom = () =>
-      zoomed ? zoomAt(1) : zoomAt(TAP_ZOOM, fromCenter(point));
+      zoomed ? zoomAt(1) : zoomAt(TAP_ZOOM, fromStageCenter(point));
 
-    // A mouse click acts at once; there's no double-tap to wait for.
+    // A mouse has no double-tap to wait for.
     if (event.pointerType === "mouse") {
       if (onImage) toggleZoom();
       else closing.start();
@@ -263,7 +226,7 @@
     clearTimeout(tapTimer);
     const now = performance.now();
     if (
-      now - lastTap.time < DOUBLE_TAP_TIME &&
+      now - lastTap.time < DOUBLE_TAP_MS &&
       Math.hypot(point.x - lastTap.x, point.y - lastTap.y) < DOUBLE_TAP_DISTANCE
     ) {
       lastTap.time = 0;
@@ -272,35 +235,34 @@
     }
     lastTap = { time: now, ...point };
     tapTimer = setTimeout(() => {
-      if (onImage) chrome = !chrome;
+      if (onImage) controlsShown = !controlsShown;
       else closing.start();
-    }, DOUBLE_TAP_TIME);
+    }, DOUBLE_TAP_MS);
   };
 
   // Listeners that cancel the browser's own zoom can't be passive, which
   // Svelte's `onwheel` is.
   $effect(() => {
-    // The wheel, and a pinch on a trackpad, which arrives as the wheel
-    // with Ctrl held.
     const offWheel = on(
       stage,
       "wheel",
       (event) => {
         event.preventDefault();
         const lines = event.deltaMode === WheelEvent.DOM_DELTA_LINE ? 16 : 1;
+        // Browsers report a trackpad pinch as the wheel with Ctrl held.
         const rate = event.ctrlKey ? 0.01 : 0.0015;
         zoomAt(
           scale * Math.exp(-event.deltaY * lines * rate),
-          fromCenter({ x: event.clientX, y: event.clientY }),
+          fromStageCenter({ x: event.clientX, y: event.clientY }),
           false,
         );
       },
       { passive: false },
     );
 
-    // Safari's own pinch events. On a Mac trackpad they're the only sign
-    // of a pinch; on iPhone the pointers handle it, and these are only
-    // stopped so the page itself doesn't zoom.
+    // On a Mac trackpad, Safari's own events are the only sign of a pinch. On
+    // iPhone the pointers handle it, and these are only stopped so the page
+    // itself doesn't zoom.
     type GestureEvent = UIEvent & { scale: number; clientX: number; clientY: number };
     let startScale = 1;
     const offGestureStart = on(
@@ -321,7 +283,7 @@
         const pinch = event as GestureEvent;
         zoomAt(
           startScale * pinch.scale,
-          fromCenter({ x: pinch.clientX, y: pinch.clientY }),
+          fromStageCenter({ x: pinch.clientX, y: pinch.clientY }),
           false,
         );
       },
@@ -373,8 +335,8 @@
 >
   <div
     class="bar relative z-10 flex shrink-0 items-center gap-2 px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3"
-    class:hidden-chrome={!chrome}
-    onfocusin={() => (chrome = true)}
+    class:hidden-chrome={!controlsShown}
+    onfocusin={() => (controlsShown = true)}
   >
     <a
       class="tool mr-auto"
@@ -417,8 +379,7 @@
     >
       <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8h9M8 3.5v9" /></svg>
     </button>
-    <!-- The dialog focuses this as it opens. Svelte only allows autofocus
-         directly inside a dialog. -->
+    <!-- Svelte only allows autofocus directly inside a dialog. -->
     <!-- svelte-ignore a11y_autofocus -->
     <button
       type="button"
@@ -457,7 +418,7 @@
   {#if alt}
     <p
       class="bar relative z-10 m-0 max-h-[28dvh] shrink-0 overflow-y-auto overscroll-contain px-5 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] text-center text-[0.9em] leading-relaxed text-ink-muted"
-      class:hidden-chrome={!chrome}
+      class:hidden-chrome={!controlsShown}
     >
       <span class="mx-auto block max-w-[42rem]">{alt}</span>
     </p>
@@ -484,8 +445,7 @@
     animation: lightbox-out 200ms ease-in forwards;
   }
 
-  /* The toolbar and description sit over the image once it's zoomed in
-     far enough to reach them. */
+  /* The image reaches under these once it's zoomed in. */
   .bar {
     background: rgb(2 3 8 / 0.72);
     backdrop-filter: blur(12px);

@@ -22,10 +22,10 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const track = (spent = 0) => {
+const track = (spentBefore = 0) => {
   const onpause = vi.fn<(seconds: number) => void>();
   const onread = vi.fn();
-  const stop = trackReading(article, { words: WORDS, spent, onpause, onread });
+  const stop = trackReading(article, { words: WORDS, spentBefore, onpause, onread });
   return { onpause, onread, stop };
 };
 
