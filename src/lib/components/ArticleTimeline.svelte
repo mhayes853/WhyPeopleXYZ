@@ -48,6 +48,7 @@
   } from "./effects/aurora-horizon.ts";
   import { onFrame } from "./effects/frame-clock.ts";
   import { clamp } from "#lib/math.ts";
+  import { whileOnScreen } from "#lib/on-screen.ts";
   import { prefersReducedMotion } from "#lib/motion.ts";
 
   let {
@@ -93,10 +94,10 @@
   // they're close.
   onMount(() => {
     if (!root) return;
-    const approaching = new IntersectionObserver(
-      ([entry]) => {
-        if (!entry.isIntersecting) return;
-        approaching.disconnect();
+    const stop = whileOnScreen(
+      root,
+      () => {
+        stop();
         load().then(
           (loaded) => (writings = loaded),
           () => (failed = true),
@@ -104,8 +105,7 @@
       },
       { rootMargin: "1000px 0px" },
     );
-    approaching.observe(root);
-    return () => approaching.disconnect();
+    return stop;
   });
 
   // Where the visitor is looking, in lines from the left, or null when they
@@ -274,19 +274,15 @@
       revealed = true;
     };
 
-    let stop = () => {};
-    const visibility = new IntersectionObserver(
-      ([entry]) => {
-        stop();
-        stop = () => {};
-        if (!entry.isIntersecting) return;
-        if (entry.intersectionRatio >= 0.5) seen = true;
+    const stop = whileOnScreen(
+      canvas,
+      ({ intersectionRatio }) => {
+        if (intersectionRatio >= 0.5) seen = true;
         // The aurora drifts by less than a pixel in a fifth of a second.
-        stop = onFrame(render, () => (stale || moving ? 0 : 4));
+        return onFrame(render, () => (stale || moving ? 0 : 4));
       },
       { threshold: [0, 0.5] },
     );
-    visibility.observe(canvas);
     // The labels are drawn, so they don't change by themselves once their
     // font arrives.
     const relabel = () => (stale = true);
@@ -294,7 +290,6 @@
 
     return () => {
       stop();
-      visibility.disconnect();
       document.fonts.removeEventListener("loadingdone", relabel);
     };
   });

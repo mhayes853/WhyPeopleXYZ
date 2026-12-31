@@ -48,6 +48,7 @@
   import NOISE from "./effects/shaders/tiled-noise.frag.glsl?raw";
   import FRAGMENT from "./effects/shaders/crystal-smoke.frag.glsl?raw";
   import { prefersReducedMotion } from "#lib/motion.ts";
+  import { whileOnScreen } from "#lib/on-screen.ts";
 
   let { class: className = "" }: { class?: string } = $props();
 
@@ -152,20 +153,19 @@
       setup.signal,
     );
     const spritesSetup = enqueue("hidden", paintSprites, setup.signal);
-    const onScreen = new IntersectionObserver(([entry]) => {
-      if (entry.isIntersecting) hurry(smokeSetup, spritesSetup);
-    });
-    onScreen.observe(scene);
+    const stopHurrying = whileOnScreen(scene, () =>
+      hurry(smokeSetup, spritesSetup),
+    );
 
     let stop = () => {};
     Promise.all([smokeSetup, spritesSetup]).then(([smokeDone, spritesDone]) => {
-      onScreen.disconnect();
+      stopHurrying();
       if (setup.signal.aborted || !spritesDone) return;
       stop = start(smokeDone ? prepared.shader : null, sheet);
     });
     return () => {
       setup.abort();
-      onScreen.disconnect();
+      stopHurrying();
       stop();
       prepared.dispose();
     };
@@ -435,18 +435,11 @@
     // rather than a backdrop, so the smoke, motes and rocks draw on every
     // frame instead of on the background effects' 20 Hz ticks. The stars
     // draw on every other tick.
-    let stops: (() => void)[] = [];
-    const stop = () => {
-      for (const end of stops) end();
-      stops = [];
-    };
-    const visibility = new IntersectionObserver(([entry]) => {
-      stop();
-      if (entry.isIntersecting && !reducedMotion) {
-        stops = [onFrame(render, 0), onFrame(renderStars, 2)];
-      }
+    const stop = whileOnScreen(scene, () => {
+      if (reducedMotion) return;
+      const stops = [onFrame(render, 0), onFrame(renderStars, 2)];
+      return () => stops.forEach((end) => end());
     });
-    visibility.observe(scene);
 
     const sizing = new ResizeObserver(() => {
       resize();
@@ -458,7 +451,6 @@
     return () => {
       disposed = true;
       stop();
-      visibility.disconnect();
       sizing.disconnect();
     };
   };

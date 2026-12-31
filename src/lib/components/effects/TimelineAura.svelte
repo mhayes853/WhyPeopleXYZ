@@ -40,6 +40,7 @@
   import { alone, enqueue, hurry } from "./startup.ts";
   import { clamp, smooth } from "#lib/math.ts";
   import { prefersReducedMotion } from "#lib/motion.ts";
+  import { whileOnScreen } from "#lib/on-screen.ts";
 
   // The smoke is soft, so it's drawn at half the CSS resolution.
   const SCALE = 0.5;
@@ -320,21 +321,16 @@
       revealed = true;
     });
 
-    let stop = () => {};
-    const visibility = new IntersectionObserver(([entry]) => {
-      stop();
-      stop = () => {};
-      if (!entry.isIntersecting) return;
+    const stop = whileOnScreen(track, () => {
       hurry(ready);
       render();
-      stop = onFrame(
+      return onFrame(
         (now) => {
           if (!reducedMotion || scrollY !== drawnAt) render(now);
         },
         () => (strayed() > 0.6 ? 0 : 1),
       );
     });
-    visibility.observe(track);
 
     // The canvas is as tall as the screen allows, so this also catches the
     // window's height changing, and the body, anything above the track
@@ -357,7 +353,6 @@
     return () => {
       setup.abort();
       stop();
-      visibility.disconnect();
       sizing.disconnect();
       document.fonts.removeEventListener("loadingdone", remeasure);
       prepared.dispose();
