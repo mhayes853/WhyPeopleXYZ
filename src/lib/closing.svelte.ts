@@ -1,6 +1,6 @@
 import { prefersReducedMotion } from "#lib/motion.ts";
 
-// Matches the closing animations in the dialogs' styles.
+// Matches `modal-out` and `fade-out`, which the dialogs close with.
 const DURATION_MS = 200;
 
 export class Closing {
