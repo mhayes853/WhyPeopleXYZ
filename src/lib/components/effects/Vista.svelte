@@ -353,27 +353,12 @@
   ></div>
 </div>
 
-<div class="edge-top" aria-hidden="true"></div>
+<div
+  class="pointer-events-none fixed inset-x-0 top-0 z-0 hidden h-12 bg-[rgb(189_200_227)] mask-[linear-gradient(#000,transparent)] ios:block"
+  aria-hidden="true"
+></div>
 
 <style>
-  .edge-top {
-    display: none;
-  }
-  @supports (-webkit-touch-callout: none) {
-    .edge-top {
-      display: block;
-      position: fixed;
-      inset-inline: 0;
-      top: 0;
-      z-index: 0;
-      pointer-events: none;
-      height: 3rem;
-      background-color: var(--sky-edge);
-      mask-image: linear-gradient(#000, transparent);
-      -webkit-mask-image: linear-gradient(#000, transparent);
-    }
-  }
-
   /* Shadows are lifted after blurring so dark ink stays legible even over the
      trees at dusk. */
   .focus {

@@ -13,6 +13,9 @@
    with `.theme-dark`. */
 @custom-variant light (&:where([data-theme="light"] *, [data-theme="light"]):not(:where(.theme-dark, .theme-dark *)));
 
+/* Only Safari on iOS supports this property. */
+@custom-variant ios (@supports (-webkit-touch-callout: none));
+
 @theme {
   --font-sans:
     "Geist", system-ui, -apple-system, "Segoe UI", Helvetica, Arial,
@@ -104,7 +107,6 @@
 @layer base {
   [data-theme="light"] {
     --color-bg: #e9f0f8;
-    --sky-edge: rgb(189 200 227);
     --color-surface: #ffffff;
     --color-surface-raised: #f4f7fb;
     --color-line: rgb(30 45 90 / 0.16);

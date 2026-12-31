@@ -47,53 +47,20 @@
   <NightSky page={kind} {planet} />
 {/if}
 
+<!-- On iOS, the expanded toolbar floats over the end of the page without making
+     it any taller, and lifts the fade above with it. The last thing on the page
+     still has to scroll clear of both. -->
 <div
-  class="page relative isolate mx-auto box-border flex min-h-screen w-full max-w-[64rem] min-w-0 flex-col justify-start px-6 pb-28 max-[720px]:px-5 max-[720px]:pb-20"
+  class="page relative isolate mx-auto box-border flex min-h-screen w-full max-w-[64rem] min-w-0 flex-col justify-start px-6 pb-28 max-[720px]:px-5 max-[720px]:pb-20 ios:pb-40"
 >
   {@render children()}
 </div>
 
-<div class="toolbar-edge" aria-hidden="true"></div>
+<!-- Safari clips the fixed scenes at its bottom toolbar, so this gives it a
+     solid edge. -->
+<div
+  class="pointer-events-none fixed inset-x-0 bottom-0 z-1 hidden h-3 bg-bg before:absolute before:inset-x-0 before:bottom-full before:h-10 before:bg-[linear-gradient(transparent,var(--color-bg))] ios:block"
+  aria-hidden="true"
+></div>
 <ImageViewer />
 <Radiance bind:this={radiance} />
-
-<style>
-  .toolbar-edge {
-    display: none;
-  }
-
-  @supports (-webkit-touch-callout: none) {
-    /* Safari clips the fixed scenes at its bottom toolbar, so this gives it a
-       solid edge. */
-    .toolbar-edge {
-      display: block;
-      position: fixed;
-      inset-inline: 0;
-      bottom: 0;
-      z-index: 1;
-      height: 12px;
-      background-color: var(--color-bg);
-      pointer-events: none;
-    }
-
-    .toolbar-edge::before {
-      content: "";
-      position: absolute;
-      inset-inline: 0;
-      bottom: 100%;
-      height: 2.5rem;
-      background: linear-gradient(transparent, var(--color-bg));
-    }
-
-    /* The expanded toolbar floats over the end of the page without making it
-       any taller, and lifts the fade above with it. The last thing on the page
-       still has to scroll clear of both. */
-    .page {
-      padding-bottom: calc(5.25rem + 2.5rem + 12px + 1.5rem);
-    }
-
-    :global(html) {
-      scroll-padding-bottom: calc(2.5rem + 12px);
-    }
-  }
-</style>
