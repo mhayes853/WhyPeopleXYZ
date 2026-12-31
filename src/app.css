@@ -16,6 +16,8 @@
 /* Only Safari on iOS supports this property. */
 @custom-variant ios (@supports (-webkit-touch-callout: none));
 
+@custom-variant hover-focus (&:is(:hover, :focus-visible));
+
 @theme {
   --font-sans:
     "Geist", system-ui, -apple-system, "Segoe UI", Helvetica, Arial,
@@ -24,6 +26,8 @@
   --font-label: "Space Mono", ui-monospace, monospace;
   --font-mono:
     "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  --ease-settle: cubic-bezier(0.2, 0.7, 0.1, 1);
 
   --color-bg: #04050b;
   --color-surface: #0b0e1c;

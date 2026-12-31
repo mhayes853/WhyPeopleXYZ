@@ -20,7 +20,7 @@
 >
   <button
     type="button"
-    class="portrait group relative z-2 block w-full rotate-2 cursor-zoom-in overflow-hidden rounded-[1.75rem] border-0 bg-surface p-0"
+    class="group relative z-2 block w-full rotate-2 cursor-zoom-in overflow-hidden rounded-[1.75rem] border-0 bg-surface p-0 shadow-[0_0_0_1px_rgb(200_210_255/0.28),14px_-14px_50px_-10px_rgb(255_220_160/0.3),-10px_20px_70px_-10px_rgb(110_90_255/0.35),0_40px_90px_-30px_rgb(0_0_0/0.95)] [transition:rotate_400ms_var(--ease-settle),translate_400ms_var(--ease-settle),box-shadow_400ms_ease] hover-focus:shadow-[0_0_0_1px_rgb(220_228_255/0.4),14px_-14px_56px_-8px_rgb(255_220_160/0.38),-10px_20px_76px_-8px_rgb(110_90_255/0.42),0_46px_96px_-30px_rgb(0_0_0/0.95)] motion-safe:hover-focus:-translate-y-1 motion-safe:hover-focus:rotate-1 light:shadow-[0_0_0_1px_rgb(255_255_255/0.6),0_30px_60px_-28px_rgb(20_40_80/0.55)] light:hover-focus:shadow-[0_0_0_1px_rgb(255_255_255/0.75),0_36px_70px_-28px_rgb(20_40_80/0.6)]"
     aria-haspopup="dialog"
     aria-label="About this photo"
     onclick={() => (showDetails = true)}
@@ -63,7 +63,11 @@
         <circle cx="8" cy="8" r="6.5" />
         <path d="M8 7.25v4M8 4.75v.01" />
       </svg>
-      <span class="hint-label grid">
+      <!-- A grid column can animate to its content's width, unlike
+           `width: auto`. -->
+      <span
+        class="grid grid-cols-[0fr] opacity-0 [transition:grid-template-columns_400ms_var(--ease-settle),opacity_200ms_ease] group-hover:grid-cols-[1fr] group-hover:opacity-100 group-focus-visible:grid-cols-[1fr] group-focus-visible:opacity-100 motion-reduce:transition-none"
+      >
         <span class="min-w-0 overflow-hidden">
           <span class="block pr-0.5 pl-2 whitespace-nowrap"
             >About this photo</span
@@ -75,7 +79,7 @@
 
   <button
     type="button"
-    class="crystal-button absolute -bottom-7 -left-8 z-3 -rotate-8 cursor-pointer rounded-2xl border-0 bg-transparent p-1 max-[720px]:-bottom-6 max-[720px]:-left-6"
+    class="absolute -bottom-7 -left-8 z-3 -rotate-8 cursor-pointer rounded-2xl border-0 bg-transparent p-1 [transition:rotate_400ms_var(--ease-settle),scale_400ms_var(--ease-settle),filter_400ms_ease] hover-focus:brightness-112 motion-safe:hover-focus:scale-108 motion-safe:hover-focus:-rotate-4 max-[720px]:-bottom-6 max-[720px]:-left-6"
     aria-haspopup="dialog"
     aria-label="The crystal"
     onclick={() => (showCrystal = true)}
@@ -85,6 +89,13 @@
     />
   </button>
 </div>
+
+{#snippet photoLabel(text: string)}
+  <span
+    class="absolute bottom-3 left-3 rounded-full bg-black/50 px-[0.6rem] py-[0.2rem] font-display text-[0.75rem] font-medium text-white backdrop-blur-sm"
+    >{text}</span
+  >
+{/snippet}
 
 <Modal bind:open={showCrystal} label="The crystal" maxWidth="30rem">
   <figure class="m-0">
@@ -104,8 +115,10 @@
   maxWidth="52rem"
 >
   <figure class="m-0">
+    <!-- The photos grow in proportion to their aspect ratios, so both end up the
+         same height. -->
     <div class="flex gap-1.5 bg-black">
-      <div class="photo relative aspect-[3/4] grow-[3]">
+      <div class="relative aspect-[3/4] min-w-0 grow-[3] basis-0">
         <picture class="block size-full">
           <source
             type="image/avif"
@@ -121,9 +134,9 @@
             loading="lazy"
           />
         </picture>
-        <span class="photo-label">The summit</span>
+        {@render photoLabel("The summit")}
       </div>
-      <div class="photo relative aspect-[4/3] grow-[5.333]">
+      <div class="relative aspect-[4/3] min-w-0 grow-[5.333] basis-0">
         <picture class="block size-full">
           <source
             type="image/avif"
@@ -139,7 +152,7 @@
             loading="lazy"
           />
         </picture>
-        <span class="photo-label">The view</span>
+        {@render photoLabel("The view")}
       </div>
     </div>
     <figcaption class="px-7 pt-6 pb-8 max-[720px]:px-5 max-[720px]:pt-5">
@@ -177,117 +190,3 @@
     </figcaption>
   </figure>
 </Modal>
-
-<style>
-  .photo {
-    /* In proportion to its aspect ratio, so both photos end up the same
-       height. */
-    flex-basis: 0;
-    min-width: 0;
-  }
-
-  .photo-label {
-    position: absolute;
-    left: 0.75rem;
-    bottom: 0.75rem;
-    padding: 0.2rem 0.6rem;
-    border-radius: 999px;
-    background: rgb(0 0 0 / 0.5);
-    backdrop-filter: blur(8px);
-    font-family: var(--font-display);
-    font-size: 0.75rem;
-    font-weight: 500;
-    color: #fff;
-  }
-
-  .portrait {
-    transition:
-      rotate 400ms cubic-bezier(0.2, 0.7, 0.1, 1),
-      translate 400ms cubic-bezier(0.2, 0.7, 0.1, 1),
-      box-shadow 400ms ease;
-    box-shadow:
-      0 0 0 1px rgb(200 210 255 / 0.28),
-      14px -14px 50px -10px rgb(255 220 160 / 0.3),
-      -10px 20px 70px -10px rgb(110 90 255 / 0.35),
-      0 40px 90px -30px rgb(0 0 0 / 0.95);
-  }
-
-  .portrait:hover,
-  .portrait:focus-visible {
-    rotate: 1deg;
-    translate: 0 -4px;
-    box-shadow:
-      0 0 0 1px rgb(220 228 255 / 0.4),
-      14px -14px 56px -8px rgb(255 220 160 / 0.38),
-      -10px 20px 76px -8px rgb(110 90 255 / 0.42),
-      0 46px 96px -30px rgb(0 0 0 / 0.95);
-  }
-
-  /* A grid column can animate to its content's width, unlike `width: auto`. */
-  .hint-label {
-    grid-template-columns: 0fr;
-    opacity: 0;
-    transition:
-      grid-template-columns 400ms cubic-bezier(0.2, 0.7, 0.1, 1),
-      opacity 200ms ease;
-  }
-
-  .portrait:hover .hint-label,
-  .portrait:focus-visible .hint-label {
-    grid-template-columns: 1fr;
-    opacity: 1;
-  }
-
-  /* A tap leaves the photo hovered on touch screens, so the label stays in. */
-  @media (hover: none) {
-    .portrait:hover:not(:focus-visible) .hint-label {
-      grid-template-columns: 0fr;
-      opacity: 0;
-    }
-  }
-
-  :global([data-theme="light"]) .portrait {
-    box-shadow:
-      0 0 0 1px rgb(255 255 255 / 0.6),
-      0 30px 60px -28px rgb(20 40 80 / 0.55);
-  }
-
-  :global([data-theme="light"]) .portrait:hover,
-  :global([data-theme="light"]) .portrait:focus-visible {
-    box-shadow:
-      0 0 0 1px rgb(255 255 255 / 0.75),
-      0 36px 70px -28px rgb(20 40 80 / 0.6);
-  }
-
-  .crystal-button {
-    transition:
-      rotate 400ms cubic-bezier(0.2, 0.7, 0.1, 1),
-      scale 400ms cubic-bezier(0.2, 0.7, 0.1, 1),
-      filter 400ms ease;
-  }
-
-  .crystal-button:hover,
-  .crystal-button:focus-visible {
-    rotate: -4deg;
-    scale: 1.08;
-    filter: brightness(1.12);
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .hint-label {
-      transition: none;
-    }
-
-    .crystal-button:hover,
-    .crystal-button:focus-visible {
-      rotate: none;
-      scale: none;
-    }
-
-    .portrait:hover,
-    .portrait:focus-visible {
-      rotate: 2deg;
-      translate: none;
-    }
-  }
-</style>
