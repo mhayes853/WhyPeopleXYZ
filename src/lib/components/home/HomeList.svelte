@@ -14,7 +14,10 @@
 
 <section class="backing relative isolate w-full text-left">
   <div class="mb-8 flex items-center gap-3">
-    <span class="crystal" aria-hidden="true"></span>
+    <span
+      class="h-[1.0625rem] w-[0.6875rem] bg-[linear-gradient(155deg,#ffabb3,#e0637a_75%)] [clip-path:polygon(25%_0,50%_5%,75%_0,75%_29%,100%_50%,75%_71%,75%_100%,25%_100%,25%_71%,0_50%,25%_29%)]"
+      aria-hidden="true"
+    ></span>
     <span
       class="h-px grow bg-linear-to-r from-ink/40 to-ink/15"
       aria-hidden="true"
@@ -139,15 +142,5 @@
   /* Dark ink already reads on the pale daytime sky. */
   :global([data-theme="light"]) .backing::before {
     display: none;
-  }
-
-  .crystal {
-    width: 0.6875rem;
-    height: 1.0625rem;
-    background: linear-gradient(155deg, #ffabb3, #e0637a 75%);
-    clip-path: polygon(
-      25% 0, 50% 5%, 75% 0, 75% 29%, 100% 50%, 75% 71%,
-      75% 100%, 25% 100%, 25% 71%, 0 50%, 25% 29%
-    );
   }
 </style>
