@@ -31,7 +31,7 @@
   import { theme } from "#lib/theme.svelte.ts";
   import { onFrame } from "./frame-clock.ts";
   import { fit } from "./canvas.ts";
-  import { prepareStage, type Shader, type Texture } from "./stage.ts";
+  import { PreparedStage, type Shader, type Texture } from "./stage.ts";
   import FRAGMENT from "./shaders/timeline-aura.frag.glsl?raw";
   import { alone, enqueue, hurry } from "./startup.ts";
   import { bakeNoise, TILED_NOISE } from "./tiled-noise.ts";
@@ -264,7 +264,7 @@
       smoke.draw();
     };
 
-    const prepared = prepareStage(
+    const prepared = new PreparedStage(
       canvas,
       { alpha: true, premultipliedAlpha: true },
       {

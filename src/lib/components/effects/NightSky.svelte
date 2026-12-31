@@ -48,7 +48,7 @@
   } from "./planet.ts";
   import { holdUntil } from "./settle.ts";
   import { createSpriteRenderer, SPRITE_SHADER } from "./sprites.ts";
-  import { prepareStage, type Pass, type Shader } from "./stage.ts";
+  import { PreparedStage, type Pass, type Shader } from "./stage.ts";
   import { createStars } from "./stars.ts";
   import { alone, enqueue } from "./startup.ts";
   import { bakeNoise, TILED_NOISE } from "./tiled-noise.ts";
@@ -114,7 +114,7 @@
 
   onMount(() => {
     const reducedMotion = prefersReducedMotion();
-    const prepared = prepareStage(
+    const prepared = new PreparedStage(
       canvas,
       { alpha: true, premultipliedAlpha: true },
       { shaders: [NEBULA, TILED_NOISE, LAYER, SPRITE_SHADER], size: fitCanvas },

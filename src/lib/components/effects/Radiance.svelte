@@ -8,7 +8,7 @@
   import { tick } from "svelte";
   import { onFrame } from "./frame-clock.ts";
   import { fit } from "./canvas.ts";
-  import { openStage, type Shader } from "./stage.ts";
+  import { Stage, type Shader } from "./stage.ts";
   import { settled } from "./settle.ts";
   import FRAGMENT from "./shaders/radiance.frag.glsl?raw";
   import { clamp, smooth } from "#lib/math.ts";
@@ -50,10 +50,10 @@
     if (!canvas) return;
 
     fit(canvas, innerWidth * SCALE, innerHeight * SCALE);
-    const opened = openStage(canvas, { alpha: true, premultipliedAlpha: true });
+    const stage = Stage.open(canvas, { alpha: true, premultipliedAlpha: true });
     let burst: Shader | undefined;
     try {
-      burst = opened?.stage.shader(FRAGMENT);
+      burst = stage?.shader(FRAGMENT);
     } catch (error) {
       // The veil still covers the change by itself.
       console.warn(error);
@@ -66,7 +66,7 @@
       opacity = smooth(burst ? Math.max(0, 2 * t - 1) : t);
     });
     burning = false;
-    opened?.dispose();
+    stage?.dispose();
   };
 
   /** Begin revealing immediately, easing up to full speed as the new

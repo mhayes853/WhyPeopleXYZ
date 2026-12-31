@@ -26,7 +26,7 @@
     SURFACE_FRAGMENT,
   } from "./planet.ts";
   import { holdUntil } from "./settle.ts";
-  import { prepareStage, type Box, type Pass, type Shader } from "./stage.ts";
+  import { PreparedStage, type Box, type Pass, type Shader } from "./stage.ts";
   import { alone, enqueue } from "./startup.ts";
   import LAYER from "./shaders/layer.frag.glsl?raw";
   import BREEZE from "./shaders/vista-breeze.frag.glsl?raw";
@@ -113,7 +113,7 @@
     ];
     // With zero wind the view never looks up the breeze.
     if (!reducedMotion) shaders.push(BREEZE);
-    const prepared = prepareStage(
+    const prepared = new PreparedStage(
       canvas,
       { alpha: false },
       { shaders, size: () => fitCanvas() },

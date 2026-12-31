@@ -240,13 +240,13 @@ export const createSpriteRenderer = (stage: Stage): SpriteRenderer => {
   return {
     setScale: (scale) => shader.set({ uScale: scale }),
     load: () => {
-      const { texture, upload } = stage.texture({ premultiply: true });
-      const sheet = { texture, width: 1, height: 1 };
+      const image = stage.texture({ premultiply: true });
+      const sheet = { texture: image.texture, width: 1, height: 1 };
       return {
         upload: (canvas) => {
           sheet.width = canvas.width;
           sheet.height = canvas.height;
-          upload(canvas);
+          image.upload(canvas);
         },
         batch: (capacity) => createBatch(capacity, sheet),
       };

@@ -45,7 +45,7 @@
     type Sprite,
     type SpriteSheet,
   } from "./effects/sprites.ts";
-  import { prepareStage, type Stage } from "./effects/stage.ts";
+  import { PreparedStage, type Stage } from "./effects/stage.ts";
   import { alone, enqueue, hurry } from "./effects/startup.ts";
   import { bakeNoise, TILED_NOISE } from "./effects/tiled-noise.ts";
   import LAYER from "./effects/shaders/layer.frag.glsl?raw";
@@ -161,7 +161,7 @@
       CRYSTAL_LIGHT,
     );
 
-    const prepared = prepareStage(
+    const prepared = new PreparedStage(
       canvas,
       { alpha: false },
       {
