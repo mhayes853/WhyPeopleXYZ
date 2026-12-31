@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <script>
-      // Light or dark, set before the page paints (see src/lib/theme.svelte.ts).
+      // Runs before the page paints, so the wrong look never flashes by.
       (() => {
         let theme;
         try {

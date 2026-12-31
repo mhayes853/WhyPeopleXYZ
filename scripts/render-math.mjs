@@ -1,13 +1,3 @@
-// Renders LaTeX math expressions to KaTeX-compatible HTML using latex.js.
-//
-// Usage:
-//   node scripts/render-math.mjs "<latex expression>" ...
-//   echo "<latex>" | node scripts/render-math.mjs -
-//
-// Prints the rendered HTML to stdout (the inner .katex span for inline
-// expressions, or the outer .katex-display span for display expressions
-// delimited by $$...$$).
-
 import { parse, HtmlGenerator } from "latex.js";
 import { JSDOM } from "jsdom";
 
@@ -57,7 +47,10 @@ const collectArgs = async () => {
 
 const expressions = await collectArgs();
 if (expressions.length === 0) {
-  console.error("Usage: node scripts/render-math.mjs <latex> [<latex> ...]");
+  console.error(
+    "Usage: node scripts/render-math.mjs <latex> [<latex> ...]\n" +
+      "       echo <latex> | node scripts/render-math.mjs -",
+  );
   process.exit(1);
 }
 

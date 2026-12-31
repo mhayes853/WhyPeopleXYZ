@@ -8,12 +8,10 @@ export default defineConfig({
     tailwindcss(),
     sveltekit({
       compilerOptions: {
-        // Force runes mode for the project, except for libraries.
+        // Libraries may still use the older syntax.
         runes: ({ filename }) =>
           filename.split(/[/\\]/).includes("node_modules") ? undefined : true,
       },
-      // The whole site is prerendered to static HTML in `dist`, which is the
-      // same output directory the previous Vite MPA build used.
       adapter: adapter({ pages: "dist" }),
     }),
   ],
