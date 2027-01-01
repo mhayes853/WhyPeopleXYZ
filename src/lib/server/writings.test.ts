@@ -33,6 +33,13 @@ describe("getNeighbors", () => {
     expect(getNeighbors(writings.at(-1)!.href)?.older).toBeNull();
   });
 
+  it("tells essays from notes", () => {
+    const writings = getWritingsNewestFirst();
+    for (const [i, { essay }] of writings.slice(1).entries()) {
+      expect(getNeighbors(writings[i].href)?.older?.essay).toBe(!!essay);
+    }
+  });
+
   it("has none for a page that isn't in the timeline", () => {
     expect(getNeighbors("/about")).toBeNull();
   });

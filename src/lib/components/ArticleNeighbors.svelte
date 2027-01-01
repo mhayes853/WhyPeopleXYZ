@@ -2,6 +2,7 @@
   import { readingHistory } from "../reading-history";
   import type { Neighbors } from "../server/writings";
   import ArticleTimeline from "./ArticleTimeline.svelte";
+  import ReadingMark from "./ReadingMark.svelte";
 
   let { newer, older }: Neighbors = $props();
 
@@ -20,6 +21,7 @@
 >
   {#each [{ label: "Newer", writing: newer }, { label: "Older", writing: older }] as link (link.label)}
     {#if link.writing}
+      {@const status = readingHistory.status(link.writing.href)}
       <a
         class={[
           "group flex max-w-[45%] flex-col gap-1.5 text-ink hover:text-link-hover",
@@ -34,14 +36,19 @@
         <span
           class="font-sans text-[0.75em] font-semibold tracking-[0.12em] text-ink-faint uppercase"
           >{link.label}
-          {#if readingHistory.status(link.writing.href) === "read"}
-            <span class="font-normal tracking-normal normal-case">· Read</span>
+          {#if status !== "unread"}
+            <span class="sr-only">· {status === "read" ? "Read" : "Opened"}</span>
           {/if}</span
         >
-        <span
-          class="leading-snug underline decoration-white/20 light:decoration-ink/25 decoration-1 underline-offset-4 group-hover:decoration-current"
-          >{link.writing.title}</span
-        >
+        <span class="leading-snug">
+          <!-- Pulled in, so that a crystal doesn't make its line any taller. -->
+          <span class="relative -top-px -my-1.5 mr-2.5 inline-flex align-middle"
+            ><ReadingMark {status} essay={link.writing.essay} /></span
+          ><span
+            class="relative underline decoration-white/20 light:decoration-ink/25 decoration-1 underline-offset-4 group-hover:decoration-current"
+            >{link.writing.title}</span
+          >
+        </span>
       </a>
     {/if}
   {/each}
