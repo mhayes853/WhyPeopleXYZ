@@ -5,6 +5,20 @@
   import CrystalLogo from "./CrystalLogo.svelte";
 
   let { status, essay }: { status: ReadingStatus; essay: boolean } = $props();
+
+  const halo =
+    "before:pointer-events-none before:absolute before:top-1/2 before:left-1/2 before:-translate-1/2 before:bg-[radial-gradient(closest-side,var(--halo)_15%,rgb(from_var(--halo)_r_g_b/calc(alpha*0.54))_40%,rgb(from_var(--halo)_r_g_b/calc(alpha*0.24))_60%,rgb(from_var(--halo)_r_g_b/calc(alpha*0.06))_80%,transparent)]";
+
+  // Paler on light for read marks, so that the dark check shows against it.
+  const haloStyle = $derived(
+    status === "viewed"
+      ? null
+      : status === "read"
+        ? "before:size-[42px] [--halo:rgb(128_51_255)] light:[--halo:rgb(178_122_255/0.75)]"
+        : essay
+          ? "before:size-10 [--halo:rgb(255_47_79/0.5)] light:[--halo:rgb(255_47_79/0.4)]"
+          : "before:size-[26px] [--halo:rgb(214_178_255/0.55)] light:[--halo:rgb(125_69_235/0.4)]",
+  );
 </script>
 
 <!-- The home page's marks, except that a note that was only opened gets a ring,
@@ -14,7 +28,7 @@
   class={[
     "relative inline-grid flex-none place-content-center self-center text-ink-strong",
     essay ? "h-6" : "size-[15px]",
-    status !== "viewed" && ["halo", essay && "essay", status],
+    haloStyle && [halo, haloStyle],
   ]}
   aria-hidden="true"
 >
@@ -45,52 +59,3 @@
     ></span>
   {/if}
 </span>
-
-<style>
-  .halo {
-    --halo-reach: 13px;
-    --halo: rgb(214 178 255 / 0.55);
-  }
-
-  .essay {
-    --halo-reach: 20px;
-    --halo: rgb(255 47 79 / 0.5);
-  }
-
-  .read {
-    --halo-reach: 21px;
-    --halo: rgb(128 51 255);
-  }
-
-  :global([data-theme="light"]) .halo {
-    --halo: rgb(125 69 235 / 0.4);
-  }
-
-  :global([data-theme="light"]) .essay {
-    --halo: rgb(255 47 79 / 0.4);
-  }
-
-  /* Paler, so that the dark check shows against it. */
-  :global([data-theme="light"]) .read {
-    --halo: rgb(178 122 255 / 0.75);
-  }
-
-  .halo::before {
-    content: "";
-    position: absolute;
-    top: 50%;
-    left: 50%;
-    width: calc(var(--halo-reach) * 2);
-    height: calc(var(--halo-reach) * 2);
-    translate: -50% -50%;
-    background: radial-gradient(
-      closest-side,
-      var(--halo) 15%,
-      rgb(from var(--halo) r g b / calc(alpha * 0.54)) 40%,
-      rgb(from var(--halo) r g b / calc(alpha * 0.24)) 60%,
-      rgb(from var(--halo) r g b / calc(alpha * 0.06)) 80%,
-      transparent
-    );
-    pointer-events: none;
-  }
-</style>
