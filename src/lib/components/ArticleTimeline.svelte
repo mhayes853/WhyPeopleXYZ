@@ -278,7 +278,7 @@
 />
 
 {#if !failed}
-  <div class="relative mx-auto mt-5 w-full max-w-[42rem]" bind:this={root}>
+  <div class="relative mx-auto mt-5 w-full max-w-2xl" bind:this={root}>
     <div class="relative" style:height="{HEIGHT}px" bind:clientWidth={width}>
       {#if shown}
         <canvas
@@ -291,7 +291,7 @@
           aria-hidden="true"
         ></canvas>
         <a
-          class="strip absolute inset-0 touch-pan-y rounded-lg select-none"
+          class="absolute inset-0 touch-pan-y rounded-lg select-none [-webkit-tap-highlight-color:transparent] [-webkit-touch-callout:none]"
           href={shown.href}
           draggable="false"
           aria-label="Timeline of everything written: {shown.title}, {shown.date}, {shownStatusText}"
@@ -343,10 +343,3 @@
     </div>
   </div>
 {/if}
-
-<style>
-  .strip {
-    -webkit-tap-highlight-color: transparent;
-    -webkit-touch-callout: none;
-  }
-</style>

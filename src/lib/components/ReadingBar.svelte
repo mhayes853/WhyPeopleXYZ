@@ -160,8 +160,7 @@
 </script>
 
 <div
-  class="reading-bar fixed inset-x-0 top-0 z-20 h-5 cursor-pointer touch-pan-y select-none pointer-coarse:h-7"
-  class:active={previewedPoint !== null}
+  class="reading-bar fixed inset-x-0 top-0 z-20 h-5 cursor-pointer touch-pan-y select-none [-webkit-tap-highlight-color:transparent] [-webkit-touch-callout:none] focus-visible:-outline-offset-2 pointer-coarse:h-7"
   hidden={scrollAtEnd < 1}
   bind:clientWidth={width}
   role="slider"
@@ -178,26 +177,45 @@
   {onpointerleave}
   {onkeydown}
 >
-  <div class="line" aria-hidden="true">
+  <div
+    class={[
+      "absolute inset-x-0 top-0 transition-[height] duration-160 ease-out [--fill:#f18e9e] motion-reduce:transition-none light:[--fill:#bd415c]",
+      previewedPoint === null ? "h-[3px]" : "h-1.5",
+    ]}
+    aria-hidden="true"
+  >
     {#each sections as part}
+      <!-- With only one part, there's no section to single out. -->
       <span
-        class="part"
-        class:looked-at={previewedPoint !== null && part === section}
+        class={[
+          "absolute top-0 h-full min-w-0.5 overflow-hidden bg-ink/15 transition-[height] duration-160 ease-out not-last:mr-[3px] motion-reduce:transition-none",
+          previewedPoint !== null &&
+            part === section &&
+            "not-only:h-2.5 not-only:rounded-b-[3px]",
+        ]}
         style:left="{part.start * 100}%"
         style:right="{(1 - part.end) * 100}%"
       >
         {#if previewedPoint !== null}
-          <span class="ahead" style:width="{shareRead(part, previewedPoint) * 100}%"
+          <span
+            class="absolute inset-y-0 left-0 bg-(--fill) opacity-40"
+            style:width="{shareRead(part, previewedPoint) * 100}%"
           ></span>
         {/if}
-        <span class="read" style:width="{shareRead(part, progress) * 100}%"
+        <span
+          class="absolute inset-y-0 left-0 bg-(--fill)"
+          style:width="{shareRead(part, progress) * 100}%"
         ></span>
       </span>
     {/each}
   </div>
+  <!-- Dense enough to read over the text it covers, and clear of the finger. -->
   <div
-    class="label glass-capsule absolute left-0 w-max max-w-52 rounded-xl px-3 py-1.5 text-center font-sans text-sm leading-snug font-[550] text-ink-strong tabular-nums"
-    class:touching
+    class={[
+      "glass-capsule pointer-events-none absolute left-0 w-max max-w-52 rounded-xl px-3 py-1.5 text-center font-sans text-sm leading-snug font-[550] text-ink-strong tabular-nums transition-opacity duration-140 ease-out [--glass-tint:rgb(22_27_48/0.82)] motion-reduce:transition-none light:[--glass-tint:rgb(240_244_251/0.82)]",
+      touching ? "top-14" : "top-8",
+      previewedPoint === null && "opacity-0",
+    ]}
     style:translate="calc({labelXInsideScreen}px - 50%)"
     bind:offsetWidth={labelWidth}
     aria-hidden="true"
@@ -210,91 +228,3 @@
     {/if}
   </div>
 </div>
-
-<style>
-  .reading-bar {
-    -webkit-tap-highlight-color: transparent;
-    -webkit-touch-callout: none;
-  }
-
-  .reading-bar:focus-visible {
-    outline-offset: -2px;
-  }
-
-  .line {
-    --fill: #f18e9e;
-    position: absolute;
-    inset: 0 0 auto;
-    height: 3px;
-    transition: height 160ms ease-out;
-  }
-
-  :global([data-theme="light"]) .line {
-    --fill: #bd415c;
-  }
-
-  .active .line {
-    height: 6px;
-  }
-
-  .part {
-    position: absolute;
-    top: 0;
-    height: 100%;
-    min-width: 2px;
-    overflow: hidden;
-    background-color: rgb(from var(--color-ink) r g b / 0.15);
-    transition: height 160ms ease-out;
-  }
-
-  .part:not(:last-child) {
-    margin-right: 3px;
-  }
-
-  /* With only one part, there's no section to single out. */
-  .looked-at:not(:only-child) {
-    height: 10px;
-    border-radius: 0 0 3px 3px;
-  }
-
-  .read,
-  .ahead {
-    position: absolute;
-    inset: 0 auto 0 0;
-    background-color: var(--fill);
-  }
-
-  .ahead {
-    opacity: 0.4;
-  }
-
-  /* Dense enough to read over the text it covers. */
-  .label {
-    --glass-tint: rgb(22 27 48 / 0.82);
-    top: 2rem;
-    opacity: 0;
-    pointer-events: none;
-    transition: opacity 140ms ease-out;
-  }
-
-  :global([data-theme="light"]) .label {
-    --glass-tint: rgb(240 244 251 / 0.82);
-  }
-
-  /* Clear of the finger. */
-  .label.touching {
-    top: 3.5rem;
-  }
-
-  .active .label {
-    opacity: 1;
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .line,
-    .part,
-    .label {
-      transition: none;
-    }
-  }
-</style>

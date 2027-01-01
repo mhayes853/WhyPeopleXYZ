@@ -1,6 +1,6 @@
 /* Tailwind's Preflight reset is left out, since the writing relies on the
    browser's default typography. */
-@layer theme, base, components, utilities;
+@layer theme, base, utilities;
 
 @import "tailwindcss/theme.css" layer(theme);
 @import "tailwindcss/utilities.css" layer(utilities);
@@ -13,6 +13,22 @@
    with `.theme-dark`. */
 @custom-variant light (&:where([data-theme="light"] *, [data-theme="light"]):not(:where(.theme-dark, .theme-dark *)));
 
+/* Only Safari on iOS supports this property. */
+@custom-variant ios (@supports (-webkit-touch-callout: none));
+
+@custom-variant hover-focus (&:is(:hover, :focus-visible));
+
+/* Browsers drop a combined selector if they don't know one of the thumbs, so
+   each gets its own rule. */
+@custom-variant slider-thumb {
+  &::-webkit-slider-thumb {
+    @slot;
+  }
+  &::-moz-range-thumb {
+    @slot;
+  }
+}
+
 @theme {
   --font-sans:
     "Geist", system-ui, -apple-system, "Segoe UI", Helvetica, Arial,
@@ -21,6 +37,9 @@
   --font-label: "Space Mono", ui-monospace, monospace;
   --font-mono:
     "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  --ease-settle: cubic-bezier(0.2, 0.7, 0.1, 1);
+  --ease-unfold: cubic-bezier(0.32, 0.1, 0.22, 1);
 
   --color-bg: #04050b;
   --color-surface: #0b0e1c;
@@ -38,73 +57,73 @@
   --color-violet: #9d7dff;
   --color-link-hover: #ff9eab;
   --color-quote: #d3d9ee;
+
+  --glass-tint: rgb(22 27 48 / 0.34);
+  --glass-sheen: rgb(255 255 255 / 0.09);
+  --glass-edge: rgb(255 255 255 / 0.1);
+  --glass-rim: rgb(255 255 255 / 0.24);
+  --glass-shadow: rgb(5 7 22 / 0.32);
 }
 
-@layer components {
-  .glass-capsule,
-  .glass-highlight::before {
-    --glass-tint: rgb(22 27 48 / 0.34);
-    --glass-sheen: rgb(255 255 255 / 0.09);
-    --glass-edge: rgb(255 255 255 / 0.1);
-    --glass-rim: rgb(255 255 255 / 0.24);
-    --glass-shadow: rgb(5 7 22 / 0.32);
-    --glass-line: rgb(219 224 255 / 0.2);
-    box-sizing: border-box;
-    background:
-      linear-gradient(170deg, var(--glass-sheen), transparent 60%),
-      var(--glass-tint);
-    border: 1px solid var(--glass-edge);
-    border-top-color: var(--glass-rim);
-    box-shadow:
-      0 8px 24px -10px var(--glass-shadow),
-      inset 0 1px 0 var(--glass-edge),
-      inset 0 -1px 0 rgb(255 255 255 / 0.03);
-    -webkit-backdrop-filter: blur(14px) saturate(1.7);
-    backdrop-filter: blur(14px) saturate(1.7);
-  }
+/* Inline, since older browsers can't read variables in a dialog's backdrop. */
+@theme inline {
+  --animate-modal-in: modal-in 320ms cubic-bezier(0.2, 0.7, 0.1, 1);
+  --animate-modal-out: modal-out 200ms cubic-bezier(0.4, 0, 1, 1) forwards;
+  --animate-stage-in: stage-in 320ms cubic-bezier(0.2, 0.7, 0.1, 1);
+  --animate-fade-in: fade-in 240ms ease-out;
+  --animate-fade-in-slow: fade-in 320ms ease-out;
+  --animate-fade-out: fade-out 200ms ease-in forwards;
 
-  [data-theme="light"] .glass-capsule,
-  [data-theme="light"] .glass-highlight::before {
-    --glass-tint: rgb(255 255 255 / 0.42);
-    --glass-sheen: rgb(255 255 255 / 0.55);
-    --glass-edge: rgb(255 255 255 / 0.5);
-    --glass-rim: rgb(255 255 255 / 0.9);
-    --glass-shadow: rgb(33 51 99 / 0.16);
-    --glass-line: rgb(52 57 91 / 0.2);
-  }
-
-  .glass-highlight {
-    position: relative;
-    isolation: isolate;
-  }
-
-  .glass-highlight::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    border-radius: inherit;
-    pointer-events: none;
-    opacity: 0;
-    transition: opacity 300ms ease;
-  }
-
-  .glass-highlight:hover::before,
-  .glass-highlight:focus-visible::before {
-    opacity: 1;
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .glass-highlight::before {
-      transition: none;
+  @keyframes modal-in {
+    from {
+      opacity: 0;
+      transform: translateY(12px) scale(0.98);
     }
   }
+
+  @keyframes modal-out {
+    to {
+      opacity: 0;
+      transform: translateY(8px) scale(0.98);
+    }
+  }
+
+  @keyframes stage-in {
+    from {
+      transform: scale(0.96);
+    }
+  }
+
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+    }
+  }
+
+  @keyframes fade-out {
+    to {
+      opacity: 0;
+    }
+  }
+}
+
+@utility glass-capsule {
+  @apply box-border border border-solid border-(--glass-edge) border-t-(--glass-rim) bg-(--glass-tint) bg-[linear-gradient(170deg,var(--glass-sheen),transparent_60%)] shadow-[0_8px_24px_-10px_var(--glass-shadow),inset_0_1px_0_var(--glass-edge),inset_0_-1px_0_rgb(255_255_255/0.03)] backdrop-blur-[14px] backdrop-saturate-170;
+}
+
+@utility glass-highlight {
+  @apply relative isolate before:glass-capsule before:pointer-events-none before:absolute before:inset-0 before:-z-1 before:rounded-[inherit] before:opacity-0 before:transition-opacity before:duration-300 hover-focus:before:opacity-100 motion-reduce:before:transition-none;
+}
+
+/* On narrow screens in daylight, clear the upper ring, which scales with the
+   sky's height; the header already takes up the first 4.75rem. */
+@utility title {
+  @apply mx-0 mt-[0.25em] mb-0 text-left max-[720px]:light:mt-[max(0.25em,16lvh-4.75rem)];
 }
 
 @layer base {
   [data-theme="light"] {
     --color-bg: #e9f0f8;
-    --sky-edge: rgb(189 200 227);
     --color-surface: #ffffff;
     --color-surface-raised: #f4f7fb;
     --color-line: rgb(30 45 90 / 0.16);
@@ -119,6 +138,11 @@
     --color-violet: #5b3fd0;
     --color-link-hover: #670014;
     --color-quote: #2c3349;
+    --glass-tint: rgb(255 255 255 / 0.42);
+    --glass-sheen: rgb(255 255 255 / 0.55);
+    --glass-edge: rgb(255 255 255 / 0.5);
+    --glass-rim: rgb(255 255 255 / 0.9);
+    --glass-shadow: rgb(33 51 99 / 0.16);
     color-scheme: light;
   }
 
@@ -137,64 +161,6 @@
     --color-link-hover: #ff9eab;
     --color-quote: #d3d9ee;
     color-scheme: dark;
-  }
-
-  :root {
-    font-family: var(--font-sans);
-    font-weight: 400;
-    color-scheme: dark;
-    color: var(--color-ink);
-    background-color: var(--color-bg);
-    font-synthesis: none;
-    text-rendering: optimizeLegibility;
-    -webkit-font-smoothing: antialiased;
-    -moz-osx-font-smoothing: grayscale;
-    -webkit-text-size-adjust: 100%;
-    text-size-adjust: 100%;
-  }
-
-  body {
-    margin: 0;
-    padding: 0;
-    min-width: 320px;
-    min-height: 100vh;
-    font-size: 1.1875rem;
-    line-height: 1.75;
-    background-color: var(--color-bg);
-    background-image:
-      radial-gradient(
-        56rem 30rem at 82% -10rem,
-        rgb(110 70 230 / 0.2),
-        transparent 70%
-      ),
-      radial-gradient(
-        48rem 26rem at 12% -8rem,
-        rgb(40 110 200 / 0.16),
-        transparent 70%
-      ),
-      radial-gradient(
-        30rem 18rem at 55% -6rem,
-        rgb(255 210 130 / 0.07),
-        transparent 70%
-      );
-    background-repeat: no-repeat;
-    overflow-x: clip;
-  }
-
-  [data-theme="light"] body {
-    background-image: radial-gradient(
-        42rem 28rem at 5% 12rem,
-        rgb(255 229 210 / 0.56),
-        transparent 75%
-      ),
-      linear-gradient(180deg, #afc0e5, #f7edeb 46vh, #e9f0f8 90vh);
-  }
-
-  @media (max-width: 720px) {
-    body {
-      font-size: 1.125rem;
-      line-height: 1.7;
-    }
   }
 
   a {
@@ -426,68 +392,5 @@
       width: 100%;
       object-fit: contain;
     }
-  }
-
-  .title {
-    margin: 0.25em 0 0;
-    text-align: left;
-  }
-
-  @media (max-width: 720px) {
-    /* Clear of the upper ring, which scales with the sky's height. The
-       header already takes up the first 4.75rem. */
-    [data-theme="light"] article > .title {
-      margin-top: max(0.25em, 16lvh - 4.75rem);
-    }
-  }
-
-  .article-reading-time {
-    text-align: left;
-    margin: 1.1em 0 2.25em;
-  }
-
-  html:has(dialog:modal) {
-    overflow: hidden;
-  }
-
-  /* Headings and footnotes that are jumped to stay clear of the bar. */
-  html:has(.reading-bar) {
-    scroll-padding-top: 1.5rem;
-  }
-
-  .footnote-ref {
-    color: var(--color-accent);
-    cursor: pointer;
-    text-decoration: none;
-    font-size: 0.75em;
-    vertical-align: super;
-    line-height: 0;
-  }
-
-  .footnote-ref:hover {
-    text-decoration: underline;
-  }
-
-  .footnote-def {
-    display: block;
-    width: 100%;
-    box-sizing: border-box;
-    font-size: 0.88em;
-    color: var(--color-ink-muted);
-    margin-top: 0.75em;
-    padding: 0.5em 0 0.5em 1.1em;
-    border-left: 2px solid var(--color-line);
-    line-height: 1.65;
-  }
-
-  .footnote-def .footnote-num {
-    color: var(--color-accent);
-    font-weight: 600;
-    margin-right: 0.25rem;
-    text-decoration: none;
-  }
-
-  .footnote-def .footnote-num:hover {
-    text-decoration: underline;
   }
 }

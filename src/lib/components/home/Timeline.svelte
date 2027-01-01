@@ -31,6 +31,22 @@
   const totalMinutes = (writings: { words: number }[]) =>
     minutesToRead(writings.reduce((sum, { words }) => sum + words, 0));
 
+  const glow =
+    "before:absolute before:bg-[radial-gradient(closest-side,rgb(255_47_79/0.36),rgb(255_47_79/0.13)_45%,transparent)]";
+  // Only the check keeps its color, so it stands out from its halo.
+  const faded =
+    "[--color-ink-strong:var(--color-ink-read)] [--color-ink:var(--color-ink-read)]";
+  // A mask over something this tall is slow to scroll, so the sides fade in
+  // the color itself, and only the short caps are masked. Short of the edge on
+  // xl, so a scrollbar counted in 100vw can't push it past the page.
+  const wash = [
+    "pointer-events-none absolute inset-x-[calc(-1*var(--bleed))] inset-y-24 -z-1 bg-bg/45 light:hidden",
+    "[--gutter:calc(1.5rem+max(0px,(100vw-64rem)/2))] max-[720px]:[--gutter:1.25rem] [--bleed:var(--gutter)] xl:[--bleed:calc(var(--gutter)-1rem)] [--dark:rgb(from_var(--color-bg)_r_g_b/0.45)] [--fade:transparent,rgb(0_0_0/0.1)_20%,rgb(0_0_0/0.33)_40%,rgb(0_0_0/0.67)_60%,rgb(0_0_0/0.9)_80%,#000]",
+    "xl:bg-transparent xl:bg-[linear-gradient(90deg,transparent,rgb(from_var(--color-bg)_r_g_b/0.045)_calc(var(--bleed)*0.2),rgb(from_var(--color-bg)_r_g_b/0.15)_calc(var(--bleed)*0.4),rgb(from_var(--color-bg)_r_g_b/0.3)_calc(var(--bleed)*0.6),rgb(from_var(--color-bg)_r_g_b/0.405)_calc(var(--bleed)*0.8),var(--dark)_var(--bleed),var(--dark)_calc(100%-var(--bleed)),rgb(from_var(--color-bg)_r_g_b/0.405)_calc(100%-var(--bleed)*0.8),rgb(from_var(--color-bg)_r_g_b/0.3)_calc(100%-var(--bleed)*0.6),rgb(from_var(--color-bg)_r_g_b/0.15)_calc(100%-var(--bleed)*0.4),rgb(from_var(--color-bg)_r_g_b/0.045)_calc(100%-var(--bleed)*0.2),transparent)]",
+    "before:absolute before:inset-x-0 before:bottom-full before:h-48 before:[background:inherit] before:[mask-image:linear-gradient(180deg,var(--fade))]",
+    "after:absolute after:inset-x-0 after:top-full after:h-48 after:[background:inherit] after:[mask-image:linear-gradient(0deg,var(--fade))]",
+  ];
+
   // The aura has already measured the entries as the page starts, so only later
   // changes count.
   let aura: TimelineAura;
@@ -59,8 +75,8 @@
   {/if}
 {/snippet}
 
-<section class="timeline relative isolate w-full" aria-label="Timeline">
-  <div class="wash" aria-hidden="true"></div>
+<section class="timeline relative isolate w-full [--color-check:var(--color-ink-strong)]" aria-label="Timeline">
+  <div class={wash} aria-hidden="true"></div>
   <!-- In the page once for every essay to draw. It's sized to nothing because
        `display: none` would also turn off its gradients. -->
   <svg class="absolute size-0" aria-hidden="true">
@@ -94,7 +110,7 @@
     </p>
     {#each months as month (month.iso)}
       <h2
-        class="month relative font-display text-2xl leading-tight font-semibold tracking-tight text-ink-strong"
+        class="relative mx-auto mt-22 mb-0 w-fit first-of-type:mt-0 font-display text-2xl leading-tight font-semibold tracking-tight text-ink-strong"
         data-writing
       >
         {month.name}
@@ -109,12 +125,17 @@
             <li
               id={entry.anchor}
               class={[
-                "essay relative m-0 flex flex-col items-center text-center",
-                status !== "unread" && "opened",
-                status === "read" && "read",
+                "essay relative m-0 flex scroll-mt-[25vh] flex-col items-center pt-20 pb-4 text-center",
+                status !== "unread" && faded,
               ]}
             >
-              <span class="core" data-crystal>
+              <span
+                class={[
+                  "relative block h-24 max-[720px]:h-19",
+                  status !== "read" && [glow, "before:-inset-x-19 before:-inset-y-14"],
+                ]}
+                data-crystal
+              >
                 {@render crystal(status)}
               </span>
               <a
@@ -139,13 +160,18 @@
             </li>
           {:else}
             {@const spot = spots.get(entry.href)!}
+            <!-- The space left over is split either side of an entry, so it never
+                 runs past the column's edges. It's positioned to sit over the
+                 smoke, which is too, and kept clear of the smoke below an
+                 essay. -->
             <li
               id={entry.anchor}
               class={[
-                "scattered",
-                entry.essay && "small-essay",
-                status !== "unread" && "opened",
-                status === "read" && "read",
+                "relative m-0 grid scroll-mt-[25vh] [.essay+&]:mt-20",
+                entry.essay
+                  ? "mt-[calc(3rem+var(--space-above)*2rem)] grid-cols-[minmax(0,var(--before))_fit-content(88%)_minmax(0,var(--after))]"
+                  : "mt-[calc(2rem+var(--space-above)*2.75rem)] grid-cols-[minmax(0,var(--before))_fit-content(82%)_minmax(0,var(--after))]",
+                status !== "unread" && faded,
               ]}
               style:--before="{spot.across.toFixed(3)}fr"
               style:--after="{(1 - spot.across).toFixed(3)}fr"
@@ -157,7 +183,12 @@
                   href={entry.href}
                   data-writing
                 >
-                  <span class="small-core">
+                  <span
+                    class={[
+                      "relative mt-[0.15rem] block h-[2.6rem] flex-none",
+                      status !== "read" && [glow, "before:-inset-x-[1.9rem] before:-inset-y-6"],
+                    ]}
+                  >
                     {@render crystal(status)}
                   </span>
                   <span>
@@ -182,13 +213,26 @@
                   href={entry.href}
                   data-writing
                 >
+                  <!-- A check takes up only the dot's space, so the title stays
+                       in place. -->
                   <span
-                    class="mote"
+                    class={[
+                      "size-1.75 flex-none rounded-full",
+                      status === "read" ? "grid place-content-center" : "bg-ink/85",
+                    ]}
                     data-dot={status === "read" ? "check" : ""}
                     aria-hidden="true"
                   >
                     {#if status === "read"}
-                      <svg class="check" viewBox="0 0 16 16">
+                      <svg
+                        class="size-[15px]"
+                        viewBox="0 0 16 16"
+                        fill="none"
+                        stroke="var(--color-check)"
+                        stroke-width="2.4"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                      >
                         <path d={CHECK_PATH} />
                       </svg>
                     {/if}
@@ -212,194 +256,3 @@
     {/each}
   </div>
 </section>
-
-<style>
-  /* A mask over something this tall is slow to scroll, so the sides fade in
-     the color itself, and only the short caps are masked. */
-  .wash {
-    --gutter: calc(1.5rem + max(0px, (100vw - 64rem) / 2));
-    --bleed: var(--gutter);
-    --cap: 12rem;
-    --dark: rgb(from var(--color-bg) r g b / 0.45);
-    position: absolute;
-    inset: 6rem calc(-1 * var(--bleed));
-    z-index: -1;
-    pointer-events: none;
-    background: var(--dark);
-  }
-
-  .wash::before,
-  .wash::after {
-    content: "";
-    position: absolute;
-    inset-inline: 0;
-    height: var(--cap);
-    background: inherit;
-    --fade:
-      transparent, rgb(0 0 0 / 0.1) 20%, rgb(0 0 0 / 0.33) 40%,
-      rgb(0 0 0 / 0.67) 60%, rgb(0 0 0 / 0.9) 80%, #000;
-  }
-
-  .wash::before {
-    bottom: 100%;
-    mask-image: linear-gradient(180deg, var(--fade));
-  }
-
-  .wash::after {
-    top: 100%;
-    mask-image: linear-gradient(0deg, var(--fade));
-  }
-
-  @media (max-width: 720px) {
-    .wash {
-      --gutter: 1.25rem;
-    }
-  }
-
-  @media (min-width: 1280px) {
-    .wash {
-      /* Short of the edge, so a scrollbar counted in 100vw can't push it
-         past the page. */
-      --bleed: calc(var(--gutter) - 1rem);
-      background: linear-gradient(
-        90deg,
-        transparent,
-        rgb(from var(--color-bg) r g b / 0.045) calc(var(--bleed) * 0.2),
-        rgb(from var(--color-bg) r g b / 0.15) calc(var(--bleed) * 0.4),
-        rgb(from var(--color-bg) r g b / 0.3) calc(var(--bleed) * 0.6),
-        rgb(from var(--color-bg) r g b / 0.405) calc(var(--bleed) * 0.8),
-        var(--dark) var(--bleed),
-        var(--dark) calc(100% - var(--bleed)),
-        rgb(from var(--color-bg) r g b / 0.405) calc(100% - var(--bleed) * 0.8),
-        rgb(from var(--color-bg) r g b / 0.3) calc(100% - var(--bleed) * 0.6),
-        rgb(from var(--color-bg) r g b / 0.15) calc(100% - var(--bleed) * 0.4),
-        rgb(from var(--color-bg) r g b / 0.045) calc(100% - var(--bleed) * 0.2),
-        transparent
-      );
-    }
-  }
-
-  :global([data-theme="light"]) .wash {
-    display: none;
-  }
-
-  .month {
-    width: fit-content;
-    margin: 5.5rem auto 0;
-  }
-
-  .month:first-of-type {
-    margin-top: 0;
-  }
-
-  /* The space left over is split either side of an entry, so it never runs
-     past the column's edges. It's positioned to sit over the smoke, which is
-     too. */
-  .scattered {
-    position: relative;
-    display: grid;
-    grid-template-columns:
-      minmax(0, var(--before))
-      fit-content(82%)
-      minmax(0, var(--after));
-    margin: calc(2rem + var(--space-above) * 2.75rem) 0 0;
-  }
-
-  .small-essay {
-    grid-template-columns:
-      minmax(0, var(--before))
-      fit-content(88%)
-      minmax(0, var(--after));
-    margin-top: calc(3rem + var(--space-above) * 2rem);
-  }
-
-  .essay {
-    padding-block: 5rem 1rem;
-  }
-
-  /* Shows what's around an entry that's linked to. */
-  li {
-    scroll-margin-top: 25vh;
-  }
-
-  /* Clear of the smoke below an essay. */
-  .essay + .scattered {
-    margin-top: 5rem;
-  }
-
-  .timeline {
-    --color-check: var(--color-ink-strong);
-  }
-
-  .mote {
-    flex: none;
-    width: 0.4375rem;
-    height: 0.4375rem;
-    border-radius: 50%;
-    background: rgb(from var(--color-ink) r g b / 0.85);
-  }
-
-  .core,
-  .small-core {
-    position: relative;
-    display: block;
-    height: 6rem;
-  }
-
-  .small-core {
-    flex: none;
-    height: 2.6rem;
-    margin-top: 0.15rem;
-  }
-
-  .core::before,
-  .small-core::before {
-    content: "";
-    position: absolute;
-    inset: -3.5rem -4.75rem;
-    background: radial-gradient(
-      closest-side,
-      rgb(255 47 79 / 0.36),
-      rgb(255 47 79 / 0.13) 45%,
-      transparent
-    );
-  }
-
-  .small-core::before {
-    inset: -1.5rem -1.9rem;
-  }
-
-  .opened {
-    --color-ink: var(--color-ink-read);
-    --color-ink-strong: var(--color-ink-read);
-  }
-
-  /* Takes up only the dot's space, so the title stays in place. */
-  .read .mote {
-    display: grid;
-    place-content: center;
-    background: none;
-  }
-
-  /* Not faded like the rest, so it stands out from its halo. */
-  .check {
-    width: 15px;
-    height: 15px;
-    fill: none;
-    stroke: var(--color-check);
-    stroke-width: 2.4;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-  }
-
-  .read .core::before,
-  .read .small-core::before {
-    display: none;
-  }
-
-  @media (max-width: 720px) {
-    .core {
-      height: 4.75rem;
-    }
-  }
-</style>
