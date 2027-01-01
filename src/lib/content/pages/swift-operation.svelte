@@ -316,7 +316,7 @@ private enum DisablePreviewDelayKey: OperationContext.Key {
     is used to also power dev tools that analyze the run time of every
     single operation in the app.
   </p>
-  <img class="dev-tools-image" src="/images/swift-operation/dev-tools-1.jpeg" alt="Dev tools showing the results of many operations displayed on a single scrollable list.">
+  <img class="w-[300px] max-md:w-full" src="/images/swift-operation/dev-tools-1.jpeg" alt="Dev tools showing the results of many operations displayed on a single scrollable list.">
   <p>
     To handle automatically displaying alerts when an operation succeeds
     or fails, I also created another
@@ -667,17 +667,3 @@ public protocol OperationRunSpecification {
   </p>
   <p>— 9/26/25</p>
 </article>
-
-<style>
-  .dev-tools-image {
-    width: 300px;
-    max-width: 100%;
-    height: auto;
-  }
-
-  @media (max-width: 768px) {
-    .dev-tools-image {
-      width: 100%;
-    }
-  }
-</style>

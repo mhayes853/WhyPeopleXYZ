@@ -59,8 +59,11 @@
   class="relative z-10 mt-14 mb-36 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-20 text-left max-[860px]:mt-14 max-[860px]:mb-20 max-[860px]:grid-cols-1 max-[860px]:gap-y-20"
 >
   <div class="max-w-[34rem] max-[860px]:order-2" data-intro>
+    <!-- The gradient reads as uneven once the name sits on one line. It also
+         only covers the element's box, and the tight leading would clip the
+         tail of the "y" without the padding. -->
     <h1
-      class="hero-name mt-0 text-[clamp(3rem,1.9rem+4.4vw,5.4rem)] leading-[0.95]"
+      class="mt-0 mb-[calc(1.5rem-0.14em)] bg-clip-text pb-[0.14em] text-[clamp(3rem,1.9rem+4.4vw,5.4rem)] leading-[0.95] font-bold tracking-[-0.045em] drop-shadow-[0_0_30px_rgb(140_130_255/0.35)] min-[860px]:bg-[linear-gradient(100deg,#fff_20%,#dfe4ff_50%,#e0c8ff_68%,#ff8c9c)] min-[860px]:text-transparent light:filter-none min-[860px]:light:bg-[linear-gradient(100deg,#0b0f1d_20%,#26305a_50%,#5b3fd0_72%,#c8102e)]"
     >
       Matthew Hayes
     </h1>
@@ -79,7 +82,10 @@
         class="mx-0.5 inline-block h-[1.15em] w-auto align-[-0.2em] drop-shadow-[0_0_0.5rem_rgba(255,47,79,0.6)]"
       />
       come infrequently because they are polished. Global notes
-      <span class="note-dot" aria-hidden="true"></span>
+      <span
+        class="mx-1 inline-block size-2 rounded-full bg-ink/95 align-[0.12em] shadow-[0_0_0.6rem_0.2rem_rgb(157_125_255/0.65)]"
+        aria-hidden="true"
+      ></span>
       are more frequent and less polished.
     </p>
     <section class="@container mt-10" aria-labelledby="contact">
@@ -127,59 +133,3 @@
     <ContactLink href="/rss.xml" label="RSS Feed" alt="RSS" icon={rssIcon} />
   </HomeList>
 </div>
-
-<style>
-  .note-dot {
-    display: inline-block;
-    width: 0.5rem;
-    height: 0.5rem;
-    margin-inline: 0.25rem;
-    vertical-align: 0.12em;
-    border-radius: 50%;
-    background: rgb(from var(--color-ink) r g b / 0.95);
-    box-shadow: 0 0 0.6rem 0.2rem rgb(157 125 255 / 0.65);
-  }
-
-  .hero-name {
-    /* The gradient only covers the element's box, and the tight leading would
-       clip the tail of the "y". */
-    padding-bottom: 0.14em;
-    margin-bottom: calc(1.5rem - 0.14em);
-    font-weight: 700;
-    letter-spacing: -0.045em;
-    color: transparent;
-    background-image: linear-gradient(
-      100deg,
-      #ffffff 20%,
-      #dfe4ff 50%,
-      #e0c8ff 68%,
-      #ff8c9c 100%
-    );
-    background-clip: text;
-    -webkit-background-clip: text;
-    filter: drop-shadow(0 0 30px rgb(140 130 255 / 0.35));
-  }
-
-  :global([data-theme="light"]) .hero-name {
-    background-image: linear-gradient(
-      100deg,
-      #0b0f1d 20%,
-      #26305a 50%,
-      #5b3fd0 72%,
-      #c8102e 100%
-    );
-    filter: none;
-  }
-
-  /* The gradient reads as uneven once the name sits on one line. */
-  @media (max-width: 860px) {
-    .hero-name {
-      color: var(--color-ink-strong);
-      background: none;
-    }
-
-    :global([data-theme="light"]) .hero-name {
-      background: none;
-    }
-  }
-</style>

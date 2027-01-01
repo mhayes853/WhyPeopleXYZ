@@ -20,7 +20,7 @@
   <ReadingTime />
 
   <CrystalScene
-    class="mb-10 aspect-[16/10] w-full rounded-[1.5rem] border border-line max-[720px]:aspect-square"
+    class="mb-10 aspect-16/10 w-full rounded-3xl border border-line max-[720px]:aspect-square"
   />
 
   <p>Some info about me.</p>

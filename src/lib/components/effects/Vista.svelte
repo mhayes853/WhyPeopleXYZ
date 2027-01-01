@@ -54,6 +54,31 @@
   const light = $derived(
     sceneTime.automatic ? daylight(sceneTime.now) : fixedDaylight(sceneTime.minutes),
   );
+  const hasIntro = $derived(Boolean(intro && offset !== intro.timeline));
+
+  // Shadows are lifted after blurring so dark ink stays legible even over the
+  // trees at dusk. `--edge` keeps the filter surface inside the mask's outer
+  // edges on a wide monitor, and the filter maps black to ~61% and white to
+  // 100% so pale horizon colors aren't clipped to white.
+  const focusBase = [
+    "absolute inset-0 mx-auto max-w-[calc(2*var(--edge))] [--edge:calc(var(--column)+12rem)]",
+    "[--across:linear-gradient(90deg,transparent_calc(50%-var(--edge)),#000_calc(50%-var(--column)),#000_calc(50%+var(--column)),transparent_calc(50%+var(--edge)))]",
+    "[backdrop-filter:blur(16px)_saturate(1.35)_contrast(0.24)_brightness(1.61)]",
+    "supports-[not_((backdrop-filter:blur(1px))_or_(-webkit-backdrop-filter:blur(1px)))]:bg-[rgb(233_240_248/0.8)]",
+  ];
+  // Even the narrower article mask is solid across narrow screens.
+  const focusDefaultMask =
+    "[--sky:linear-gradient(rgb(0_0_0/0.84)_20%,#000_44%)] [mask-image:var(--across),var(--sky)] mask-intersect max-[44rem]:[mask-image:var(--sky)]";
+  // The name can take more detail than the body copy, so the clouds show
+  // through at the top.
+  const focusIntroMask = [
+    "[--top:calc(var(--intro-top)-var(--offset))] [--right:calc(50%+var(--intro-end))] [--timeline-y:calc(var(--timeline-top)-var(--offset))]",
+    "[--sky:linear-gradient(rgb(0_0_0/0.52)_min(var(--top),12%),rgb(0_0_0/0.84)_clamp(20%,var(--top)+11rem,31%),#000_44%)]",
+    "[--copy:linear-gradient(90deg,#000_var(--right),transparent_calc(var(--right)+13rem))]",
+    "[--timeline:linear-gradient(transparent_calc(var(--timeline-y)-8rem),#000_var(--timeline-y))]",
+    "[mask-image:var(--across),var(--sky),var(--copy),var(--timeline)] [mask-composite:intersect,intersect,add]",
+    "max-[860px]:[mask-image:var(--sky),linear-gradient(transparent_calc(var(--top)-6rem),#000_var(--top))] max-[860px]:mask-intersect",
+  ];
 
   $effect(() => {
     if (pathname !== "/") return;
@@ -343,9 +368,11 @@
     class:invisible={status === "fallback"}
   ></canvas>
   <div
-    class="focus absolute inset-0"
-    class:reading={pathname !== "/"}
-    class:intro={intro && offset !== intro.timeline}
+    class={[
+      focusBase,
+      pathname !== "/" ? "[--column:22rem]" : "[--column:31rem]",
+      hasIntro ? focusIntroMask : focusDefaultMask,
+    ]}
     style:--intro-top={intro && `${intro.top}px`}
     style:--intro-end={intro && `${intro.end}px`}
     style:--timeline-top={intro && `${intro.timeline}px`}
@@ -353,103 +380,7 @@
   ></div>
 </div>
 
-<div class="edge-top" aria-hidden="true"></div>
-
-<style>
-  .edge-top {
-    display: none;
-  }
-  @supports (-webkit-touch-callout: none) {
-    .edge-top {
-      display: block;
-      position: fixed;
-      inset-inline: 0;
-      top: 0;
-      z-index: 0;
-      pointer-events: none;
-      height: 3rem;
-      background-color: var(--sky-edge);
-      mask-image: linear-gradient(#000, transparent);
-      -webkit-mask-image: linear-gradient(#000, transparent);
-    }
-  }
-
-  /* Shadows are lifted after blurring so dark ink stays legible even over the
-     trees at dusk. */
-  .focus {
-    --column: 31rem;
-    /* Keeps the filter surface inside the mask's outer edges on a monitor much
-       wider than the page. */
-    --edge: calc(var(--column) + 12rem);
-    max-width: calc(2 * var(--edge));
-    margin-inline: auto;
-    --across: linear-gradient(
-      90deg,
-      transparent calc(50% - var(--edge)),
-      #000 calc(50% - var(--column)),
-      #000 calc(50% + var(--column)),
-      transparent calc(50% + var(--edge))
-    );
-    --sky: linear-gradient(rgb(0 0 0 / 0.84) 20%, #000 44%);
-    /* Maps black to about 61% and white to 100%, so the pale colors near the
-       horizon aren't clipped to white. */
-    --lens: blur(16px) saturate(1.35) contrast(0.24) brightness(1.61);
-    -webkit-backdrop-filter: var(--lens);
-    backdrop-filter: var(--lens);
-    mask-image: var(--across), var(--sky);
-    mask-composite: intersect;
-  }
-
-  .focus.reading {
-    --column: 22rem;
-  }
-
-  @media (max-width: 44rem) {
-    /* Even the narrower article mask is solid across the screen. */
-    .focus {
-      mask-image: var(--sky);
-    }
-  }
-
-  .focus.intro {
-    --top: calc(var(--intro-top) - var(--offset));
-    --right: calc(50% + var(--intro-end));
-    --timeline-y: calc(var(--timeline-top) - var(--offset));
-    /* The name can take more detail than the body copy, so the clouds show
-       through at the top. */
-    --sky: linear-gradient(
-      rgb(0 0 0 / 0.52) min(var(--top), 12%),
-      rgb(0 0 0 / 0.84) clamp(20%, var(--top) + 11rem, 31%),
-      #000 44%
-    );
-    --copy: linear-gradient(
-      90deg,
-      #000 var(--right),
-      transparent calc(var(--right) + 13rem)
-    );
-    --timeline: linear-gradient(
-      transparent calc(var(--timeline-y) - 8rem),
-      #000 var(--timeline-y)
-    );
-    mask-image: var(--across), var(--sky), var(--copy), var(--timeline);
-    mask-composite: intersect, intersect, add;
-  }
-
-  @media (max-width: 860px) {
-    .focus.intro {
-      mask-image:
-        var(--sky),
-        linear-gradient(
-          transparent calc(var(--top) - 6rem),
-          #000 var(--top)
-        );
-      mask-composite: intersect;
-    }
-  }
-
-  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-    .focus {
-      background: rgb(233 240 248 / 0.8);
-    }
-  }
-</style>
+<div
+  class="pointer-events-none fixed inset-x-0 top-0 z-0 hidden h-12 bg-[rgb(189_200_227)] mask-[linear-gradient(#000,transparent)] ios:block"
+  aria-hidden="true"
+></div>

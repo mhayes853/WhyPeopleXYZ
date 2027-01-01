@@ -19,14 +19,17 @@
   onMount(() => startLiquidGlass(canvas, title));
 </script>
 
-<div class="glass-container">
-  <canvas bind:this={canvas}></canvas>
-  <div class="glass-title" bind:this={title}>
-    <h2>Thoughts on Liquid Glass</h2>
+<div class="relative w-full transform-gpu pt-[1em]">
+  <canvas bind:this={canvas} class="block h-auto w-full rounded-[20px]"></canvas>
+  <div
+    class="pointer-events-none absolute top-0 left-0 flex max-w-[400px] flex-col items-center justify-center text-center text-white max-md:max-w-[180px]"
+    bind:this={title}
+  >
+    <h2 class="text-[clamp(1.2rem,5vw,2.5rem)] leading-[1.1]">Thoughts on Liquid Glass</h2>
     <b>By Matthew Hayes</b>
   </div>
 </div>
-<p class="caption">
+<p class="opacity-50">
   Move your cursor around, or tap around the image on mobile to see how
   accessible the text is in different areas.
 </p>
@@ -176,49 +179,3 @@
     <a href="https://github.com/bergice/liquidglass">here</a>. Thanks!
   </p>
 </article>
-
-<style>
-  canvas {
-    display: block;
-    width: 100%;
-    height: auto;
-    border-radius: 20px;
-  }
-
-  h2 {
-    font-size: clamp(1.2rem, 5vw, 2.5rem);
-    line-height: 1.1;
-  }
-
-  .glass-container {
-    position: relative;
-    width: 100%;
-    max-width: 100%;
-    transform: translateZ(0);
-    padding-top: 1em;
-  }
-
-  .glass-title {
-    max-width: 400px;
-    position: absolute;
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    align-items: center;
-    text-align: center;
-    pointer-events: none;
-    color: white;
-    top: 0;
-    left: 0;
-  }
-
-  .caption {
-    opacity: 0.5;
-  }
-
-  @media (max-width: 768px) {
-    .glass-title {
-      max-width: 180px;
-    }
-  }
-</style>
