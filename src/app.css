@@ -157,64 +157,6 @@
     color-scheme: dark;
   }
 
-  :root {
-    font-family: var(--font-sans);
-    font-weight: 400;
-    color-scheme: dark;
-    color: var(--color-ink);
-    background-color: var(--color-bg);
-    font-synthesis: none;
-    text-rendering: optimizeLegibility;
-    -webkit-font-smoothing: antialiased;
-    -moz-osx-font-smoothing: grayscale;
-    -webkit-text-size-adjust: 100%;
-    text-size-adjust: 100%;
-  }
-
-  body {
-    margin: 0;
-    padding: 0;
-    min-width: 320px;
-    min-height: 100vh;
-    font-size: 1.1875rem;
-    line-height: 1.75;
-    background-color: var(--color-bg);
-    background-image:
-      radial-gradient(
-        56rem 30rem at 82% -10rem,
-        rgb(110 70 230 / 0.2),
-        transparent 70%
-      ),
-      radial-gradient(
-        48rem 26rem at 12% -8rem,
-        rgb(40 110 200 / 0.16),
-        transparent 70%
-      ),
-      radial-gradient(
-        30rem 18rem at 55% -6rem,
-        rgb(255 210 130 / 0.07),
-        transparent 70%
-      );
-    background-repeat: no-repeat;
-    overflow-x: clip;
-  }
-
-  [data-theme="light"] body {
-    background-image: radial-gradient(
-        42rem 28rem at 5% 12rem,
-        rgb(255 229 210 / 0.56),
-        transparent 75%
-      ),
-      linear-gradient(180deg, #afc0e5, #f7edeb 46vh, #e9f0f8 90vh);
-  }
-
-  @media (max-width: 720px) {
-    body {
-      font-size: 1.125rem;
-      line-height: 1.7;
-    }
-  }
-
   a {
     font-weight: 500;
     color: var(--color-accent);
