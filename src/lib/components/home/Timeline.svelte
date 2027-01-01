@@ -36,6 +36,16 @@
   // Only the check keeps its color, so it stands out from its halo.
   const faded =
     "[--color-ink-strong:var(--color-ink-read)] [--color-ink:var(--color-ink-read)]";
+  // A mask over something this tall is slow to scroll, so the sides fade in
+  // the color itself, and only the short caps are masked. Short of the edge on
+  // xl, so a scrollbar counted in 100vw can't push it past the page.
+  const wash = [
+    "pointer-events-none absolute inset-x-[calc(-1*var(--bleed))] inset-y-24 -z-1 bg-bg/45 light:hidden",
+    "[--gutter:calc(1.5rem+max(0px,(100vw-64rem)/2))] max-[720px]:[--gutter:1.25rem] [--bleed:var(--gutter)] xl:[--bleed:calc(var(--gutter)-1rem)] [--dark:rgb(from_var(--color-bg)_r_g_b/0.45)] [--fade:transparent,rgb(0_0_0/0.1)_20%,rgb(0_0_0/0.33)_40%,rgb(0_0_0/0.67)_60%,rgb(0_0_0/0.9)_80%,#000]",
+    "xl:bg-transparent xl:bg-[linear-gradient(90deg,transparent,rgb(from_var(--color-bg)_r_g_b/0.045)_calc(var(--bleed)*0.2),rgb(from_var(--color-bg)_r_g_b/0.15)_calc(var(--bleed)*0.4),rgb(from_var(--color-bg)_r_g_b/0.3)_calc(var(--bleed)*0.6),rgb(from_var(--color-bg)_r_g_b/0.405)_calc(var(--bleed)*0.8),var(--dark)_var(--bleed),var(--dark)_calc(100%-var(--bleed)),rgb(from_var(--color-bg)_r_g_b/0.405)_calc(100%-var(--bleed)*0.8),rgb(from_var(--color-bg)_r_g_b/0.3)_calc(100%-var(--bleed)*0.6),rgb(from_var(--color-bg)_r_g_b/0.15)_calc(100%-var(--bleed)*0.4),rgb(from_var(--color-bg)_r_g_b/0.045)_calc(100%-var(--bleed)*0.2),transparent)]",
+    "before:absolute before:inset-x-0 before:bottom-full before:h-48 before:[background:inherit] before:[mask-image:linear-gradient(180deg,var(--fade))]",
+    "after:absolute after:inset-x-0 after:top-full after:h-48 after:[background:inherit] after:[mask-image:linear-gradient(0deg,var(--fade))]",
+  ];
 
   // The aura has already measured the entries as the page starts, so only later
   // changes count.
@@ -66,7 +76,7 @@
 {/snippet}
 
 <section class="timeline relative isolate w-full [--color-check:var(--color-ink-strong)]" aria-label="Timeline">
-  <div class="wash" aria-hidden="true"></div>
+  <div class={wash} aria-hidden="true"></div>
   <!-- In the page once for every essay to draw. It's sized to nothing because
        `display: none` would also turn off its gradients. -->
   <svg class="absolute size-0" aria-hidden="true">
@@ -246,74 +256,3 @@
     {/each}
   </div>
 </section>
-
-<style>
-  /* A mask over something this tall is slow to scroll, so the sides fade in
-     the color itself, and only the short caps are masked. */
-  .wash {
-    --gutter: calc(1.5rem + max(0px, (100vw - 64rem) / 2));
-    --bleed: var(--gutter);
-    --cap: 12rem;
-    --dark: rgb(from var(--color-bg) r g b / 0.45);
-    position: absolute;
-    inset: 6rem calc(-1 * var(--bleed));
-    z-index: -1;
-    pointer-events: none;
-    background: var(--dark);
-  }
-
-  .wash::before,
-  .wash::after {
-    content: "";
-    position: absolute;
-    inset-inline: 0;
-    height: var(--cap);
-    background: inherit;
-    --fade:
-      transparent, rgb(0 0 0 / 0.1) 20%, rgb(0 0 0 / 0.33) 40%,
-      rgb(0 0 0 / 0.67) 60%, rgb(0 0 0 / 0.9) 80%, #000;
-  }
-
-  .wash::before {
-    bottom: 100%;
-    mask-image: linear-gradient(180deg, var(--fade));
-  }
-
-  .wash::after {
-    top: 100%;
-    mask-image: linear-gradient(0deg, var(--fade));
-  }
-
-  @media (max-width: 720px) {
-    .wash {
-      --gutter: 1.25rem;
-    }
-  }
-
-  @media (min-width: 1280px) {
-    .wash {
-      /* Short of the edge, so a scrollbar counted in 100vw can't push it
-         past the page. */
-      --bleed: calc(var(--gutter) - 1rem);
-      background: linear-gradient(
-        90deg,
-        transparent,
-        rgb(from var(--color-bg) r g b / 0.045) calc(var(--bleed) * 0.2),
-        rgb(from var(--color-bg) r g b / 0.15) calc(var(--bleed) * 0.4),
-        rgb(from var(--color-bg) r g b / 0.3) calc(var(--bleed) * 0.6),
-        rgb(from var(--color-bg) r g b / 0.405) calc(var(--bleed) * 0.8),
-        var(--dark) var(--bleed),
-        var(--dark) calc(100% - var(--bleed)),
-        rgb(from var(--color-bg) r g b / 0.405) calc(100% - var(--bleed) * 0.8),
-        rgb(from var(--color-bg) r g b / 0.3) calc(100% - var(--bleed) * 0.6),
-        rgb(from var(--color-bg) r g b / 0.15) calc(100% - var(--bleed) * 0.4),
-        rgb(from var(--color-bg) r g b / 0.045) calc(100% - var(--bleed) * 0.2),
-        transparent
-      );
-    }
-  }
-
-  :global([data-theme="light"]) .wash {
-    display: none;
-  }
-</style>
