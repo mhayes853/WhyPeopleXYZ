@@ -51,7 +51,7 @@ export const getWritingsNewestFirst = (): Writing[] => {
   return cache;
 };
 
-export type WritingLink = { href: string; title: string };
+export type WritingLink = { href: string; title: string; essay: boolean };
 
 export type Neighbors = {
   newer: WritingLink | null;
@@ -62,7 +62,11 @@ export const getNeighbors = (href: string): Neighbors | null => {
   const writings = getWritingsNewestFirst();
   const index = writings.findIndex((writing) => writing.href === href);
   if (index === -1) return null;
-  const link = (i: number): WritingLink | null =>
-    writings[i] ? { href: writings[i].href, title: writings[i].title } : null;
+  const link = (i: number): WritingLink | null => {
+    const writing = writings[i];
+    if (!writing) return null;
+    const { href, title, essay } = writing;
+    return { href, title, essay: essay !== undefined };
+  };
   return { newer: link(index - 1), older: link(index + 1) };
 };
