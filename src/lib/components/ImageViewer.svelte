@@ -429,11 +429,11 @@
       bind:this={picture}
       class={[
         "absolute inset-0 m-auto max-h-full max-w-full origin-center will-change-transform",
+        panning ? "cursor-grabbing" : zoomed ? "cursor-grab" : "cursor-zoom-in",
         settling &&
           "transition-transform duration-240 ease-settle motion-reduce:transition-none",
       ]}
       style:transform="translate3d({x}px, {y}px, 0) scale({scale})"
-      style:cursor={panning ? "grabbing" : zoomed ? "grab" : "zoom-in"}
       draggable="false"
       onload={measure}
       {src}
