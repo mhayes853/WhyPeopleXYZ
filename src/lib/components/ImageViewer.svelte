@@ -448,7 +448,7 @@
         !controlsShown && "pointer-events-none opacity-0",
       ]}
     >
-      <span class="mx-auto block max-w-[42rem]">{alt}</span>
+      <span class="mx-auto block max-w-2xl">{alt}</span>
     </p>
   {/if}
 </dialog>

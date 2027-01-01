@@ -51,7 +51,7 @@
      it any taller, and lifts the fade above with it. The last thing on the page
      still has to scroll clear of both. -->
 <div
-  class="page relative isolate mx-auto box-border flex min-h-screen w-full max-w-[64rem] min-w-0 flex-col justify-start px-6 pb-28 max-[720px]:px-5 max-[720px]:pb-20 ios:pb-40"
+  class="page relative isolate mx-auto box-border flex min-h-screen w-full max-w-5xl min-w-0 flex-col justify-start px-6 pb-28 max-[720px]:px-5 max-[720px]:pb-20 ios:pb-40"
 >
   {@render children()}
 </div>
@@ -59,7 +59,7 @@
 <!-- Safari clips the fixed scenes at its bottom toolbar, so this gives it a
      solid edge. -->
 <div
-  class="pointer-events-none fixed inset-x-0 bottom-0 z-1 hidden h-3 bg-bg before:absolute before:inset-x-0 before:bottom-full before:h-10 before:bg-[linear-gradient(transparent,var(--color-bg))] ios:block"
+  class="pointer-events-none fixed inset-x-0 bottom-0 z-1 hidden h-3 bg-bg before:absolute before:inset-x-0 before:bottom-full before:h-10 before:bg-linear-to-b before:from-transparent before:to-bg ios:block"
   aria-hidden="true"
 ></div>
 <ImageViewer />

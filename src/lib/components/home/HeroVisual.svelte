@@ -25,7 +25,7 @@
     aria-label="About this photo"
     onclick={() => (showDetails = true)}
   >
-    <picture class="block aspect-[3/4] w-full">
+    <picture class="block aspect-3/4 w-full">
       <source
         type="image/avif"
         srcset="{portrait680Avif} 680w, {portrait1020Avif} 1020w"
@@ -118,7 +118,7 @@
     <!-- The photos grow in proportion to their aspect ratios, so both end up the
          same height. -->
     <div class="flex gap-1.5 bg-black">
-      <div class="relative aspect-[3/4] min-w-0 grow-[3] basis-0">
+      <div class="relative aspect-3/4 min-w-0 grow-3 basis-0">
         <picture class="block size-full">
           <source
             type="image/avif"
@@ -136,7 +136,7 @@
         </picture>
         {@render photoLabel("The summit")}
       </div>
-      <div class="relative aspect-[4/3] min-w-0 grow-[5.333] basis-0">
+      <div class="relative aspect-4/3 min-w-0 grow-[5.333] basis-0">
         <picture class="block size-full">
           <source
             type="image/avif"

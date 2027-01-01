@@ -278,7 +278,7 @@
 />
 
 {#if !failed}
-  <div class="relative mx-auto mt-5 w-full max-w-[42rem]" bind:this={root}>
+  <div class="relative mx-auto mt-5 w-full max-w-2xl" bind:this={root}>
     <div class="relative" style:height="{HEIGHT}px" bind:clientWidth={width}>
       {#if shown}
         <canvas

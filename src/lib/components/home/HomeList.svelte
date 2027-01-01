@@ -43,7 +43,7 @@
   >
     <div>
       <h2
-        class="m-0 max-w-[16rem] text-[2.0625rem] leading-[1.09] font-[560] tracking-[-0.037em]"
+        class="m-0 max-w-64 text-[2.0625rem] leading-[1.09] font-[560] tracking-[-0.037em]"
       >
         {title}
       </h2>

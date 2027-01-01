@@ -75,7 +75,7 @@
   onclick={closeFromBackdrop}
 >
   <div
-    class="relative max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain rounded-[1.5rem] border border-line bg-surface shadow-[0_0_0_1px_rgb(255_255_255/0.04),0_30px_80px_-20px_rgb(0_0_0/0.9),0_0_60px_-20px_rgb(255_47_79/0.25)]"
+    class="relative max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain rounded-3xl border border-line bg-surface shadow-[0_0_0_1px_rgb(255_255_255/0.04),0_30px_80px_-20px_rgb(0_0_0/0.9),0_0_60px_-20px_rgb(255_47_79/0.25)]"
   >
     <!-- First, so it takes focus when the dialog opens. -->
     <button

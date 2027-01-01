@@ -83,7 +83,7 @@
 </script>
 
 {#if active}
-  <div class="fixed inset-0 z-[1000]" aria-hidden="true">
+  <div class="fixed inset-0 z-1000" aria-hidden="true">
     {#if burning}
       <canvas bind:this={canvas} class="absolute inset-0 size-full"></canvas>
     {/if}
