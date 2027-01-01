@@ -115,6 +115,12 @@
   @apply relative isolate before:glass-capsule before:pointer-events-none before:absolute before:inset-0 before:-z-1 before:rounded-[inherit] before:opacity-0 before:transition-opacity before:duration-300 hover-focus:before:opacity-100 motion-reduce:before:transition-none;
 }
 
+/* On narrow screens in daylight, clear the upper ring, which scales with the
+   sky's height; the header already takes up the first 4.75rem. */
+@utility title {
+  @apply mx-0 mt-[0.25em] mb-0 text-left max-[720px]:light:mt-[max(0.25em,16lvh-4.75rem)];
+}
+
 @layer base {
   [data-theme="light"] {
     --color-bg: #e9f0f8;
@@ -385,19 +391,6 @@
     article img {
       width: 100%;
       object-fit: contain;
-    }
-  }
-
-  .title {
-    margin: 0.25em 0 0;
-    text-align: left;
-  }
-
-  @media (max-width: 720px) {
-    /* Clear of the upper ring, which scales with the sky's height. The
-       header already takes up the first 4.75rem. */
-    [data-theme="light"] article > .title {
-      margin-top: max(0.25em, 16lvh - 4.75rem);
     }
   }
 }
