@@ -18,6 +18,17 @@
 
 @custom-variant hover-focus (&:is(:hover, :focus-visible));
 
+/* Browsers drop a combined selector if they don't know one of the thumbs, so
+   each gets its own rule. */
+@custom-variant slider-thumb {
+  &::-webkit-slider-thumb {
+    @slot;
+  }
+  &::-moz-range-thumb {
+    @slot;
+  }
+}
+
 @theme {
   --font-sans:
     "Geist", system-ui, -apple-system, "Segoe UI", Helvetica, Arial,

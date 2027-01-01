@@ -125,7 +125,7 @@
           >
             <input
               type="range"
-              class="absolute -inset-x-[11px] -inset-y-3.5 m-0 h-9 w-[calc(100%+22px)] cursor-pointer touch-pan-y appearance-none bg-transparent"
+              class="absolute -inset-x-[11px] -inset-y-3.5 m-0 h-9 w-[calc(100%+22px)] cursor-pointer touch-pan-y appearance-none bg-transparent slider-thumb:box-border slider-thumb:size-[22px] slider-thumb:appearance-none slider-thumb:rounded-full slider-thumb:border-[2.5px] slider-thumb:border-solid slider-thumb:border-white slider-thumb:bg-[radial-gradient(circle_at_35%_30%,#fff6c9,#ffc34f_62%,#ff982d)] slider-thumb:shadow-[0_2px_5px_#2b35594a,0_0_12px_#ffbd4a88]"
               aria-label="Fixed time"
               aria-valuetext="{digits} {period}"
               min={START}
@@ -176,28 +176,3 @@
     </div>
   </div>
 {/if}
-
-<style>
-  input {
-    --sun: radial-gradient(circle at 35% 30%, #fff6c9, #ffc34f 62%, #ff982d);
-    --halo: 0 2px 5px #2b35594a, 0 0 12px #ffbd4a88;
-  }
-  input::-webkit-slider-thumb {
-    appearance: none;
-    width: 22px;
-    height: 22px;
-    border-radius: 50%;
-    border: 2.5px solid white;
-    background: var(--sun);
-    box-shadow: var(--halo);
-  }
-  input::-moz-range-thumb {
-    box-sizing: border-box;
-    width: 22px;
-    height: 22px;
-    border-radius: 50%;
-    border: 2.5px solid white;
-    background: var(--sun);
-    box-shadow: var(--halo);
-  }
-</style>
