@@ -73,6 +73,7 @@
   --animate-fade-in: fade-in 240ms ease-out;
   --animate-fade-in-slow: fade-in 320ms ease-out;
   --animate-fade-out: fade-out 200ms ease-in forwards;
+  --animate-beam: beam 500ms cubic-bezier(0.3, 0.1, 0.2, 1);
 
   @keyframes modal-in {
     from {
@@ -103,6 +104,13 @@
   @keyframes fade-out {
     to {
       opacity: 0;
+    }
+  }
+
+  /* For paths with a `pathLength` and a dash of 1. */
+  @keyframes beam {
+    from {
+      stroke-dashoffset: 1;
     }
   }
 }
