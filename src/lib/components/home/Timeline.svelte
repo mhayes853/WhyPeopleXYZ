@@ -2,12 +2,18 @@
   import CrystalLogo from "#lib/components/CrystalLogo.svelte";
   import CrystalChecked from "#lib/components/CrystalChecked.svelte";
   import { CHECK_PATH } from "#lib/components/check-path.ts";
-  import MonthHeading from "#lib/components/home/MonthHeading.svelte";
+  import MonthHeading, {
+    type PointedDay,
+  } from "#lib/components/home/MonthHeading.svelte";
   import TimelineAura from "#lib/components/effects/TimelineAura.svelte";
+  import { drawBeam } from "#lib/month-arc.ts";
+  import { prefersReducedMotion } from "#lib/motion.ts";
   import { readingHistory, type ReadingStatus } from "#lib/reading-history.ts";
   import { minutesToRead } from "#lib/reading-time.ts";
   import { scatter } from "#lib/scatter.ts";
   import type { TimelineMonth } from "#lib/timeline.ts";
+  import { onDestroy } from "svelte";
+  import { fade } from "svelte/transition";
 
   let { months }: { months: TimelineMonth[] } = $props();
 
@@ -56,6 +62,65 @@
     if (measuredStatuses && measuredStatuses !== statuses) aura.remeasure();
     measuredStatuses = statuses;
   });
+
+  // Long enough to follow the beam down to where it leads.
+  const FOLLOW_MS = 2500;
+
+  let track: HTMLElement;
+  let pointed = $state.raw<{
+    iso: string;
+    essay: boolean;
+    beams: string[];
+  } | null>(null);
+  let following: ReturnType<typeof setTimeout> | undefined;
+
+  const marksOn = (iso: string) => [
+    ...track.querySelectorAll<HTMLElement>(`[data-mark="${iso}"]`),
+  ];
+
+  const stopPointing = () => {
+    clearTimeout(following);
+    following = undefined;
+    pointed = null;
+  };
+  onDestroy(() => clearTimeout(following));
+
+  const pointTo = ({ iso, essay, foot }: PointedDay) => {
+    stopPointing();
+    const { left, top } = track.getBoundingClientRect();
+    const from = { ...foot, x: foot.x - left, y: foot.y - top };
+    const beams = marksOn(iso).map((mark) => {
+      const box = mark.getBoundingClientRect();
+      // A crystal is tall enough for the beam to land on its tip.
+      const landing = mark.dataset.dot === undefined ? 0 : box.height / 2;
+      return drawBeam(from, {
+        x: box.left + box.width / 2 - left,
+        y: box.top + landing - top,
+      });
+    });
+    pointed = { iso, essay, beams };
+  };
+
+  // The page scrolling away from under the mouse also counts as leaving.
+  const leave = () => {
+    if (following === undefined) stopPointing();
+  };
+
+  const follow = (iso: string) => {
+    clearTimeout(following);
+    following = setTimeout(stopPointing, FOLLOW_MS);
+    marksOn(iso)[0]?.closest("li")?.scrollIntoView({
+      behavior: prefersReducedMotion() ? "auto" : "smooth",
+      block: "center",
+    });
+  };
+
+  const onpointerdown = ({ target }: PointerEvent) => {
+    if (!(target as Element).closest?.("[data-month-ticks]")) stopPointing();
+  };
+
+  const litCrystal =
+    "scale-[1.14] brightness-115 drop-shadow-[0_0_14px_rgb(255_47_79/0.9)]";
 </script>
 
 {#snippet crystal(status: ReadingStatus)}
@@ -75,6 +140,8 @@
     <span class="sr-only">· {status === "read" ? "Read" : "Opened"}</span>
   {/if}
 {/snippet}
+
+<svelte:window {onpointerdown} onresize={stopPointing} />
 
 <section class="timeline relative isolate w-full [--color-check:var(--color-ink-strong)]" aria-label="Timeline">
   <div class={wash} aria-hidden="true"></div>
@@ -106,8 +173,33 @@
       </linearGradient>
     </defs>
   </svg>
-  <div class="relative">
+  <div class="relative" bind:this={track}>
     <TimelineAura bind:this={aura} />
+    {#if pointed}
+      {#key pointed}
+        <svg
+          class={[
+            "pointer-events-none absolute inset-0 size-full overflow-visible",
+            pointed.essay
+              ? "[--beam:var(--color-crystal)] [--beam-glow:var(--color-crystal)]"
+              : "[--beam:var(--color-ink-strong)] [--beam-glow:var(--color-violet)]",
+          ]}
+          fill="none"
+          stroke-linecap="round"
+          stroke-dasharray="1"
+          aria-hidden="true"
+          out:fade|global={{ duration: 150 }}
+        >
+          {#each pointed.beams as beam (beam)}
+            <g class="*:animate-beam motion-reduce:*:animate-none">
+              <path d={beam} pathLength="1" stroke="var(--beam-glow)" stroke-width="9" opacity="0.16" />
+              <path d={beam} pathLength="1" stroke="var(--beam-glow)" stroke-width="3.5" opacity="0.35" />
+              <path d={beam} pathLength="1" stroke="var(--beam)" stroke-width="1.4" opacity="0.8" />
+            </g>
+          {/each}
+        </svg>
+      {/key}
+    {/if}
     <p
       class="relative mx-auto mt-0 mb-20 w-fit text-center leading-tight text-ink"
       data-writing
@@ -130,10 +222,17 @@
       {/if}
     </p>
     {#each months as month (month.iso)}
-      <MonthHeading {month} />
+      <MonthHeading
+        {month}
+        pointed={pointed?.iso}
+        onpoint={pointTo}
+        onleave={leave}
+        onopen={follow}
+      />
       <ol class="mx-auto my-0 max-w-[46rem] list-none p-0">
         {#each month.entries as entry (entry.href)}
           {@const status = statuses.get(entry.href)!}
+          {@const isPointed = pointed?.iso === entry.iso}
           {#if entry.essay && !entry.essay.small}
             <li
               id={entry.anchor}
@@ -144,10 +243,12 @@
             >
               <span
                 class={[
-                  "relative block h-24 max-[720px]:h-19",
+                  "relative block h-24 transition-[scale,filter] duration-300 ease-settle max-[720px]:h-19",
+                  isPointed && litCrystal,
                   status !== "read" && [glow, "before:-inset-x-19 before:-inset-y-14"],
                 ]}
                 data-crystal
+                data-mark={entry.iso}
               >
                 {@render crystal(status)}
               </span>
@@ -198,9 +299,11 @@
                 >
                   <span
                     class={[
-                      "relative mt-[0.15rem] block h-[2.6rem] flex-none",
+                      "relative mt-[0.15rem] block h-[2.6rem] flex-none transition-[scale,filter] duration-300 ease-settle",
+                      isPointed && litCrystal,
                       status !== "read" && [glow, "before:-inset-x-[1.9rem] before:-inset-y-6"],
                     ]}
+                    data-mark={entry.iso}
                   >
                     {@render crystal(status)}
                   </span>
@@ -230,10 +333,13 @@
                        in place. -->
                   <span
                     class={[
-                      "size-1.75 flex-none rounded-full",
+                      "size-1.75 flex-none rounded-full transition-[scale,box-shadow] duration-300 ease-settle",
+                      isPointed &&
+                        "scale-150 shadow-[0_0_0_5px_rgb(from_var(--color-violet)_r_g_b/0.28),0_0_26px_9px_rgb(from_var(--color-violet)_r_g_b/0.85)]",
                       status === "read" ? "grid place-content-center" : "bg-ink/85",
                     ]}
                     data-dot={status === "read" ? "check" : ""}
+                    data-mark={entry.iso}
                     aria-hidden="true"
                   >
                     {#if status === "read"}

@@ -6,6 +6,7 @@ const DAYS_IN_LONGEST_MONTH = 31;
 const DAYS_IN_WEEK = 7;
 
 export type Tick = {
+  iso: string;
   across: number;
   kind: "quiet" | "note" | "essay";
 };
@@ -28,37 +29,102 @@ export const ticksOf = (
   const step = count > DAYS_IN_LONGEST_MONTH ? DAYS_IN_WEEK : 1;
 
   return Array.from({ length: count }, (_, i): Tick[] => {
-    const kind = written.get(last - i * DAY_MS);
+    const day = last - i * DAY_MS;
+    const kind = written.get(day);
     if (!kind && i % step !== 0) return [];
-    return [{ across: i / (count - 1), kind: kind ?? "quiet" }];
+    const iso = new Date(day).toISOString().slice(0, 10);
+    return [{ iso, across: i / (count - 1), kind: kind ?? "quiet" }];
   }).flat();
 };
 
 const SPAN = 0.94;
 const GAP = 4;
 const TICK_LENGTH = { quiet: 5, note: 15, essay: 19 };
+const POINTABLE_BELOW = 20;
+const POINTABLE_ABOVE = 46;
 
-export const drawMonthArc = (ticks: Tick[], width: number, drop: number) => {
-  const horizon = new Horizon(width, 0, drop);
-  const { radius } = horizon;
-  const point = (x: number, above: number) => {
-    const lean = horizon.leanAt(x);
-    const upX = x + Math.sin(lean) * above;
-    const upY = horizon.heightAt(x) - Math.cos(lean) * above;
-    return `${upX.toFixed(1)} ${upY.toFixed(1)}`;
-  };
-  const draw = (kind: Tick["kind"]) =>
-    ticks
-      .filter((tick) => tick.kind === kind)
-      .map(({ across }) => {
-        const x = (width / 2) * (1 + SPAN * (2 * across - 1));
-        return `M${point(x, GAP)}L${point(x, GAP + TICK_LENGTH[kind])}`;
+type Point = { x: number; y: number };
+
+// Where a tick meets the arc, and the way it stands up from there.
+export type Foot = Point & { upX: number; upY: number };
+
+const svgPoint = ({ x, y }: Point) => `${x.toFixed(1)} ${y.toFixed(1)}`;
+const along = ({ x, y, upX, upY }: Foot, distance: number): Point => ({
+  x: x + upX * distance,
+  y: y + upY * distance,
+});
+
+export class MonthArc {
+  readonly width: number;
+  readonly drop: number;
+  #horizon: Horizon;
+
+  constructor(width: number, drop: number) {
+    this.width = width;
+    this.drop = drop;
+    this.#horizon = new Horizon(width, 0, drop);
+  }
+
+  get line(): string {
+    const { width, drop } = this;
+    const radius = this.#horizon.radius.toFixed(1);
+    return `M0 ${drop}A${radius} ${radius} 0 0 1 ${width} ${drop}`;
+  }
+
+  isByTicks({ x, y }: Point): boolean {
+    const above = this.#horizon.heightAt(x) - y;
+    return above > -POINTABLE_BELOW && above < POINTABLE_ABOVE;
+  }
+
+  #footAt(x: number): Foot {
+    const lean = this.#horizon.leanAt(x);
+    return {
+      x,
+      y: this.#horizon.heightAt(x),
+      upX: Math.sin(lean),
+      upY: -Math.cos(lean),
+    };
+  }
+
+  footOf({ across }: Tick): Foot {
+    return this.#footAt((this.width / 2) * (1 + SPAN * (2 * across - 1)));
+  }
+
+  // The end of a tick that's nearest to the arc.
+  bottomOf(tick: Tick): Point {
+    return along(this.footOf(tick), GAP);
+  }
+
+  draw(ticks: Tick[]): string {
+    return ticks
+      .map((tick) => {
+        const top = along(this.footOf(tick), GAP + TICK_LENGTH[tick.kind]);
+        return `M${svgPoint(this.bottomOf(tick))}L${svgPoint(top)}`;
       })
       .join("");
-  return {
-    arc: `M0 ${drop}A${radius.toFixed(1)} ${radius.toFixed(1)} 0 0 1 ${width} ${drop}`,
-    quiet: draw("quiet"),
-    notes: draw("note"),
-    essays: draw("essay"),
-  };
+  }
+
+  nearestWritten(ticks: Tick[], x: number, reach: number): Tick | undefined {
+    let nearest: Tick | undefined;
+    for (const tick of ticks) {
+      if (tick.kind === "quiet") continue;
+      // Ticks lean outward, so their middle is what a pointer aims for.
+      const middle = along(this.footOf(tick), GAP + TICK_LENGTH[tick.kind] / 2);
+      const distance = Math.abs(middle.x - x);
+      if (distance > reach) continue;
+      reach = distance;
+      nearest = tick;
+    }
+    return nearest;
+  }
+}
+
+const MAX_BEND = 260;
+
+// It leaves straight down from the tick, and lands from straight above.
+export const drawBeam = (from: Foot, to: Point): string => {
+  const bend = Math.min((to.y - from.y) * 0.55, MAX_BEND);
+  const leaving = along(from, -bend);
+  const landing = { x: to.x, y: to.y - bend };
+  return `M${svgPoint(from)}C${svgPoint(leaving)} ${svgPoint(landing)} ${svgPoint(to)}`;
 };
