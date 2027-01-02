@@ -67,8 +67,7 @@ export class Horizon {
   #middle: number;
   #top: number;
 
-  constructor(width: number, top: number) {
-    const drop = 10 + width * 0.02;
+  constructor(width: number, top: number, drop = 10 + width * 0.02) {
     this.radius = (width ** 2 / 4 + drop ** 2) / (2 * drop);
     this.#middle = width / 2;
     this.#top = top;

@@ -2,6 +2,7 @@
   import CrystalLogo from "#lib/components/CrystalLogo.svelte";
   import CrystalChecked from "#lib/components/CrystalChecked.svelte";
   import { CHECK_PATH } from "#lib/components/check-path.ts";
+  import MonthHeading from "#lib/components/home/MonthHeading.svelte";
   import TimelineAura from "#lib/components/effects/TimelineAura.svelte";
   import { readingHistory, type ReadingStatus } from "#lib/reading-history.ts";
   import { minutesToRead } from "#lib/reading-time.ts";
@@ -77,12 +78,32 @@
 
 <section class="timeline relative isolate w-full [--color-check:var(--color-ink-strong)]" aria-label="Timeline">
   <div class={wash} aria-hidden="true"></div>
-  <!-- In the page once for every essay to draw. It's sized to nothing because
+  <!-- In the page once for every essay and month to draw. It's sized to nothing because
        `display: none` would also turn off its gradients. -->
   <svg class="absolute size-0" aria-hidden="true">
     <defs>
       <g id="timeline-crystal"><CrystalLogo /></g>
       <g id="timeline-crystal-checked"><CrystalChecked /></g>
+      <linearGradient
+        id="month-arc"
+        class="[--far:#9d7dff] [--mid:#d9c8ff] [--top:#fff] light:[--mid:#5b3fd0] light:[--top:#3b2f9a]"
+      >
+        <stop stop-color="var(--far)" stop-opacity="0" />
+        <stop offset="0.2" stop-color="var(--far)" stop-opacity="0.4" />
+        <stop offset="0.39" stop-color="var(--mid)" stop-opacity="0.85" />
+        <stop offset="0.5" stop-color="var(--top)" />
+        <stop offset="0.61" stop-color="var(--mid)" stop-opacity="0.85" />
+        <stop offset="0.8" stop-color="var(--far)" stop-opacity="0.4" />
+        <stop offset="1" stop-color="var(--far)" stop-opacity="0" />
+      </linearGradient>
+      <linearGradient
+        id="month-arc-quiet"
+        class="text-[#e6dcff] light:text-[#2f2674]"
+      >
+        <stop stop-color="currentColor" stop-opacity="0.25" />
+        <stop offset="0.5" stop-color="currentColor" stop-opacity="0.72" />
+        <stop offset="1" stop-color="currentColor" stop-opacity="0.25" />
+      </linearGradient>
     </defs>
   </svg>
   <div class="relative">
@@ -109,15 +130,7 @@
       {/if}
     </p>
     {#each months as month (month.iso)}
-      <h2
-        class="relative mx-auto mt-22 mb-0 w-fit first-of-type:mt-0 font-display text-2xl leading-tight font-semibold tracking-tight text-ink-strong"
-        data-writing
-      >
-        {month.name}
-        <span class="ml-1 text-[0.7em] font-normal text-ink-muted"
-          >{month.year}</span
-        >
-      </h2>
+      <MonthHeading {month} />
       <ol class="mx-auto my-0 max-w-[46rem] list-none p-0">
         {#each month.entries as entry (entry.href)}
           {@const status = statuses.get(entry.href)!}
